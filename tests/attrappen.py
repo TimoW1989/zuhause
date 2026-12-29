@@ -9,6 +9,7 @@ from datetime import UTC, date, datetime, time, timedelta
 
 import httpx
 
+from app.web import heute as deutsches_heute
 from tests.attrappe_paperless import Paperless
 
 HA = "http://ha.example:8123"
@@ -54,7 +55,7 @@ class Attrappen(httpx.MockTransport):
 
     def __init__(self, heute: date | None = None):
         super().__init__(self._antwort)
-        self.heute = heute or date.today()
+        self.heute = heute or deutsches_heute()
         self.aufrufe: list[httpx.Request] = []
         self.aus: set[str] = set()
         self.antworten: dict[str, httpx.Response] = {}

@@ -10,6 +10,7 @@ from app.dienste import homeassistant, immich
 from app.dienste.abruf import DienstFehler, Speicher
 from app.einstellungen import Verbindung
 from app.routes.start import _gruss
+from app.web import heute
 from tests.attrappen import FOTO, HA, IMMICH, PNG, TOKEN, Attrappen
 from tests.conftest import SCHLUESSEL
 
@@ -162,7 +163,7 @@ def test_wochenleiste(verbunden, attrappen):
 
 
 def test_foto_bleibt_den_ganzen_tag(verbunden, attrappen):
-    assert "Heute vor 6 Jahren" in verbunden.get("/teile/foto").text or date.today().day > 28
+    assert "Heute vor 6 Jahren" in verbunden.get("/teile/foto").text or heute().day > 28
     bild = verbunden.get(f"/foto/{FOTO}")
     assert (bild.content, bild.headers["content-type"]) == (PNG, "image/png")
     assert verbunden.get(f"/foto/{FOTO.replace('1', '9')}").status_code == 404

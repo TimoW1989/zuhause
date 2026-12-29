@@ -7,11 +7,12 @@ import subprocess
 import sys
 import time
 import urllib.request
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 from playwright.sync_api import expect, sync_playwright
 
+from app.web import heute
 from tests.attrappe_paperless import PAPERLESS, PDF
 from tests.attrappen import HA, IMMICH, MODELL, TOKEN
 
@@ -201,7 +202,7 @@ def haushalt_fuellen(s):
     pruefen(s, "handy", "light", "haushalt-anfang")
     for name in ("Kaffeemaschine", "Photovoltaik: Ertrag", "Winterreifen", "TÜV"):
         s.get_by_label(name).first.check()
-    s.locator("#d-tuev").fill((date.today() + timedelta(days=24)).isoformat())
+    s.locator("#d-tuev").fill((heute() + timedelta(days=24)).isoformat())
     s.get_by_label("Wer macht das?").select_option("wechsel")
     s.get_by_role("button", name="Übernehmen").click()
     expect(s.get_by_role("status")).to_contain_text("Aufgaben angelegt")
@@ -216,7 +217,7 @@ def haushalt_fuellen(s):
     for name, vor_tagen in (("Altglas wegbringen", 3), ("Paket abholen", 0), ("Müll sortieren", 0)):
         s.goto("/haushalt/neu")
         s.get_by_label("Was ist zu tun?").fill(name)
-        s.get_by_label("Fällig am").fill((date.today() - timedelta(days=vor_tagen)).isoformat())
+        s.get_by_label("Fällig am").fill((heute() - timedelta(days=vor_tagen)).isoformat())
         s.get_by_role("button", name="Speichern").click()
     s.get_by_role("button", name="Paket abholen erledigt").click()
     expect(s.get_by_role("button", name="Rückgängig: Paket abholen")).to_be_focused()
@@ -266,7 +267,7 @@ def haushalt_fuellen(s):
 
 
 def in_tagen(tage):
-    return (date.today() + timedelta(days=tage)).isoformat()
+    return (heute() + timedelta(days=tage)).isoformat()
 
 
 def finanzen_fuellen(s):
@@ -317,7 +318,7 @@ def projekte_fuellen(s):
     """Ein laufendes Bad mit Angeboten und Rechnungen, eine Idee, ein fertiges Zimmer."""
 
     def tag(plus):
-        return (date.today() + timedelta(days=plus)).isoformat()
+        return (heute() + timedelta(days=plus)).isoformat()
 
     s.goto("/projekte")
     pruefen(s, "handy", "light", "projekte-anfang")
@@ -592,7 +593,7 @@ def test_finanzen_unterwegs(browser, server, zustand, groesse, schema, tmp_path)
         pruefen(seite, groesse, schema, "finanzen-sondertilgung")
         zeilen = ["Buchungstag;Auftraggeber/Empfänger;Betrag"]
         for i in range(7):
-            tag = f"{date.today() - timedelta(days=30 * i):%d.%m.%Y}"
+            tag = f"{heute() - timedelta(days=30 * i):%d.%m.%Y}"
             zeilen += [f"{tag};Stadtwerke Musterstadt;-84,00", f"{tag};Arbeitgeber;2.450,00"]
         datei = tmp_path / "auszug.csv"
         datei.write_text("\n".join(zeilen), encoding="cp1252")
