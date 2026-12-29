@@ -19,8 +19,8 @@
 <div class="feld"><label for="{{ id }}">{{ titel }}</label>
   <select id="{{ id }}" name="{{ name }}">{% for k, t in liste %}<option value="{{ k }}"{% if k == wert %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
 {% endmacro %}
-{% macro entfernen(adresse, frage, knopf="Entfernen", mehr="") %}
+{% macro entfernen(adresse, frage, knopf="Löschen", mehr="") %}
 <details class="weg"><summary>{{ knopf }}<span class="nur-sr">{{ mehr }}</span></summary>
   <p class="leise">{{ frage }}</p>
-  <form method="post" action="{{ adresse }}"><button class="knopf" type="submit">Ja, entfernen</button></form></details>
+  <form method="post" action="{{ adresse }}"><button class="knopf" type="submit">Endgültig löschen</button></form></details>
 {% endmacro %}

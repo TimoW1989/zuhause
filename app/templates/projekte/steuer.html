@@ -19,7 +19,7 @@
     <li>Nur Arbeit, Fahrt und Maschinen, kein Material.</li><li>Mit Rechnung und überwiesen. Es zählt das Jahr der Zahlung.</li>
     <li>Renovieren, Erhalten und Modernisieren, kein Neubau und nichts öffentlich Gefördertes.</li><li>Mehr als die Steuer, die ihr zahlt, gibt es nicht zurück.</li></ul>
   {% if unsicher %}<p class="meldung meldung-warnung abstand">Ab 2027 sollen es nur noch 15 % und höchstens 900 € sein. Beim letzten Nachsehen im Dezember 2026 war das nicht beschlossen, deshalb rechnet „Zuhause“ mit den bisherigen Werten.</p>{% endif %}
-  <p class="leise abstand">Das ist eine Übersicht und keine Steuerberatung. Hier stehen nur Rechnungen aus euren Projekten, andere Handwerker kommen dazu und teilen sich die Obergrenze.</p>
+  <p class="leise abstand">Das ist eine Übersicht und keine Steuerberatung. Hier stehen nur Rechnungen aus euren Projekten, andere Handwerker kommen dazu und teilen sich die Obergrenze.{% if menue | selectattr("ziel", "eq", "/dokumente") | list %} Alle Belege fürs Jahr sammelt die <a href="/dokumente/steuer">Steuermappe</a>.{% endif %}</p>
 </section>
 </div>
 {% endblock %}

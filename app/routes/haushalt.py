@@ -8,7 +8,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
-from app import einstellungen, personen
+from app import dokumente, einstellungen, personen
 from app import haushalt as h
 from app.config import TZ
 from app.dienste import homeassistant
@@ -94,6 +94,8 @@ def _gruppen(con) -> dict:
             ("Später", [z for z in zeilen if z.faellig > woche]),
         ],
         "spaeter": SPAETER,
+        "liegen": len(h.liegen_geblieben(con, tag)),
+        "verteilen_ab": h.VERTEILEN_AB,
     }
 
 
@@ -141,6 +143,15 @@ def spaeter(request: Request, aid: int, faellig: str = "", w: dict = Depends(ein
         if a.faellig and faellig in ("", a.faellig.isoformat()):
             h.verschieben(con, a, int(tage), heute())
     return _erledigt_antwort(request, sicheres_ziel(w.get("zurueck") or "/haushalt"))
+
+
+@router.post("/haushalt/verteilen")
+def verteilen(request: Request):
+    with request.app.state.db.schreiben() as con:
+        anzahl = h.verteilen(con, heute())
+    if anzahl:
+        hinweis(request, f"{anzahl} Aufgaben auf die nächsten sieben Tage verteilt.")
+    return _zu("/haushalt")
 
 
 @router.post("/haushalt/verlauf/{vid}/zurueck")
@@ -351,9 +362,11 @@ def _geraet_seite(request, con, g: h.Geraet | None, werte=None, fehler=None):
 
 
 @router.get("/haushalt/geraete/neu")
-def geraet_neu(request: Request, art: str = "geraet"):
+def geraet_neu(request: Request, art: str = "geraet", dokument: int = 0):
     with request.app.state.db.lesen() as con:
         werte = {"art": art if art in h.GERAETE else "geraet"}
+        if aus := dokumente.uebernahme(con, dokument):  # Kaufbeleg: Garantie ab dem Datum
+            werte |= {"name": aus["titel"], "kauf": aus["datum"], "link": aus["link"]}
         return _geraet_seite(request, con, None, werte)
 
 

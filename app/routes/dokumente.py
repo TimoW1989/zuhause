@@ -12,7 +12,7 @@ from fastapi.responses import RedirectResponse, Response, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from app import dokumente as d
-from app import einstellungen, fundstellen, steuermappe
+from app import einstellungen, fundstellen, projekte, steuermappe
 from app.dienste import paperless
 from app.dienste.abruf import DienstFehler
 from app.dienste.paperless import Dok
@@ -279,7 +279,8 @@ def uebersicht(request: Request):
         }
         ctx["steuer"] = d.steuer(con, ctx["jahr"])
         ctx["fehlt"] = sum(e.stand == "fehlt" for e in d.erwartet(con, ctx["jahr"]))
-    return _seite(request, "dokumente/uebersicht.html", **ctx)
+    verbunden = _verbindung(request) is not None
+    return _seite(request, "dokumente/uebersicht.html", verbunden=verbunden, **ctx)
 
 
 @router.get("/dokumente/bereich/{bereich}")
@@ -332,6 +333,24 @@ def _werte(e: d.Eintrag | None, regel: d.Regel | None, dok: Dok) -> dict:
     return {"bereich": "", "thema": "", "jahr": dok.datum.year, **vorschlag}
 
 
+def _weiter(request: Request, con, nr: int) -> list[tuple[str, str]]:
+    """Wohin sich ein eingeordnetes Dokument übernehmen lässt, statt es dort neu einzutippen."""
+    aktive = einstellungen.aktive_bereiche(con, request.app.state.bereiche)
+    ziele = []
+    if "projekte" in aktive:
+        for p in projekte.alle(con, projekte.Projekt):
+            if p.stand in ("geplant", "laeuft"):
+                ziele += [
+                    (f"Rechnung für „{p.name}“", f"/projekte/{p.id}/rechnungen/neu?dokument={nr}"),
+                    (f"Angebot für „{p.name}“", f"/projekte/{p.id}/angebote/neu?dokument={nr}"),
+                ]
+    if "haushalt" in aktive:
+        ziele.append(("Gerät mit Garantie", f"/haushalt/geraete/neu?dokument={nr}"))
+    if "finanzen" in aktive:
+        ziele.append(("Vertrag oder feste Ausgabe", f"/finanzen/vertraege/neu?dokument={nr}"))
+    return ziele
+
+
 def _dokumentseite(request: Request, nr: int, status=200, werte=None, fehler=None):
     v, dok, hinweis_ = _verbindung(request), None, None
     try:
@@ -341,6 +360,7 @@ def _dokumentseite(request: Request, nr: int, status=200, werte=None, fehler=Non
         hinweis_, fort = str(f), False
     with request.app.state.db.lesen() as con:
         e, regeln = d.eintrag(con, nr), d.regeln(con)
+        weiter = _weiter(request, con, nr) if e else []
     if dok is None and e is None:
         if fort:
             raise HTTPException(404, "Dieses Dokument gibt es in Paperless nicht.")
@@ -367,6 +387,7 @@ def _dokumentseite(request: Request, nr: int, status=200, werte=None, fehler=Non
         betraege=betraege,
         fristen=fristen,
         fort=fort,
+        weiter=weiter,
         paperless_fehler=hinweis_,
         oeffnen=f"{basis}{nr}/details" if basis and not fort else "",
         fehler=fehler,

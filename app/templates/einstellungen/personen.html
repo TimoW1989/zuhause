@@ -4,8 +4,10 @@
 <section class="karte" aria-labelledby="t-alle">
   <h2 id="t-alle">Personen</h2>
   <ul class="punkte">
-    {% for p in alle %}<li><span class="text"><span>{{ p.name }}{% if p.id == person.id %} (du){% endif %}</span><span class="leise klein">{{ "sieht alles und verwaltet Zuhause" if p.verwalter else "sieht und bearbeitet alles" }}</span></span>
-      {% if p.id != person.id %}<form method="post" action="/einstellungen/personen/{{ p.id }}/entfernen"><button class="knopf" type="submit" aria-label="Zugang von {{ p.name }} entfernen">Entfernen</button></form>{% endif %}</li>
+    {% for p in alle %}<li class="umbruch"><span class="text"><span>{{ p.name }}{% if p.id == person.id %} (du){% endif %}</span><span class="leise klein">{{ "sieht alles und verwaltet Zuhause" if p.verwalter else "sieht und bearbeitet alles" }}</span></span>
+      {% if p.id != person.id %}<details><summary>Zugang löschen<span class="nur-sr"> ({{ p.name }})</span></summary>
+        <p class="leise">{{ p.name }} kann sich dann nicht mehr anmelden. Eigene Lernthemen und Einstellungen von {{ p.name }} gehen verloren, gemeinsame Einträge bleiben.</p>
+        <form class="abstand" method="post" action="/einstellungen/personen/{{ p.id }}/entfernen"><button class="knopf" type="submit" aria-label="Zugang von {{ p.name }} endgültig löschen">Endgültig löschen</button></form></details>{% endif %}</li>
     {% endfor %}
   </ul>
 </section>

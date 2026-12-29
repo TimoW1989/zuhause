@@ -36,8 +36,8 @@
 <section class="karte" aria-labelledby="t-liste">
   <h2 id="t-liste">Eingetragen</h2>
   <ul class="punkte">{% for a in ausgaben %}<li class="umbruch"><span class="text"><span>{{ a.notiz or gruppen[a.gruppe] }}</span><span class="leise klein">{{ a.tag | tag }}{{ ", " ~ gruppen[a.gruppe] if a.notiz }}</span></span><strong>{{ a.betrag | euro }}</strong>
-    <details class="weg"><summary>Entfernen<span class="nur-sr"> ({{ gruppen[a.gruppe] }}, {{ a.betrag | euro }})</span></summary>
-      <form method="post" action="/finanzen/budget/ausgabe/{{ a.id }}/entfernen"><input type="hidden" name="monat" value="{{ monat.isoformat()[:7] }}"><button class="knopf" type="submit">Ja, entfernen</button></form></details></li>
+    <details class="weg"><summary>Löschen<span class="nur-sr"> ({{ gruppen[a.gruppe] }}, {{ a.betrag | euro }})</span></summary>
+      <form method="post" action="/finanzen/budget/ausgabe/{{ a.id }}/entfernen"><input type="hidden" name="monat" value="{{ monat.isoformat()[:7] }}"><button class="knopf" type="submit">Endgültig löschen</button></form></details></li>
     {% else %}<li class="leise">In diesem Monat steht hier noch nichts.</li>{% endfor %}</ul>
 </section>
 </div>

@@ -56,6 +56,8 @@ SEITEN = [
     "/projekte/1/angebote/neu",
     "/projekte/angebote/1",
     "/projekte/rechnungen/1",
+    "/projekte/1/rechnungen/neu?dokument=1",
+    "/haushalt/geraete/neu?dokument=1",
     "/projekte/2",
     "/projekte/3",
     "/astro",

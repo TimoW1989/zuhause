@@ -328,6 +328,25 @@ def verschieben(con: sqlite3.Connection, a: Aufgabe, tage: int, heute: date) -> 
     return ziel
 
 
+VERTEILEN_AB = 4  # so viel Liegengebliebenes, dann gibt es das Angebot zum Verteilen
+
+
+def liegen_geblieben(con: sqlite3.Connection, heute: date) -> list[Aufgabe]:
+    offen = [a for a in aufgaben(con) if a.faellig and a.faellig < heute]
+    return sorted(offen, key=lambda a: (a.faellig, a.id))
+
+
+def verteilen(con: sqlite3.Connection, heute: date) -> int:
+    """Nach dem Urlaub: Überfälliges gleichmäßig auf sieben Tage, das Älteste zuerst."""
+    offen = liegen_geblieben(con, heute)
+    for i, a in enumerate(offen):
+        ziel = heute + timedelta(days=i * 7 // len(offen))
+        con.execute(
+            "UPDATE haushalt_aufgabe SET faellig = ? WHERE id = ?", (ziel.isoformat(), a.id)
+        )
+    return len(offen)
+
+
 # --- Verlauf -----------------------------------------------------------------------------------
 
 
@@ -430,11 +449,18 @@ def geraet_speichern(con: sqlite3.Connection, g: Geraet | None, w: dict[str, str
         "garantie": garantie.isoformat() if garantie else None,
         "garantie_gesehen": bool(g and g.garantie_gesehen and g.garantie == garantie),
         "notiz": text(w.get("notiz", ""), "Notiz", NOTIZ_MAX),
-        "link": einstellungen.adresse_pruefen(link) if link else "",
+        "link": _link(link),
     }
     if g:
         return _aendern(con, "haushalt_geraet", g.id, werte)
     return _anlegen(con, "haushalt_geraet", werte)
+
+
+def _link(roh: str) -> str:
+    """Eine Adresse oder eine Seite in „Zuhause“, etwa der Kaufbeleg unter Dokumente."""
+    if roh.startswith("/") and not roh.startswith("//") and "\\" not in roh and roh.isprintable():
+        return text(roh, "Link", 500)
+    return einstellungen.adresse_pruefen(roh) if roh else ""
 
 
 def garantie_gesehen(con: sqlite3.Connection, gid: int, gesehen: bool) -> None:

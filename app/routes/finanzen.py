@@ -7,7 +7,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
 
-from app import finanzen, geld
+from app import dokumente, finanzen, geld
 from app import finanzen_rechnen as rechnen
 from app import finanzen_umsaetze as umsaetze
 from app.einstellungen import EingabeFehler
@@ -306,7 +306,9 @@ def _vertragseite(request: Request, f: dict, p: rechnen.Posten | None = None, fe
 
 
 @router.get("/vertraege/neu")
-def vertrag_neu(request: Request, art: str = "ausgabe", rhythmus: str = "monatlich"):
+def vertrag_neu(
+    request: Request, art: str = "ausgabe", rhythmus: str = "monatlich", dokument: int = 0
+):
     f = {
         "art": "einnahme" if art == "einnahme" else "ausgabe",
         "rhythmus": rhythmus if rhythmus in rechnen.RHYTHMEN else "monatlich",
@@ -314,6 +316,11 @@ def vertrag_neu(request: Request, art: str = "ausgabe", rhythmus: str = "monatli
         "gruppe": "wohnen",
         "verlaengerung": "12",
     }
+    with _lesen(request) as con:
+        aus = dokumente.uebernahme(con, dokument)
+    if aus:
+        f |= {"name": aus["absender"] or aus["titel"], "betrag": aus["betrag"]}
+        f |= {"dokument": aus["link"]}
     return _vertragseite(request, f)
 
 

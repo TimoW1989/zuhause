@@ -12,7 +12,7 @@
 </section>
 {% else %}<section class="karte"><h2>Noch keine Belege für {{ jahr }}</h2><p class="leise">Wähle beim Einordnen ein Thema unter „Für die Steuer“. Eine Regel holt auf einmal nach, was schon in Paperless liegt.</p>
   <div class="knopfleiste"><a class="knopf" href="/dokumente">Neue Post</a><a class="knopf" href="/dokumente/regeln">Regel anlegen</a></div></section>{% endfor %}
-<p class="leise klein">Die Mappe sammelt nur. Was sich absetzen lässt, sagt sie nicht.</p>
+<p class="leise klein">Die Mappe sammelt nur. Was sich absetzen lässt, sagt sie nicht.{% if menue | selectattr("ziel", "eq", "/projekte") | list %} Den Lohnanteil aus Handwerkerrechnungen rechnet <a href="/projekte/steuer">Projekte, Steuer</a> zusammen.{% endif %}</p>
 </div>
 <div class="stapel">
 <section class="karte" id="fehlt" aria-labelledby="t-fehlt">

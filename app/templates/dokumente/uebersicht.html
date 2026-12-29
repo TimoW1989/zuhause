@@ -14,6 +14,7 @@
       <h2 id="t-fristen">Fristen</h2>
       <ul class="punkte">{% for e in fristen %}<li><span class="text"><a href="/dokumente/{{ e.id }}">{{ arten[e.art] }}: {{ e.titel }}</a><span class="leise klein">{{ wann(e.frist) }}{% if e.betrag %}, {{ euro(e.betrag) }}{% endif %}</span></span><form method="post" action="/dokumente/{{ e.id }}/erledigt"><button class="knopf" type="submit" aria-label="{{ e.titel }} erledigt">Erledigt</button></form></li>{% endfor %}</ul>
     </section>{% endif %}
+    {% if verbunden or anzahl or regeln %}{# ohne Paperless und ohne Bestand wären das nur leere Fächer #}
     <section class="karte" aria-labelledby="t-unterlagen">
       <h2 id="t-unterlagen">Unterlagen</h2>
       <ul class="unterlagen">{% for k, (name, zeichen) in bereiche.items() %}<li><a href="/dokumente/bereich/{{ k }}"><span class="zeichen zeichen-{{ zeichen }}">{{ symbol(zeichen) }}</span><span>{{ name }}</span><span class="leise">{{ anzahl.get(k, 0) }}</span></a></li>{% endfor %}</ul>
@@ -30,6 +31,7 @@
       <p class="leise">{% if regeln %}{{ regeln }} {{ "Regel schlägt" if regeln == 1 else "Regeln schlagen" }} vor, wohin etwas gehört.{% else %}Eine Regel schlägt vor, wohin etwas gehört, zum Beispiel nach dem Absender. Sie sortiert auf Wunsch auch, was schon da ist.{% endif %}</p>
       <p class="abstand-klein"><a class="knopf" href="/dokumente/regeln">{{ "Regeln ansehen" if regeln else "Regel anlegen" }}</a></p>
     </section>
+    {% endif %}
   </div>
 </div>
 {% endblock %}
