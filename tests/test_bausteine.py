@@ -106,6 +106,7 @@ def test_leser_verwalten(verbunden):
 
 
 def test_verbindung_kommt_im_baustein_an(verbunden):
+    assert verbunden.get("/einstellungen/verbindungen").text.count(">Home Assistant</h2>") == 1
     gemeldet = verbunden.app.state.bausteine[0].app.state.verbunden
     assert gemeldet == [(HA, TOKEN)]  # Immich geht den Baustein nichts an
     verbunden.post("/einstellungen/verbindungen/homeassistant/trennen")
