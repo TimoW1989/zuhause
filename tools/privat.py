@@ -1,4 +1,4 @@
-"""Sucht Privates im Repo: Heimnetz-Adressen, E-Mail-Adressen und eigene Wörter.
+"""Sucht Privates im Repo: Schlüssel, Heimnetz-Adressen, E-Mail-Adressen und eigene Wörter.
 
 Geprüft werden alle eingecheckten Dateien und die ganze Commit-Geschichte (Angaben und Texte).
 Eigene Wörter (Namen, Domain, Ort) stehen je Zeile in .privat-woerter. Die Datei bleibt lokal;
@@ -23,9 +23,23 @@ MAIL_ERLAUBT = re.compile(
     re.IGNORECASE,
 )
 
+# Bekannte Bauformen (Cloudflare, GitHub, AWS, OpenAI und Ähnliche, JWT wie in Home Assistant,
+# private Schlüssel) und Zuweisungen mit einem langen Zufallswert
+GEHEIM = re.compile(
+    r"cfu?[a-z]?t_[\w-]{20,}|gh[pousr]_\w{30,}|github_pat_\w{30,}|AKIA[0-9A-Z]{16}|sk-[\w-]{20,}"
+    r"|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY"
+    r"|(?i:key|token|secret|schluessel|passwor[dt])[\"']?\s*[=:]\s*[\"']?"
+    r"(?!nur-fuer)(?=[\w+/-]*\d)[\w+/-]{24,}"
+)
+# Solche Dateien gehören nie ins Repo, egal was darin steht
+VERBOTEN = re.compile(
+    r"(?:^|/)(?:[\w-]*\.env(?:\.(?!example$)[\w.-]+)?"
+    r"|PRIVAT\.md|\.privat-woerter|entwuerfe/.*|data/.*|id_(?:rsa|ed25519)|.+\.(?:pem|key|p12|sqlite3?|db))$"
+)
+
 
 def funde(text: str, woerter: list[str]) -> list[str]:
-    arten = []
+    arten = ["Schlüssel oder Passwort"] if GEHEIM.search(text) else []
     if IPV4.search(text):
         arten.append("Adresse aus dem Heimnetz")
     if any(not MAIL_ERLAUBT.fullmatch(m) for m in MAIL.findall(text)):
@@ -47,12 +61,15 @@ def main() -> int:
     treffer = []
     for name in filter(None, git("ls-files", "-z").split("\0")):
         treffer += [f"{name}: {a} (Dateiname)" for a in funde(name, woerter)]
+        treffer += [f"{name}: gehört nicht ins Repo"] * bool(VERBOTEN.search(name))
         inhalt = (WURZEL / name).read_bytes()
         if b"\0" in inhalt:
             continue
         for nr, zeile in enumerate(inhalt.decode("utf-8", "replace").splitlines(), 1):
             treffer += [f"{name}:{nr}: {a}" for a in funde(zeile, woerter)]
     if git("rev-list", "--all", "--max-count=1").strip():
+        frueher = set(git("log", "HEAD", "--name-only", "--format=").split("\n"))
+        treffer += [f"{n}: steht in der Historie" for n in sorted(frueher) if VERBOTEN.search(n)]
         for eintrag in git("log", "HEAD", "--format=%h%x1f%an%n%ae%n%cn%n%ce%n%B%x1e").split(
             "\x1e"
         ):
