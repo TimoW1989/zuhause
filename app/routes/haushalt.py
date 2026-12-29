@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
@@ -414,127 +415,174 @@ def _verbindung(request: Request) -> einstellungen.Verbindung | None:
         return einstellungen.verbindung(con, "homeassistant", request.app.state.settings.secret_key)
 
 
-def _liste(request: Request) -> dict | None:
+async def _angekreuzt(request: Request) -> list[str]:
+    return [k for k in (await request.form()).getlist("liste") if isinstance(k, str)]
+
+
+def _listen(request: Request) -> tuple[list[dict], str]:
+    """Die ausgewählten Listen und die zuletzt benutzte. Die frühere Einzelauswahl gilt weiter."""
     with request.app.state.db.lesen() as con:
-        return einstellungen.lesen(con, "haushalt_einkauf")
+        wert = einstellungen.lesen(con, "haushalt_einkauf") or {}
+        zuletzt = einstellungen.lesen(con, "haushalt_einkauf_zuletzt", "")
+    return wert.get("listen") or ([wert] if wert.get("kennung") else []), zuletzt
 
 
-def _einkauf(request: Request, v, liste: dict, fehler: str = "", artikel: str = "") -> dict:
-    """Die Liste mit ihrem Stand. Antwortet Home Assistant nicht, steht das statt der Artikel da."""
-    alle, state = [], request.app.state
+def _stand(request: Request, v, kennungen: list[str]) -> dict[str, list[homeassistant.Artikel]]:
+    """Alle Listen aus einer Abfrage, kurz gemerkt."""
+    state = request.app.state
+    return state.speicher.holen(
+        ("einkauf", v.adresse, *kennungen),
+        15,
+        lambda: homeassistant.artikel(v, kennungen, state.transport),
+    )
+
+
+def _einkauf(
+    request: Request, v, nur: str = "", kurz: int = 0, fehler: str = "", artikel: str = ""
+):
+    """Die Listen mit ihrem Stand. Antwortet Home Assistant nicht, steht das statt der Artikel."""
+    (listen, zuletzt), stand, stoerung, rest = _listen(request), None, "", kurz
     try:
-        alle = state.speicher.holen(
-            ("einkauf", v.adresse, liste["kennung"]),
-            15,
-            lambda: homeassistant.artikel(v, liste["kennung"], state.transport),
-        )
+        stand = _stand(request, v, [x["kennung"] for x in listen])
     except DienstFehler as f:
-        fehler = fehler or str(f)
+        stoerung = str(f)
+    gruppen = []
+    for x in listen:
+        alle = (stand or {}).get(x["kennung"], [])
+        offen = [a for a in alle if a.offen]
+        sichtbar = offen[:rest] if kurz else offen
+        rest -= len(sichtbar)
+        gruppen.append(
+            x
+            | {
+                "offen": offen,
+                "sichtbar": sichtbar,
+                "zuletzt": [a for a in alle if not a.offen][:ZULETZT],
+                "fehlt": stand is not None and x["kennung"] not in stand,
+            }
+        )
+    einzeln = next((g for g in gruppen if g["kennung"] == nur or len(gruppen) == 1), None)
+    einzeln = None if kurz else einzeln
     return {
-        "liste": liste,
-        "offen": [x for x in alle if x.offen],
-        "zuletzt": [x for x in alle if not x.offen][:ZULETZT],
+        "gruppen": gruppen,
+        "einzeln": einzeln,
+        "nur": einzeln["kennung"] if einzeln and len(gruppen) > 1 else "",
+        "mehrere": len(gruppen) > 1,
+        "ziele": sorted(gruppen, key=lambda g: g["kennung"] != zuletzt),
+        "weitere": sum(len(g["offen"]) - len(g["sichtbar"]) for g in gruppen),
+        "kurz": kurz,
         "fehler": fehler,
+        "stoerung": "" if stoerung == fehler else stoerung,
         "artikel": artikel,
     }
 
 
 @router.get("/teile/haushalt")
 def kachel(request: Request):
-    v, liste = _verbindung(request), _liste(request)
-    if v is None or not liste:
+    v = _verbindung(request)
+    if v is None or not _listen(request)[0]:
         return Response(media_type="text/html")
-    return render(
-        request, "teile/haushalt.html", kurz=ARTIKEL_KACHEL, **_einkauf(request, v, liste)
-    )
+    return render(request, "teile/haushalt.html", **_einkauf(request, v, kurz=ARTIKEL_KACHEL))
 
 
 @router.get("/teile/haushalt/einkauf")
-def einkauf_teil(request: Request):
-    v, liste = _verbindung(request), _liste(request)
-    if v is None or not liste:
+def einkauf_teil(request: Request, liste: str = ""):
+    v = _verbindung(request)
+    if v is None or not _listen(request)[0]:
         raise HTTPException(404)
     return render(request, "teile/haushalt_einkauf.html", **_einkauf(request, v, liste))
 
 
 def _einkauf_seite(request: Request, status: int = 200, auswahl: bool = False, **ctx):
-    v, liste, listen, fehler = _verbindung(request), _liste(request), {}, ctx.pop("fehler", "")
-    if v and liste and not auswahl:
-        inhalt = _einkauf(request, v, liste, fehler, **ctx)
+    v, gewaehlt, listen, fehler = _verbindung(request), _listen(request)[0], {}, ""
+    if v and gewaehlt and not auswahl:
+        inhalt = _einkauf(request, v, **ctx)
         return _seite(request, "einkauf", status, reiter="einkauf", verbunden=True, **inhalt)
     if v:
         try:
             listen = homeassistant.listen(v, request.app.state.transport)
         except DienstFehler as f:
-            fehler = fehler or str(f)
+            fehler = str(f)
     return _seite(
         request,
         "einkauf",
         status,
         reiter="einkauf",
         verbunden=v is not None,
-        liste=None,
+        auswahl=True,
         listen=listen,
-        gewaehlt=liste["kennung"] if liste else next(iter(listen)) if len(listen) == 1 else "",
-        fehler=fehler,
+        gewaehlt=[x["kennung"] for x in gewaehlt] or list(listen),
+        fehler=ctx.get("fehler") or fehler,
     )
 
 
 @router.get("/haushalt/einkauf")
-def einkauf(request: Request, auswahl: bool = False):
-    return _einkauf_seite(request, auswahl=auswahl)
+def einkauf(request: Request, auswahl: bool = False, liste: str = ""):
+    return _einkauf_seite(request, auswahl=auswahl, nur=liste)
 
 
 @router.post("/haushalt/einkauf/liste")
-def liste_waehlen(request: Request, w: dict = Depends(eingaben)):
+def liste_waehlen(request: Request, angekreuzt: list[str] = Depends(_angekreuzt)):
     v = _verbindung(request)
     if v is None:
         return _zu("/haushalt/einkauf")
     try:
         listen = homeassistant.listen(v, request.app.state.transport)
-        if (kennung := w.get("liste", "")) not in listen:
-            raise EingabeFehler("Bitte eine Liste auswählen.")
+        gewaehlt = [{"kennung": k, "name": n} for k, n in listen.items() if k in angekreuzt]
+        if not gewaehlt or set(angekreuzt) - set(listen):
+            raise EingabeFehler("Bitte mindestens eine Liste auswählen.")
     except (DienstFehler, EingabeFehler) as f:
         return _einkauf_seite(request, 422, auswahl=True, fehler=str(f))
     with request.app.state.db.schreiben() as con:
-        wert = {"kennung": kennung, "name": listen[kennung]}
-        einstellungen.setzen(con, "haushalt_einkauf", wert)
+        einstellungen.setzen(con, "haushalt_einkauf", {"listen": gewaehlt})
     return _zu("/haushalt/einkauf")
 
 
-def _einkauf_aendern(request: Request, w: dict, tun, artikel: str = ""):
-    """Führt `tun(v, liste)` aus und zeigt den neuen Stand, bei einem Fehler samt der Eingabe."""
-    v, liste, fehler = _verbindung(request), _liste(request), ""
-    if v is None or not liste:
+def _einkauf_aendern(request: Request, w: dict, tun, artikel: str | None = None):
+    """Führt `tun(v, liste, kennungen)` aus und zeigt den neuen Stand, sonst Fehler und Eingabe.
+
+    Die Liste steht im Formular. Nur beim Hinzufügen darf sie fehlen, dann gilt die zuletzt
+    benutzte.
+    """
+    v, (listen, zuletzt), fehler = _verbindung(request), _listen(request), ""
+    if v is None or not listen:
         return _zu("/haushalt/einkauf")
+    kennungen = [x["kennung"] for x in listen]
+    nur = w.get("nur", "") if w.get("nur") in kennungen else ""
+    vorgabe = zuletzt if zuletzt in kennungen else kennungen[0]
+    dazu, artikel = artikel is not None, artikel or ""
+    liste = w.get("liste") or (vorgabe if dazu or len(kennungen) == 1 else "")
     try:
-        tun(v, liste["kennung"])
+        if liste not in kennungen:
+            raise EingabeFehler("Diese Liste ist hier nicht ausgewählt.")
+        tun(v, liste, kennungen)
+        if dazu and liste != zuletzt:
+            with request.app.state.db.schreiben() as con:
+                einstellungen.setzen(con, "haushalt_einkauf_zuletzt", liste)
         artikel = ""
     except (DienstFehler, EingabeFehler) as f:
         fehler = str(f)
-    request.app.state.speicher.vergessen(("einkauf", v.adresse, liste["kennung"]))
+    request.app.state.speicher.vergessen(("einkauf", v.adresse, *kennungen))
     if _htmx(request):
-        return render(
-            request,
-            "teile/haushalt_einkauf.html",
-            kurz=ARTIKEL_KACHEL if w.get("kurz") == "1" else 0,
-            **_einkauf(request, v, liste, fehler, artikel),
-        )
+        kurz = ARTIKEL_KACHEL if w.get("kurz") == "1" else 0
+        inhalt = _einkauf(request, v, nur, kurz, fehler, artikel)
+        inhalt |= {"fokus": dazu and not kurz, "auf": w.get("offen") == "1"}
+        return render(request, "teile/haushalt_einkauf.html", **inhalt)
     if fehler:
-        return _einkauf_seite(request, 422, fehler=fehler, artikel=artikel)
-    return _zu("/haushalt/einkauf")
+        return _einkauf_seite(request, 422, nur=nur, fehler=fehler, artikel=artikel)
+    return _zu("/haushalt/einkauf" + (f"?liste={quote(nur)}" if nur else ""))
 
 
 @router.post("/haushalt/einkauf")
 def artikel_dazu(request: Request, w: dict = Depends(eingaben)):
     name, transport = " ".join(w.get("artikel", "").split()), request.app.state.transport
 
-    def tun(v, liste: str) -> None:
+    def tun(v, liste: str, kennungen: list[str]) -> None:
         if not 0 < len(name) <= ARTIKEL_MAX:
             raise EingabeFehler(f"Bitte einen Artikel mit höchstens {ARTIKEL_MAX} Zeichen nennen.")
-        offen = _einkauf(request, v, {"kennung": liste})["offen"]
-        if any(x.name.casefold() == name.casefold() for x in offen):
-            raise EingabeFehler(f"„{name}“ steht schon auf der Liste.")
+        vorhanden = _stand(request, v, kennungen).get(liste, [])
+        if any(x.offen and x.name.casefold() == name.casefold() for x in vorhanden):
+            raise EingabeFehler(f"„{name}“ steht dort schon auf der Liste.")
         homeassistant.artikel_dazu(v, liste, name, transport)
 
     return _einkauf_aendern(request, w, tun, name[:ARTIKEL_MAX])
@@ -545,7 +593,7 @@ def artikel_setzen(request: Request, w: dict = Depends(eingaben)):
     """Abhaken, mit `offen=1` wieder auf die Liste setzen."""
     kennung, offen = w.get("kennung", ""), w.get("offen") == "1"
 
-    def tun(v, liste: str) -> None:
+    def tun(v, liste: str, kennungen: list[str]) -> None:
         if not kennung:
             raise EingabeFehler("Diesen Artikel gibt es nicht mehr.")
         homeassistant.artikel_setzen(v, liste, kennung, offen, request.app.state.transport)

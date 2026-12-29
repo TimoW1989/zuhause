@@ -118,22 +118,27 @@ def listen(v: Verbindung, transport=None) -> dict[str, str]:
     }
 
 
-def artikel(v: Verbindung, liste: str, transport=None) -> list[Artikel]:
-    frage = {"entity_id": liste, "status": ["needs_action", "completed"]}
+def artikel(v: Verbindung, listen: list[str], transport=None) -> dict[str, list[Artikel]]:
+    """Alle Listen in einer Abfrage. Eine Liste, die es nicht mehr gibt, fehlt im Ergebnis."""
+    frage = {"entity_id": listen, "status": ["needs_action", "completed"]}
     with _abruf(v, transport) as a:
         daten = a.json("POST", "/api/services/todo/get_items?return_response", dict, json=frage)
     try:
-        return [
-            Artikel(
-                str(x.get("uid") or x["summary"]),
-                str(x["summary"]),
-                str(x.get("description") or ""),
-                x.get("status") != "completed",
-            )
-            for x in daten["service_response"][liste]["items"]
-        ]
+        return {
+            liste: [
+                Artikel(
+                    str(x.get("uid") or x["summary"]),
+                    str(x["summary"]),
+                    str(x.get("description") or ""),
+                    x.get("status") != "completed",
+                )
+                for x in inhalt["items"]
+            ]
+            for liste, inhalt in daten["service_response"].items()
+            if liste in listen
+        }
     except (AttributeError, KeyError, TypeError):
-        raise DienstFehler(f"{NAME} liefert diese Liste gerade nicht.") from None
+        raise DienstFehler(f"{NAME} liefert die Listen gerade nicht.") from None
 
 
 def artikel_dazu(v: Verbindung, liste: str, name: str, transport=None) -> None:

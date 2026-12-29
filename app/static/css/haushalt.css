@@ -32,13 +32,25 @@ fieldset legend { margin-bottom: 0.35rem; }
 .vorschlag-datum { padding: 0 0 0.75rem 2.225rem; }
 
 .dazu { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; margin-bottom: 0.5rem; }
-.dazu .knopf { min-height: 3rem; }
-.artikelliste, .zuletzt { margin: 0; padding: 0; list-style: none; }
+.dazu .knopf, .wohin .knopf { min-height: 3rem; }
+.dazu-kurz { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr) auto; }
+.dazu-kurz select { padding: 0 0.5rem; text-overflow: ellipsis; }
+.wohin { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0; }
+.wohin .knopf { flex: 1 1 auto; padding: 0 0.875rem; overflow-wrap: anywhere; }
+.artikelliste, .zuletzt, .leere { margin: 0; padding: 0; list-style: none; }
 .artikelliste li + li { border-top: 1px solid var(--farbe-rahmen); }
 .artikel { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 3.25rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
-.zuletzt { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.zuletzt, .leere { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
 .zuletzt .knopf { font-weight: 500; text-align: left; overflow-wrap: anywhere; }
 #artikelliste h3 { margin-top: 1.5rem; font-size: 1.0625rem; font-weight: 600; }
+#artikelliste .laden { margin-top: 0.875rem; color: var(--farbe-text-leise); font-size: 0.875rem; }
+.laden-kopf, .karte > .kopfzeile:has(.alle-listen) { align-items: center; margin-bottom: 0.25rem; }
+.laden-kopf a, .alle-listen, .listen-waehlen { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.laden-kopf a { color: inherit; }
+.nebenbei .leere { margin-top: 0.5rem; }
+.leere .knopf { font-weight: 500; }
+.abgehakt { padding-block: 0.5rem; }
+.abgehakt[open] { padding-bottom: 1.25rem; }
 
 @media (max-width: 640px) {
   .reiter ul { flex-wrap: nowrap; }

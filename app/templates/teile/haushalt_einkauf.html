@@ -1,19 +1,60 @@
 {% from "teile/makros.html" import fehlermeldung %}
+{% macro versteckt(liste) %}{% if kurz %}<input type="hidden" name="kurz" value="1">{% endif %}{% if nur %}<input type="hidden" name="nur" value="{{ nur }}">{% endif %}{% if liste %}<input type="hidden" name="liste" value="{{ liste }}">{% endif %}{% endmacro %}
+{% macro formular(pfad, klasse="") %}<form{% if klasse %} class="{{ klasse }}"{% endif %} method="post" action="/haushalt/einkauf{{ pfad }}" hx-post="/haushalt/einkauf{{ pfad }}" hx-target="#einkauf" hx-select="#einkauf" hx-swap="outerHTML">{% endmacro %}
+{% macro eingabe() %}<label class="nur-sr" for="artikel">Was fehlt?</label><input id="artikel" name="artikel" value="{{ artikel }}" placeholder="Was fehlt?" maxlength="100" autocomplete="off" enterkeyhint="done" required{% if fokus %} autofocus{% endif %}>{% endmacro %}
+{% macro plus() %}<button class="knopf" id="artikel-dazu" type="submit" aria-label="Auf die Liste">{{ symbol("plus") }}</button>{% endmacro %}
+{% macro offene(g) %}<ul class="artikelliste">{% for x in g.sichtbar %}<li>{{ formular("/setzen") }}{{ versteckt(g.kennung) }}<input type="hidden" name="kennung" value="{{ x.kennung }}"><button class="artikel" type="submit"><span class="abhaken">{{ symbol("haken") }}</span><span><span class="nur-sr">Abhaken: </span>{{ x.name }}{% if x.zusatz %} <span class="leise klein">{{ x.zusatz }}</span>{% endif %}</span></button></form></li>{% endfor %}</ul>{% endmacro %}
+{% macro abgehakte(g) %}<ul class="zuletzt">{% for x in g.zuletzt %}<li>{{ formular("/setzen") }}{{ versteckt(g.kennung) }}<input type="hidden" name="kennung" value="{{ x.kennung }}"><input type="hidden" name="offen" value="1"><button class="knopf" type="submit">{{ symbol("plus") }}<span class="nur-sr">Wieder auf die Liste: </span>{{ x.name }}</button></form></li>{% endfor %}</ul>{% endmacro %}
+{% macro nachladen() %}{% if not kurz %} hx-get="/teile/haushalt/einkauf{% if nur %}?liste={{ nur | urlencode }}{% endif %}" hx-trigger="every 30s" hx-select="#artikelliste" hx-target="this" hx-swap="outerHTML"{% endif %}{% endmacro %}
 <div class="stapel" id="einkauf">
+{% if einzeln %}{% set g = einzeln %}
   <section class="karte" aria-labelledby="t-einkauf">
-    <div class="kopfzeile"><h2 id="t-einkauf">{{ liste.name }}</h2>{% if kurz %}<a href="/haushalt/einkauf">Öffnen</a>{% endif %}</div>
-    <form class="dazu" method="post" action="/haushalt/einkauf" hx-post="/haushalt/einkauf" hx-target="#einkauf" hx-swap="outerHTML">
-      {% if kurz %}<input type="hidden" name="kurz" value="1">{% endif %}
-      <label class="nur-sr" for="artikel">Was fehlt?</label><input id="artikel" name="artikel" value="{{ artikel }}" placeholder="Was fehlt?" maxlength="100" autocomplete="off" enterkeyhint="done" required>
-      <button class="knopf" id="artikel-dazu" type="submit" aria-label="Auf die Liste">{{ symbol("plus") }}</button>
-    </form>
-    <div id="artikelliste"{% if not kurz %} hx-get="/teile/haushalt/einkauf" hx-trigger="every 30s" hx-select="#artikelliste" hx-target="this" hx-swap="outerHTML"{% endif %}>
-      {{ fehlermeldung(fehler) }}
-      {% macro knopf(x, offen) %}<form method="post" action="/haushalt/einkauf/setzen" hx-post="/haushalt/einkauf/setzen" hx-target="#einkauf" hx-swap="outerHTML">{% if kurz %}<input type="hidden" name="kurz" value="1">{% endif %}<input type="hidden" name="kennung" value="{{ x.kennung }}">{% if offen %}<input type="hidden" name="offen" value="1"><button class="knopf" type="submit">{{ symbol("plus") }}<span class="nur-sr">Wieder auf die Liste: </span>{{ x.name }}</button>{% else %}<button class="artikel" type="submit"><span class="abhaken">{{ symbol("haken") }}</span><span><span class="nur-sr">Abhaken: </span>{{ x.name }}{% if x.zusatz %} <span class="leise klein">{{ x.zusatz }}</span>{% endif %}</span></button>{% endif %}</form>{% endmacro %}
-      {% if offen %}<ul class="artikelliste">{% for x in offen[:kurz or offen | length] %}<li>{{ knopf(x, false) }}</li>{% endfor %}</ul>
-        {% if kurz and offen | length > kurz %}<p class="leise klein">und {{ offen | length - kurz }} weitere</p>{% endif %}
-      {% elif not fehler %}<p class="leise abstand">Es fehlt gerade nichts.</p>{% endif %}
-      {% if zuletzt and not kurz %}<h3>Zuletzt abgehakt</h3><p class="leise klein">Antippen setzt es wieder auf die Liste.</p><ul class="zuletzt">{% for x in zuletzt %}<li>{{ knopf(x, true) }}</li>{% endfor %}</ul>{% endif %}
+    <div class="kopfzeile"><h2 id="t-einkauf">{{ g.name }}</h2>{% if mehrere %}<a class="alle-listen" href="/haushalt/einkauf">Alle Listen</a>{% endif %}</div>
+    {{ formular("", "dazu") }}{{ versteckt(g.kennung) }}{{ eingabe() }}{{ plus() }}</form>
+    {{ fehlermeldung(fehler) }}
+    <div id="artikelliste"{{ nachladen() }}>
+      {{ fehlermeldung(stoerung) }}
+      {% if g.offen %}{{ offene(g) }}
+      {% elif g.fehlt %}<p class="leise abstand">Diese Liste liefert Home Assistant gerade nicht.</p>
+      {% elif not stoerung %}<p class="leise abstand">Es fehlt gerade nichts.</p>{% endif %}
+      {% if g.zuletzt %}<h3>Zuletzt abgehakt</h3><p class="leise klein">Antippen setzt es wieder auf die Liste.</p>{{ abgehakte(g) }}{% endif %}
     </div>
   </section>
+{% else %}
+  <section class="karte" aria-labelledby="t-einkauf">
+    <div class="kopfzeile"><h2 id="t-einkauf">{% if kurz %}Einkauf{% else %}Auf die Liste{% endif %}</h2>{% if kurz %}<a href="/haushalt/einkauf">Öffnen</a>{% endif %}</div>
+    {% if kurz %}{{ formular("", "dazu dazu-kurz" if mehrere else "dazu") }}{{ versteckt("") }}{{ eingabe() }}
+      {% if mehrere %}<label class="nur-sr" for="artikel-liste">Auf welche Liste?</label><select id="artikel-liste" name="liste">{% for z in ziele %}<option value="{{ z.kennung }}">{{ z.name }}</option>{% endfor %}</select>{% endif %}{{ plus() }}</form>
+    {% else %}{{ formular("", "dazu-wohin") }}{{ eingabe() }}
+      <div class="wohin" role="group" aria-label="Auf welche Liste?">{% for z in ziele %}<button class="knopf{% if loop.first %} knopf-haupt{% endif %}" type="submit" name="liste" value="{{ z.kennung }}">{{ symbol("plus") }}<span class="nur-sr">Auf die Liste </span>{{ z.name }}</button>{% endfor %}</div></form>
+    {% endif %}
+    {{ fehlermeldung(fehler) }}
+  {% if kurz %}
+    <div id="artikelliste">
+      {{ fehlermeldung(stoerung) }}
+      {% for g in gruppen if g.sichtbar %}{% if mehrere %}<h3 class="laden">{{ g.name }}</h3>{% endif %}{{ offene(g) }}
+      {% else %}{% if not stoerung %}<p class="leise abstand">Es fehlt gerade nichts.</p>{% endif %}{% endfor %}
+      {% if weitere %}<p class="leise klein">und {{ weitere }} weitere</p>{% endif %}
+    </div>
+  </section>
+  {% else %}
+  </section>
+  <div class="stapel" id="artikelliste"{{ nachladen() }}>
+    {{ fehlermeldung(stoerung) }}
+    {% for g in gruppen if g.offen %}<section class="karte" aria-labelledby="t-liste-{{ loop.index }}">
+      <div class="kopfzeile laden-kopf"><h2 id="t-liste-{{ loop.index }}"><a href="/haushalt/einkauf?liste={{ g.kennung | urlencode }}">{{ g.name }}</a></h2><span class="leise klein">{{ g.offen | length }} offen</span></div>
+      {{ offene(g) }}
+    </section>
+    {% else %}{% if not stoerung %}<section class="karte"><p class="leise">Es fehlt gerade nichts.</p></section>{% endif %}{% endfor %}
+    {% set leer = gruppen | rejectattr("offen") | rejectattr("fehlt") | list %}
+    {% set weg = gruppen | selectattr("fehlt") | list %}
+    {% if leer or weg %}<div class="nebenbei">
+      {% if leer %}<h2 class="leise klein" id="t-leer">Gerade leer</h2><ul class="leere" aria-labelledby="t-leer">{% for g in leer %}<li><a class="knopf" href="/haushalt/einkauf?liste={{ g.kennung | urlencode }}">{{ g.name }}</a></li>{% endfor %}</ul>{% endif %}
+      {% if weg %}<p class="leise klein">Home Assistant liefert gerade nicht: {% for g in weg %}{{ g.name }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+    </div>{% endif %}
+    {% if gruppen | selectattr("zuletzt") | list %}<details class="karte abgehakt"{% if auf %} open{% endif %}><summary>Zuletzt abgehakt</summary><p class="leise klein">Antippen setzt es wieder auf die Liste.</p>
+      {% for g in gruppen if g.zuletzt %}<h3 class="laden">{{ g.name }}</h3>{{ abgehakte(g) }}{% endfor %}</details>{% endif %}
+  </div>
+  {% endif %}
+{% endif %}
 </div>

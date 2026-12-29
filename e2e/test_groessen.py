@@ -31,6 +31,7 @@ SEITEN = [
     "/haushalt/aufgaben/1",
     "/haushalt/verlauf",
     "/haushalt/einkauf",
+    "/haushalt/einkauf?liste=todo.einkauf",
     "/haushalt/geraete",
     "/haushalt/geraete/neu",
     "/haushalt/geraete/1",
@@ -228,12 +229,25 @@ def haushalt_fuellen(s):
     s.get_by_role("button", name="Speichern").click()
     expect(s.get_by_role("term").filter(has_text="Garantie")).to_be_visible()
     s.goto("/haushalt/einkauf")
-    s.get_by_role("button", name="Diese Liste nehmen").click()
+    expect(s.get_by_label("Baumarkt")).to_be_checked()
+    s.get_by_role("button", name="Diese Listen nehmen").click()
     s.get_by_label("Was fehlt?").fill("Spülmaschinentabs")
-    s.get_by_label("Was fehlt?").press("Enter")
+    s.get_by_role("button", name="Auf die Liste Drogerie").click()
     expect(s.get_by_role("button", name="Abhaken: Spülmaschinentabs")).to_be_visible()
     expect(s.get_by_label("Was fehlt?")).to_be_focused()
+    s.get_by_label("Was fehlt?").fill("Schwamm")
+    s.get_by_label("Was fehlt?").press("Enter")  # nimmt die zuletzt benutzte Liste
+    expect(s.get_by_label("Was fehlt?")).to_have_value("")
+    s.get_by_role("link", name="Drogerie", exact=True).click()
+    expect(s.get_by_role("link", name="Alle Listen")).to_be_visible()
+    expect(s.get_by_role("button", name="Abhaken: Schwamm")).to_be_visible()
+    expect(s.get_by_role("button", name="Abhaken: Milch")).to_have_count(0)
+    s.get_by_role("button", name="Abhaken: Schwamm").click()
+    expect(s.get_by_role("button", name="Wieder auf die Liste: Schwamm")).to_be_visible()
+    s.get_by_role("link", name="Alle Listen").click()
     s.get_by_role("button", name="Abhaken: Brot").click()
+    expect(s.get_by_role("button", name="Abhaken: Brot")).to_have_count(0)
+    s.get_by_text("Zuletzt abgehakt").click()
     expect(s.get_by_role("button", name="Wieder auf die Liste: Brot")).to_be_visible()
     # dasselbe von der Startseite aus
     s.goto("/")
@@ -243,7 +257,9 @@ def haushalt_fuellen(s):
     s.get_by_role("button", name="Abhaken: Milch").click()
     expect(s.get_by_text("Milch")).to_have_count(0)
     s.goto("/haushalt/einkauf")
+    s.get_by_text("Zuletzt abgehakt").click()
     s.get_by_role("button", name="Wieder auf die Liste: Milch").click()
+    expect(s.get_by_role("button", name="Wieder auf die Liste: Brot")).to_be_visible()  # bleibt auf
     expect(s.get_by_role("button", name="Abhaken: Milch")).to_be_visible()
 
 
