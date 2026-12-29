@@ -18,6 +18,10 @@ Vor dem ersten Start steht nur `SECRET_KEY` fest, alles andere fragt der Assiste
 
 Die Schlüssel liegen verschlüsselt in der Datenbank und werden nach dem Speichern nicht wieder angezeigt.
 
+## Haushalt
+
+Der Bereich beginnt mit einer Liste von Vorschlägen zum Ankreuzen. Aufgaben und Geräte brauchen keine Verbindung. Einkaufsliste und Nachricht kommen über Home Assistant: Die Liste (zum Beispiel Bring) wählt ihr einmal unter „Haushalt → Einkauf“, die Nachricht stellt jede Person unter „Haushalt → Nachricht“ für sich ein. Sie kommt höchstens einmal am Tag und nur, wenn etwas fällig ist. War der Server zur gewählten Zeit aus, wird sie bis zu drei Stunden später nachgeholt.
+
 ## Astro
 
 Unter „Einstellungen → Astro“ stehen Standort, Teleskop und die Nachricht aufs Handy. Der Standort lässt sich aus Home Assistant übernehmen. An den Wetterdienst Open-Meteo geht er nur auf eine Nachkommastelle gerundet (etwa zehn Kilometer), sonst nichts. Die Nachricht kommt über die Home-Assistant-App, zwischen 17 und 22 Uhr und höchstens einmal am Abend.

@@ -1,0 +1,9 @@
+{% extends "haushalt/rahmen.html" %}
+{% block titel %}Zuletzt erledigt{% endblock %}
+{% block ueberschrift %}Zuletzt erledigt{% endblock %}
+{% block seite %}
+<section class="karte" aria-label="Verlauf">
+  {% if eintraege %}<ul class="punkte">{% for e in eintraege %}<li><span class="text"><a href="/haushalt/aufgaben/{{ e.aufgabe_id }}">{{ e.name }}</a><span class="leise klein">{{ datum(e.tag) }}{% if e.person %}, {{ e.person }}{% endif %}</span></span></li>{% endfor %}</ul>
+  {% else %}<p>Sobald ihr etwas abhakt, steht hier, wann es war und wer es gemacht hat.</p><p class="abstand"><a class="knopf" href="/haushalt">Zu den Aufgaben</a></p>{% endif %}
+</section>
+{% endblock %}

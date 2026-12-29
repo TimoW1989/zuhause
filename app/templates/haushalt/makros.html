@@ -1,0 +1,19 @@
+{% macro text(name, titel, wert="", hilfe="", art="text", pflicht=false, laenge=80, id=none) %}
+{% set id = id or name %}
+<div class="feld"><label for="{{ id }}">{{ titel }}</label>
+  <input id="{{ id }}" name="{{ name }}" type="{{ art }}" value="{{ wert }}" autocomplete="off"{% if art == "text" %} maxlength="{{ laenge }}"{% endif %}{% if pflicht %} required{% endif %}{% if hilfe %} aria-describedby="{{ id }}-hilfe"{% endif %}>
+  {% if hilfe %}<p class="leise klein" id="{{ id }}-hilfe">{{ hilfe }}</p>{% endif %}</div>
+{% endmacro %}
+{% macro auswahl(name, titel, optionen, gewaehlt, hilfe="") %}
+<div class="feld"><label for="{{ name }}">{{ titel }}</label>
+  <select id="{{ name }}" name="{{ name }}"{% if hilfe %} aria-describedby="{{ name }}-hilfe"{% endif %}>{% for k, t in optionen %}<option value="{{ k }}"{% if k | string == gewaehlt | string %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+  {% if hilfe %}<p class="leise klein" id="{{ name }}-hilfe">{{ hilfe }}</p>{% endif %}</div>
+{% endmacro %}
+{% macro notiz(wert) %}
+<div class="feld"><label for="notiz">Notiz</label><textarea id="notiz" name="notiz" rows="3" maxlength="1000">{{ wert }}</textarea></div>
+{% endmacro %}
+{% macro loeschen(ziel, frage) %}
+<details class="loeschen"><summary>Löschen</summary>
+  <form method="post" action="{{ ziel }}"><p>{{ frage }} Das lässt sich nicht rückgängig machen.</p><div class="knopfleiste"><button class="knopf" type="submit">Endgültig löschen</button></div></form></details>
+{% endmacro %}
+{% macro spaeter_knoepfe(spaeter, faellig, heute) %}{% for tage, t in spaeter.items() %}<button class="knopf" type="submit" name="tage" value="{{ tage }}">{{ t[0] if faellig <= heute else t[1] }}</button>{% endfor %}{% endmacro %}

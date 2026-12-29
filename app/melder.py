@@ -1,20 +1,21 @@
-"""Nachrichten aufs Handy über Home Assistant, zurzeit nur für gute Astro-Nächte."""
+"""Nachrichten aufs Handy über Home Assistant: gute Astro-Nächte und Fälliges im Haushalt."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import datetime
+from datetime import datetime, time, timedelta
 
-from app import einstellungen
+from app import einstellungen, haushalt, personen
 from app.config import TZ
 from app.dienste import homeassistant
-from app.dienste.abruf import DienstFehler
+from app.dienste.abruf import DienstFehler, KeineAntwort
 from app.routes.astro import begruendung, naechte, ueberschrift
 
 log = logging.getLogger("zuhause")
 TAKT_S = 300
 VON, BIS = 17, 22  # Uhr
+MORGEN = timedelta(hours=3)  # so lange wird die Sammelnachricht nachgeholt
 
 
 def astro_melden(state, jetzt: datetime) -> bool:
@@ -39,12 +40,49 @@ def astro_melden(state, jetzt: datetime) -> bool:
     return True
 
 
+def haushalt_melden(state, jetzt: datetime) -> int:
+    """Morgens eine Nachricht je Person, höchstens eine am Tag und nur, wenn etwas fällig ist."""
+    lokal = jetzt.astimezone(TZ)
+    tag, offen = lokal.date(), []
+    with state.db.lesen() as con:
+        v = einstellungen.verbindung(con, "homeassistant", state.settings.secret_key)
+        if not v or "haushalt" not in einstellungen.aktive_bereiche(con, state.bereiche):
+            return 0
+        for p in personen.alle(con):
+            w = haushalt.nachricht_einstellung(con, p.id)
+            ab = datetime.combine(tag, time.fromisoformat(w["uhr"]), TZ)
+            schon = haushalt.gemeldet(con, p.id) == tag.isoformat()
+            if w["handy"] and not schon and ab <= lokal < ab + MORGEN:
+                offen.append((p.id, w["handy"], haushalt.nachricht(con, p.id, tag)))
+    verschickt = 0
+    for pid, handy, text in offen:
+        try:
+            if text:
+                homeassistant.benachrichtigen(v, handy, "Heute zu Hause", text, state.transport)
+                verschickt += 1
+        except KeineAntwort:
+            log.warning("Haushalt-Nachricht ohne Bestätigung, sie wird nicht wiederholt")
+        except DienstFehler as e:
+            log.warning("Haushalt-Nachricht nicht verschickt: %s", e)
+            continue
+        # auch ohne Text: Was später dazukommt, meldet sich erst morgen
+        with state.db.schreiben() as con:
+            haushalt.gemeldet_setzen(con, pid, tag)
+    return verschickt
+
+
+def runde(state, jetzt: datetime) -> None:
+    """Ein Fehler bei der einen Nachricht hält die andere nicht auf."""
+    for name, melden in (("Astro", astro_melden), ("Haushalt", haushalt_melden)):
+        try:
+            melden(state, jetzt)
+        except DienstFehler as e:
+            log.warning("%s-Nachricht nicht verschickt: %s", name, e)
+        except Exception:
+            log.exception("%s-Nachricht nicht verschickt", name)
+
+
 async def schleife(state) -> None:
     while True:
         await asyncio.sleep(TAKT_S)
-        try:
-            await asyncio.to_thread(astro_melden, state, datetime.now(TZ))
-        except DienstFehler as e:
-            log.warning("Astro-Nachricht nicht verschickt: %s", e)
-        except Exception:
-            log.exception("Astro-Nachricht nicht verschickt")
+        await asyncio.to_thread(runde, state, datetime.now(TZ))

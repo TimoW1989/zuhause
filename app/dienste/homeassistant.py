@@ -96,6 +96,61 @@ def benachrichtigen(v: Verbindung, handy: str, titel: str, text: str, transport=
         a.antwort("POST", f"/api/services/notify/{handy}", json={"title": titel, "message": text})
 
 
+# --- Einkaufsliste -----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Artikel:
+    kennung: str
+    name: str
+    zusatz: str  # Menge oder Sorte
+    offen: bool
+
+
+def listen(v: Verbindung, transport=None) -> dict[str, str]:
+    """Kennung → Name aller Aufgabenlisten, auch die von Bring."""
+    with _abruf(v, transport) as a:
+        alle = a.json("GET", "/api/states", list)
+    return {
+        z["entity_id"]: str(z.get("attributes", {}).get("friendly_name") or z["entity_id"])
+        for z in alle
+        if str(z.get("entity_id", "")).startswith("todo.")
+    }
+
+
+def artikel(v: Verbindung, liste: str, transport=None) -> list[Artikel]:
+    frage = {"entity_id": liste, "status": ["needs_action", "completed"]}
+    with _abruf(v, transport) as a:
+        daten = a.json("POST", "/api/services/todo/get_items?return_response", dict, json=frage)
+    try:
+        return [
+            Artikel(
+                str(x.get("uid") or x["summary"]),
+                str(x["summary"]),
+                str(x.get("description") or ""),
+                x.get("status") != "completed",
+            )
+            for x in daten["service_response"][liste]["items"]
+        ]
+    except (AttributeError, KeyError, TypeError):
+        raise DienstFehler(f"{NAME} liefert diese Liste gerade nicht.") from None
+
+
+def artikel_dazu(v: Verbindung, liste: str, name: str, transport=None) -> None:
+    with _abruf(v, transport) as a:
+        a.antwort("POST", "/api/services/todo/add_item", json={"entity_id": liste, "item": name})
+
+
+def artikel_setzen(v: Verbindung, liste: str, kennung: str, offen: bool, transport=None) -> None:
+    daten = {
+        "entity_id": liste,
+        "item": kennung,
+        "status": "needs_action" if offen else "completed",
+    }
+    with _abruf(v, transport) as a:
+        a.antwort("POST", "/api/services/todo/update_item", json=daten)
+
+
 # --- Energie -----------------------------------------------------------------------------------
 
 EINHEITEN = {"W": 0.001, "kW": 1.0, "%": 1.0}

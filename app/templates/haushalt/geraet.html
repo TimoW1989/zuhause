@@ -1,0 +1,39 @@
+{% extends "haushalt/rahmen.html" %}
+{% set auto = werte.art == "auto" %}
+{% set titel = g.name if g else "Neues Auto" if auto else "Neues Gerät" %}
+{% block titel %}{{ titel }}{% endblock %}
+{% block ueberschrift %}{{ titel }}{% endblock %}
+{% block seite %}
+{% macro formular() %}
+<form class="formular" method="post" action="/haushalt/geraete/{{ g.id if g else 'neu' }}">
+  {{ m.fehlermeldung(fehler) }}<input type="hidden" name="art" value="{{ werte.art }}">
+  {{ f.text("name", "Name", werte.name or "", pflicht=true, hilfe="" if g else "Zum Beispiel Kombi" if auto else "Zum Beispiel Waschmaschine") }}
+  <div class="paar">{{ f.text("kauf", "Gekauft am", werte.kauf or "", art="date") }}{{ f.text("garantie", "Garantie bis", werte.garantie or "", art="date") }}</div>
+  {% if not g and not auto %}<p class="leise klein">Bleibt „Garantie bis“ leer, gelten zwei Jahre ab dem Kauf.</p>{% endif %}
+  {{ f.text("link", "Link", werte.link or "", laenge=500, hilfe="Zum Beispiel zur Anleitung oder zur Rechnung") }}
+  {{ f.notiz(werte.notiz or "") }}
+  <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button>{% if not g %}<a class="knopf" href="/haushalt/geraete">Abbrechen</a>{% endif %}</div>
+</form>
+{% endmacro %}
+{% if not g or fehler %}<section class="karte">{{ formular() }}</section>
+{% else %}
+<div class="zwei">
+<div class="stapel">
+<section class="karte" aria-labelledby="t-aufgaben">
+  <h2 id="t-aufgaben">Was ansteht</h2>
+  {% if aufgaben %}<ul class="punkte">{% for a in aufgaben %}<li><span class="zeichen zeichen-{{ a.symbol }}">{{ symbol(a.symbol) }}</span><span class="text"><a href="/haushalt/aufgaben/{{ a.id }}">{{ a.name }}</a><span class="leise klein">{% if a.faellig %}{{ wann(a.faellig) }}, {{ a.rhythmus }}{% else %}erledigt{% endif %}</span></span></li>{% endfor %}</ul>
+  {% else %}<p class="leise">Noch nichts geplant.</p>{% endif %}
+  <div class="knopfleiste abstand">{% if vorschlaege %}<a class="knopf{{ ' knopf-haupt' if not aufgaben }}" href="/haushalt/vorschlaege?geraet={{ g.id }}">Vorschläge ansehen</a>{% endif %}<a class="knopf" href="/haushalt/neu?geraet={{ g.id }}">{{ symbol("plus") }}{{ "Eigene Aufgabe" if auto else "Wartung eintragen" }}</a></div>
+</section>
+{% if g.kauf or g.garantie or g.link or g.notiz %}
+<section class="karte" aria-label="Angaben">
+  <dl class="fluss angaben">{% if g.kauf %}<div><dt>Gekauft</dt><dd>{{ datum(g.kauf) }}</dd></div>{% endif %}{% if g.garantie %}<div><dt>{{ "Garantie bis" if g.garantie >= heute else "Garantie endete" }}</dt><dd>{{ datum(g.garantie) }}</dd></div>{% endif %}</dl>
+  {% if g.garantie_gesehen and g.garantie and g.garantie >= heute %}<form class="abstand" method="post" action="/haushalt/geraete/{{ g.id }}/garantie"><input type="hidden" name="wieder" value="1"><p class="leise">Die Meldung zum Ende der Garantie ist abgehakt.</p><button class="knopf" type="submit">Wieder melden</button></form>{% endif %}
+  {% if g.notiz %}<p class="notiz abstand">{{ g.notiz }}</p>{% endif %}
+  {% if g.link %}<p class="abstand"><a class="knopf" href="{{ g.link }}" rel="noreferrer">Link öffnen</a></p>{% endif %}
+</section>{% endif %}
+</div>
+<section class="karte" aria-labelledby="t-aendern"><h2 id="t-aendern">Ändern</h2>{{ formular() }}{{ f.loeschen("/haushalt/geraete/" ~ g.id ~ "/entfernen", "„" ~ g.name ~ "“ verschwindet mit allen Aufgaben, die dazugehören, und ihrem Verlauf.") }}</section>
+</div>
+{% endif %}
+{% endblock %}

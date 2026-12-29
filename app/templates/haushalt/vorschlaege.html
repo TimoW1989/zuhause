@@ -1,0 +1,23 @@
+{% extends "haushalt/rahmen.html" %}
+{% block ueberschrift %}{{ "Haushalt" if anfang else "Vorschläge" }}{% endblock %}
+{% block neben %}{% if anfang %}<a class="knopf" href="/haushalt/neu">{{ symbol("plus") }}Eigene Aufgabe</a>{% endif %}{% endblock %}
+{% block seite %}
+{% if gruppen %}
+<form class="stapel" method="post" action="/haushalt/vorschlaege{% if auto %}?geraet={{ auto.id }}{% endif %}">
+  <div><h2>{% if auto %}Was steht bei „{{ auto.name }}“ regelmäßig an?{% else %}Was fällt bei euch regelmäßig an?{% endif %}</h2>
+  <p class="leise">Ankreuzen, was passt, und unten übernehmen. Abstand und Zuständigkeit lassen sich später je Aufgabe ändern.</p></div>
+  {{ m.fehlermeldung(fehler) }}
+  <div class="vorschlaege">
+  {% for gruppe, liste in gruppen.items() %}<fieldset class="karte"><legend class="nur-sr">{{ gruppe }}</legend><h2 aria-hidden="true">{{ gruppe }}</h2>
+    {% for v in liste %}<label class="wahl"><input type="checkbox" name="v-{{ v.kennung }}" value="1"{% if werte.get("v-" ~ v.kennung) %} checked{% endif %}><span>{{ v.name }}<br><span class="leise klein">{{ v.rhythmus }}</span></span></label>
+    {% if v.datum %}<div class="feld vorschlag-datum"><label for="d-{{ v.kennung }}">{{ v.datum }}</label><input type="date" id="d-{{ v.kennung }}" name="d-{{ v.kennung }}" value="{{ werte.get('d-' ~ v.kennung, '') }}"></div>{% endif %}
+    {% endfor %}</fieldset>
+  {% endfor %}
+  </div>
+  <div class="karte"><div class="formular">
+    {% if mehrere %}{{ f.auswahl("zustaendig", "Wer macht das?", (("egal", "egal, wer gerade Zeit hat"), ("wechsel", "im Wechsel")), werte.get("zustaendig", "egal")) }}{% endif %}
+    <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Übernehmen</button>{% if not anfang %}<a class="knopf" href="{{ '/haushalt/geraete/' ~ auto.id if auto else '/haushalt' }}">{{ "Überspringen" if auto else "Abbrechen" }}</a>{% endif %}</div>
+  </div></div>
+</form>
+{% else %}<section class="karte"><p>Alle Vorschläge sind schon übernommen.</p><p class="abstand"><a class="knopf knopf-haupt" href="/haushalt/neu">Eigene Aufgabe anlegen</a></p></section>{% endif %}
+{% endblock %}

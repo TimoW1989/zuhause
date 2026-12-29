@@ -1,0 +1,11 @@
+{% extends "haushalt/rahmen.html" %}
+{% block titel %}Geräte und Autos{% endblock %}
+{% block ueberschrift %}Geräte und Autos{% endblock %}
+{% block neben %}{% if geraete %}<span class="knopfleiste"><a class="knopf knopf-haupt" href="/haushalt/geraete/neu">{{ symbol("plus") }}Gerät</a><a class="knopf" href="/haushalt/geraete/neu?art=auto">{{ symbol("plus") }}Auto</a></span>{% endif %}{% endblock %}
+{% block seite %}
+<section class="karte" aria-label="Geräte und Autos">
+  {% if geraete %}<ul class="punkte">{% for g in geraete %}<li><span class="zeichen zeichen-{{ g.art }}">{{ symbol(g.symbol) }}</span><span class="text"><a href="/haushalt/geraete/{{ g.id }}">{{ g.name }}</a><span class="leise klein">{% if g.id in naechste %}{{ naechste[g.id].name }} {{ wann(naechste[g.id].faellig) }}{% elif g.garantie and g.garantie >= heute %}Garantie bis {{ datum(g.garantie) }}{% elif g.garantie %}Garantie abgelaufen{% else %}nichts geplant{% endif %}</span></span></li>{% endfor %}</ul>
+  {% else %}<p>Für ein Auto erinnert „Zuhause“ an TÜV, Service und Reifenwechsel. Bei Geräten stehen Garantie, Anleitung und Wartung an einer Stelle, und bevor die Garantie endet, kommt eine Meldung.</p>
+  <div class="knopfleiste abstand"><a class="knopf knopf-haupt" href="/haushalt/geraete/neu?art=auto">Auto eintragen</a><a class="knopf" href="/haushalt/geraete/neu">Gerät eintragen</a></div>{% endif %}
+</section>
+{% endblock %}

@@ -19,6 +19,7 @@ class Punkt:
     ziel: str  # Adresse in der App
     symbol: str = "haken"
     erledigen: str = ""  # Adresse für POST, dann lässt es sich auf der Startseite abhaken
+    zuruecknehmen: str = ""  # gerade erledigt: Adresse für POST, die es rückgängig macht
 
 
 # Kennung des Bereichs → Quelle

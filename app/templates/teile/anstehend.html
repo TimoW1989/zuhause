@@ -1,5 +1,5 @@
 {% if punkte %}<section class="karte" aria-labelledby="t-anstehend">
   <h2 id="t-anstehend">Steht an</h2>
-  <ul class="punkte">{% for p in punkte[:8] %}<li><span class="zeichen{{ ' zeichen-warnung' if p.faellig < heute }}">{{ symbol(p.symbol) }}</span><span class="text"><a href="{{ p.ziel }}">{{ p.titel }}</a><span class="leise klein">{{ p.text }}</span></span>{% if p.erledigen %}<button class="knopf knopf-klein" type="button" hx-post="{{ p.erledigen }}" hx-swap="none" aria-label="{{ p.titel }} erledigt">Erledigt</button>{% endif %}</li>{% endfor %}</ul>
+  <ul class="punkte">{% for p in punkte[:8] %}<li><span class="zeichen{{ ' zeichen-warnung' if p.faellig < heute and not p.zuruecknehmen }}">{{ symbol(p.symbol) }}</span><span class="text"><a href="{{ p.ziel }}">{{ p.titel }}</a><span class="leise klein">{{ p.text }}</span></span>{% if p.erledigen %}<button class="knopf knopf-klein" type="button" hx-post="{{ p.erledigen }}" hx-swap="none" aria-label="{{ p.titel }} erledigt">Erledigt</button>{% elif p.zuruecknehmen %}<button class="knopf knopf-klein" type="button" hx-post="{{ p.zuruecknehmen }}" hx-swap="none" aria-label="Rückgängig: {{ p.titel }}">Rückgängig</button>{% endif %}</li>{% endfor %}</ul>
   {% if punkte | length > 8 %}<p class="leise klein">und {{ punkte | length - 8 }} weitere</p>{% endif %}
 </section>{% endif %}

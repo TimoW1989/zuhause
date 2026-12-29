@@ -34,6 +34,45 @@ MIGRATIONEN = (
     """,
     # Die Nebenkosten laufen als Baustein mit, der gemeinsame Schlüssel entfällt
     "DELETE FROM verbindung WHERE dienst = 'nebenkosten'",
+    # Haushalt
+    """
+    CREATE TABLE haushalt_geraet (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        art TEXT NOT NULL CHECK (art IN ('geraet', 'auto')),
+        kauf TEXT,
+        garantie TEXT,
+        garantie_gesehen INTEGER NOT NULL DEFAULT 0,
+        notiz TEXT NOT NULL,
+        link TEXT NOT NULL
+    );
+    CREATE TABLE haushalt_aufgabe (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        art TEXT NOT NULL,
+        geraet_id INTEGER REFERENCES haushalt_geraet (id) ON DELETE CASCADE,
+        anzahl INTEGER NOT NULL,  -- 0: einmalig
+        einheit TEXT NOT NULL,
+        ab_termin INTEGER NOT NULL,
+        anker TEXT NOT NULL,
+        faellig TEXT,  -- leer: einmalig und erledigt
+        vorlauf INTEGER NOT NULL,
+        zustaendig TEXT NOT NULL CHECK (zustaendig IN ('egal', 'person', 'wechsel')),
+        person_id INTEGER REFERENCES person (id) ON DELETE SET NULL,
+        notiz TEXT NOT NULL,
+        vorlage TEXT NOT NULL DEFAULT ''  -- Kennung des Vorschlags, aus dem sie entstand
+    );
+    CREATE TABLE haushalt_verlauf (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        aufgabe_id INTEGER NOT NULL REFERENCES haushalt_aufgabe (id) ON DELETE CASCADE,
+        person_id INTEGER REFERENCES person (id) ON DELETE SET NULL,
+        tag TEXT NOT NULL,
+        zeit TEXT NOT NULL,  -- wann eingetragen, UTC
+        faellig TEXT NOT NULL,  -- Stand davor, zum Zurücknehmen
+        person_vorher INTEGER REFERENCES person (id) ON DELETE SET NULL
+    );
+    CREATE INDEX haushalt_verlauf_aufgabe ON haushalt_verlauf (aufgabe_id);
+    """,
     # Lernen
     """
     CREATE TABLE lernen_thema (

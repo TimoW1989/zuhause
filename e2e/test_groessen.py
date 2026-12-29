@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+from datetime import date, timedelta
 
 import pytest
 from playwright.sync_api import expect, sync_playwright
@@ -22,6 +23,17 @@ GROESSEN = {
 SEITEN = [
     "/",
     "/mehr",
+    "/haushalt",
+    "/haushalt/vorschlaege",
+    "/haushalt/neu",
+    "/haushalt/aufgaben/1",
+    "/haushalt/verlauf",
+    "/haushalt/einkauf",
+    "/haushalt/geraete",
+    "/haushalt/geraete/neu",
+    "/haushalt/geraete/1",
+    "/haushalt/geraete/2",
+    "/haushalt/nachricht",
     "/astro",
     "/lernen",
     "/lernen/themen/neu",
@@ -109,7 +121,8 @@ def pruefen(seite, groesse, schema, name):
     dunkel = seite.evaluate("getComputedStyle(document.body).backgroundColor")
     assert (dunkel == "rgb(15, 23, 34)") == (schema == "dark")
     zu_klein = seite.evaluate(
-        """() => [...document.querySelectorAll('.knopf, .zuhause-punkte a, .seiten a, .links a')]
+        """() => [...document.querySelectorAll(
+            '.knopf, .zuhause-punkte a, .seiten a, .links a, .reiter a, .abhaken, .artikel')]
             .filter(e => e.offsetParent && e.getBoundingClientRect().height < 44)
             .map(e => e.textContent.trim())"""
     )
@@ -146,6 +159,61 @@ def lernen(s):
     expect(s.get_by_text("entsteht gerade")).to_have_count(0, timeout=15000)
 
 
+def haushalt_fuellen(s):
+    """Vom ersten Öffnen bis zum gefüllten Haushalt, mit allem, was sich ohne Neuladen ändert."""
+    s.goto("/haushalt")
+    pruefen(s, "handy", "light", "haushalt-anfang")
+    for name in ("Kaffeemaschine", "Photovoltaik: Ertrag", "Winterreifen", "TÜV"):
+        s.get_by_label(name).first.check()
+    s.locator("#d-tuev").fill((date.today() + timedelta(days=24)).isoformat())
+    s.get_by_label("Wer macht das?").select_option("wechsel")
+    s.get_by_role("button", name="Übernehmen").click()
+    expect(s.get_by_role("status")).to_contain_text("Aufgaben angelegt")
+    # abhaken, zurücknehmen, verschieben
+    s.get_by_role("button", name="Staubsaugen erledigt").click()
+    s.get_by_role("button", name="Rückgängig: Staubsaugen").click()
+    zeile = s.get_by_role("listitem").filter(has_text="Staubsaugen")
+    zeile.get_by_text("Später").click()
+    s.screenshot(path=f"{BILDER}/haushalt-spaeter.png") if BILDER else None
+    s.get_by_role("button", name="Morgen").click()
+    expect(zeile).to_contain_text("morgen")
+    for name, vor_tagen in (("Altglas wegbringen", 3), ("Paket abholen", 0), ("Müll sortieren", 0)):
+        s.goto("/haushalt/neu")
+        s.get_by_label("Was ist zu tun?").fill(name)
+        s.get_by_label("Fällig am").fill((date.today() - timedelta(days=vor_tagen)).isoformat())
+        s.get_by_role("button", name="Speichern").click()
+    s.get_by_role("button", name="Paket abholen erledigt").click()
+    expect(s.get_by_role("button", name="Rückgängig: Paket abholen")).to_be_focused()
+    s.goto("/haushalt/aufgaben/1")
+    s.get_by_role("button", name="Erledigt", exact=True).click()
+    expect(s.get_by_role("button", name="Rückgängig")).to_be_visible()
+    s.goto("/haushalt/geraete/neu")
+    s.get_by_label("Name").fill("Waschmaschine")
+    s.get_by_label("Gekauft am").fill("2025-06-14")
+    s.get_by_label("Link").fill("https://anleitung.example/waschmaschine")
+    s.get_by_label("Notiz").fill("Steht im Keller.\nFlusensieb vorn unten rechts.")
+    s.get_by_role("button", name="Speichern").click()
+    expect(s.get_by_role("term").filter(has_text="Garantie")).to_be_visible()
+    s.goto("/haushalt/einkauf")
+    s.get_by_role("button", name="Diese Liste nehmen").click()
+    s.get_by_label("Was fehlt?").fill("Spülmaschinentabs")
+    s.get_by_label("Was fehlt?").press("Enter")
+    expect(s.get_by_role("button", name="Abhaken: Spülmaschinentabs")).to_be_visible()
+    expect(s.get_by_label("Was fehlt?")).to_be_focused()
+    s.get_by_role("button", name="Abhaken: Brot").click()
+    expect(s.get_by_role("button", name="Wieder auf die Liste: Brot")).to_be_visible()
+    # dasselbe von der Startseite aus
+    s.goto("/")
+    s.get_by_role("button", name="Müll sortieren erledigt").click()
+    s.get_by_role("button", name="Rückgängig: Müll sortieren").click()
+    expect(s.get_by_role("button", name="Müll sortieren erledigt")).to_be_visible()
+    s.get_by_role("button", name="Abhaken: Milch").click()
+    expect(s.get_by_text("Milch")).to_have_count(0)
+    s.goto("/haushalt/einkauf")
+    s.get_by_role("button", name="Wieder auf die Liste: Milch").click()
+    expect(s.get_by_role("button", name="Abhaken: Milch")).to_be_visible()
+
+
 @pytest.fixture(scope="session")
 def zustand(browser, server):
     """Klickt sich einmal durch die ganze Einrichtung, am Handy."""
@@ -167,7 +235,15 @@ def zustand(browser, server):
     s.get_by_label("Passwort wiederholen").fill(PASSWORT)
     s.get_by_role("button", name="Person anlegen").click()
     s.get_by_role("link", name="Weiter").click()
-    for bereich in ("Beispiel", "Müllabfuhr", "Lernen", "Astro", "Energie", "Foto des Tages"):
+    for bereich in (
+        "Beispiel",
+        "Müllabfuhr",
+        "Haushalt",
+        "Lernen",
+        "Astro",
+        "Energie",
+        "Foto des Tages",
+    ):
         s.get_by_label(bereich).first.check()
     s.get_by_role("button", name="Weiter").click()
     for titel, adresse, schluessel in (
@@ -203,6 +279,7 @@ def zustand(browser, server):
     s.get_by_role("button", name="Aus Home Assistant übernehmen").click()
     expect(s.get_by_role("status")).to_contain_text("Standort aus Home Assistant")
     lernen(s)
+    haushalt_fuellen(s)
     stand = kontext.storage_state()
     kontext.close()
     return stand
@@ -236,7 +313,9 @@ def test_passt_auf_den_bildschirm(browser, server, zustand, pfad, groesse, schem
             expect(seite.get_by_text("lädt den Akku")).to_be_visible()
             expect(seite.get_by_text("Astro heute Nacht")).to_be_visible()
             expect(seite.get_by_role("link", name="Weiterlernen")).to_be_visible()
-            assert len(teile) == 6, "jeder Teil wird genau einmal geladen"
+            expect(seite.get_by_text("Altglas wegbringen")).to_be_visible()
+            expect(seite.get_by_role("button", name="Abhaken: Milch")).to_be_visible()
+            assert len(teile) == 8, "jeder Teil wird genau einmal geladen"
         if pfad == "/lernen":
             expect(seite.get_by_text("wie voll die Platten sind")).to_be_visible()
         if pfad == "/astro":
