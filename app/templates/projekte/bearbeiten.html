@@ -1,0 +1,21 @@
+{% extends "projekte/rahmen.html" %}
+{% block titel %}{{ p.name }} ändern{% endblock %}
+{% block zurueck %}{{ g.zurueck(p) }}{% endblock %}
+{% block ueberschrift %}Projekt ändern{% endblock %}
+{% block reiter %}{% endblock %}
+{% block seite %}
+<section class="karte"><form class="formular" method="post" action="/projekte/{{ p.id }}/bearbeiten">
+  {{ m.fehlermeldung(fehler) }}
+  {{ f.text("name", "Name", werte.name, pflicht=true) }}
+  {% if p.stand == "fertig" %}<div class="paar">{{ f.text("abschluss", "Fertig seit", werte.abschluss, art="date", pflicht=true) }}{{ f.text("gewaehr", "Gewährleistung bis", werte.gewaehr, art="date") }}</div>
+  <input type="hidden" name="wunsch" value="{{ werte.wunsch }}">
+  {% else %}{{ f.auswahl("stand", "Stand", staende, werte.stand) }}
+  {{ f.text("wunsch", "Wann?", werte.wunsch, laenge=60, hilfe="In euren Worten, zum Beispiel Frühjahr 2027") }}{% endif %}
+  {{ g.geld("budget", "Budget", werte.budget, "Was es höchstens kosten soll", pflicht=false) }}
+  {{ g.notiz("notiz", "Notiz", werte.notiz) }}
+  {{ g.notiz("verbaut", "Was verbaut wurde", werte.verbaut, "Farbton, Produkt, Maße, Händler", 5) }}
+  {{ g.haken("gefoerdert", "Öffentlich gefördert", werte.gefoerdert == "1", "Mit Zuschuss oder günstigem Kredit. Der Lohn zählt dann nicht für die Steuer.") }}
+  <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button><a class="knopf" href="/projekte/{{ p.id }}">Abbrechen</a></div>
+</form>
+{{ f.loeschen("/projekte/" ~ p.id ~ "/entfernen", "„" ~ p.name ~ "“ verschwindet mit allen Schritten, Angeboten und Rechnungen. Bezahlte Rechnungen fehlen dann auch unter Steuer.") }}</section>
+{% endblock %}

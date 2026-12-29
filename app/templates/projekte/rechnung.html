@@ -1,0 +1,20 @@
+{% extends "projekte/rahmen.html" %}
+{% set titel = "Rechnung von " ~ x.firma if x else "Rechnung oder Beleg" %}
+{% block titel %}{{ titel }}{% endblock %}
+{% block zurueck %}{{ g.zurueck(p) }}{% endblock %}
+{% block ueberschrift %}{{ titel }}{% endblock %}
+{% block reiter %}{% endblock %}
+{% block seite %}
+<section class="karte"><form class="formular" method="post" action="/projekte/{{ 'rechnungen/' ~ x.id if x else p.id ~ '/rechnungen/neu' }}">
+  {{ m.fehlermeldung(fehler) }}
+  {{ f.text("firma", "Firma oder Laden", werte.firma or "", pflicht=true) }}
+  {{ g.geld("betrag", "Betrag", werte.betrag or "") }}
+  <div class="paar">{{ f.text("datum", "Rechnung vom", werte.datum or "", art="date", pflicht=true) }}{{ f.text("bezahlt", "Bezahlt am", werte.bezahlt or "", art="date") }}</div>
+  <p class="leise klein">Noch nicht bezahlt? Das Feld einfach leer lassen.</p>
+  {{ g.geld("lohn", "Davon Lohn", werte.lohn or "", "Für die Steuer: Arbeit, Fahrt und Maschinen mit Mehrwertsteuer, ohne Material. Steht auf der Rechnung.", pflicht=false) }}
+  {{ g.haken("ueberweisung", "Per Überweisung", werte.ueberweisung == "1", "Bar bezahlter Lohn zählt nicht für die Steuer.") }}
+  {{ f.text("link", "Link", werte.link or "", laenge=500, hilfe="Zum Beispiel zum Dokument") }}
+  {{ g.notiz("notiz", "Notiz", werte.notiz or "") }}
+  <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button>{% if x and x.link %}<a class="knopf" href="{{ x.link }}" rel="noreferrer">Link öffnen</a>{% endif %}<a class="knopf" href="/projekte/{{ p.id }}">Abbrechen</a></div>
+</form>{% if x %}{{ f.loeschen("/projekte/rechnungen/" ~ x.id ~ "/entfernen", "Die Rechnung fehlt dann bei den Kosten und unter Steuer.") }}{% endif %}</section>
+{% endblock %}

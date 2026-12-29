@@ -53,6 +53,12 @@ BEREICHE = (
     ),
     Bereich("finanzen", "Finanzen", "was frei bleibt, Verträge, Budget und Kredit", symbol="euro"),
     Bereich(
+        "projekte",
+        "Projekte",
+        "Vorhaben am Haus mit Schritten, Angeboten, Kosten und Gewährleistung",
+        symbol="werkzeug",
+    ),
+    Bereich(
         "lernen",
         "Lernen",
         "zehn Minuten am Tag, Themen frei wählbar; ein Sprachmodell ist möglich, aber nicht nötig",

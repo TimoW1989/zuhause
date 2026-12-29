@@ -1,0 +1,15 @@
+{% extends "projekte/rahmen.html" %}
+{% block titel %}{{ p.name }} abschließen{% endblock %}
+{% block zurueck %}{{ g.zurueck(p) }}{% endblock %}
+{% block ueberschrift %}Projekt abschließen{% endblock %}
+{% block reiter %}{% endblock %}
+{% block seite %}
+<section class="karte"><form class="formular" method="post" action="/projekte/{{ p.id }}/fertig">
+  {{ m.fehlermeldung(fehler) }}
+  {% if offen %}<p class="meldung meldung-warnung">{{ "Ein Schritt ist" if offen == 1 else offen ~ " Schritte sind" }} noch offen. Das ist in Ordnung, die Liste bleibt stehen.</p>{% endif %}
+  {{ f.text("abschluss", "Fertig seit", werte.abschluss, art="date", pflicht=true, hilfe="Bei einer Firma der Tag der Abnahme. Ab dann läuft die Gewährleistung.") }}
+  {{ f.auswahl("jahre", "Gewährleistung", gewaehr, werte.jahre, "Vorgabe nach dem BGB. Steht im Vertrag etwas anderes, lässt sich das Datum danach ändern.") }}
+  {{ g.notiz("verbaut", "Was verbaut wurde", werte.verbaut, "Farbton, Produkt, Maße, Händler. In fünf Jahren sucht ihr genau das.", 5) }}
+  <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Fertig</button><a class="knopf" href="/projekte/{{ p.id }}">Abbrechen</a></div>
+</form></section>
+{% endblock %}

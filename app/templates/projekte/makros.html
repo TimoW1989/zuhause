@@ -1,0 +1,17 @@
+{% macro geld(name, titel, wert="", hilfe="", pflicht=true) %}
+<div class="feld"><label for="{{ name }}">{{ titel }}</label>
+  <div class="euro"><input id="{{ name }}" name="{{ name }}" type="text" inputmode="decimal" value="{{ wert }}" autocomplete="off"{% if pflicht %} required{% endif %}{% if hilfe %} aria-describedby="{{ name }}-hilfe"{% endif %}><span aria-hidden="true">€</span></div>
+  {% if hilfe %}<p class="leise klein" id="{{ name }}-hilfe">{{ hilfe }}</p>{% endif %}</div>
+{% endmacro %}
+{% macro notiz(name, titel, wert="", hilfe="", zeilen=3) %}
+<div class="feld"><label for="{{ name }}">{{ titel }}</label>
+  <textarea id="{{ name }}" name="{{ name }}" rows="{{ zeilen }}" maxlength="2000"{% if hilfe %} aria-describedby="{{ name }}-hilfe"{% endif %}>{{ wert }}</textarea>
+  {% if hilfe %}<p class="leise klein" id="{{ name }}-hilfe">{{ hilfe }}</p>{% endif %}</div>
+{% endmacro %}
+{% macro haken(name, titel, an, hilfe="") %}
+<label class="wahl"><input type="checkbox" name="{{ name }}" value="1"{% if an %} checked{% endif %}><span>{{ titel }}{% if hilfe %}<br><span class="leise klein">{{ hilfe }}</span>{% endif %}</span></label>
+{% endmacro %}
+{% macro zurueck(p) %}<p><a class="zurueck" href="{{ '/projekte/' ~ p.id if p else '/projekte' }}">Zurück zu {{ "„" ~ p.name ~ "“" if p else "allen Projekten" }}</a></p>{% endmacro %}
+{% macro vorlagen_knoepfe(vorlagen, ziel) %}
+<form class="knopfleiste" method="post" action="{{ ziel }}">{% for k, v in vorlagen.items() %}<button class="knopf" type="submit" name="vorlage" value="{{ k }}">{{ v[0] }}</button>{% endfor %}</form>
+{% endmacro %}
