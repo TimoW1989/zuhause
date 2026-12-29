@@ -157,6 +157,8 @@ def test_wochenleiste(verbunden, attrappen):
     assert seite.count('class="tag') >= 7
     assert "Biotonne rausstellen" in seite
     assert "19:30 Elternabend" in seite and seite.count("Ferien") == 4  # drei Tage und die Liste
+    liste = seite[seite.index("Diese Woche") :]
+    assert liste.index("Biotonne") < liste.index("Ferien") < liste.index("Elternabend")
     anzahl = len(attrappen.aufrufe)
     verbunden.get("/teile/woche")
     assert len(attrappen.aufrufe) == anzahl  # aus dem Zwischenspeicher

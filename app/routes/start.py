@@ -117,8 +117,8 @@ def woche(request: Request):
                 "tag": f"{WOCHENTAGE[t.tag.weekday()]}, {t.tag.day}. {MONATE[t.tag.month - 1]}",
                 "t": t,
             }
-            for t in {(t.kalender, t.titel, t.uhrzeit): t for t in reversed(termine)}.values()
-        ][::-1],
+            for t in sorted({(t.kalender, t.titel, t.uhrzeit): t for t in termine[::-1]}.values())
+        ],
         fehler=fehler,
     )
 
