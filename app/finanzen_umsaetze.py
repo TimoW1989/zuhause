@@ -141,7 +141,7 @@ def _wer(zeile: list[str], s: dict[str, int], wert: int) -> str:
     feld = partial(_feld, zeile, s)
     text = feld("empfaenger" if wert < 0 else "zahler") or feld("wer")
     if not text:
-        text = feld("zweck")
+        text = feld("zweck")[:500]
         # Manche Banken schreiben alles in ein Feld: „Auftraggeber: Name Buchungstext: …“
         if m := re.search(r"(?:Auftraggeber|Empfänger):\s*(.+?)\s*(?:\b[\w/]+:|$)", text):
             text = m[1]
@@ -158,9 +158,9 @@ def lesen(daten: bytes) -> list[Umsatz]:
     s, zeilen = _tabelle(_entschluesseln(daten))
     # Ältere Exporte der Volksbanken: S oder H steht in einer Spalte ohne Namen
     if "zeichen" not in s and "betrag" in s:
-        breite = max(map(len, zeilen), default=0)
-        for i in range(breite):
-            werte = {z[i].strip() for z in zeilen if i < len(z) and _tag(_feld(z, s, "tag"))}
+        gebucht = [z for z in zeilen if _tag(_feld(z, s, "tag"))]
+        for i in range(min(max(map(len, gebucht), default=0), 100)):
+            werte = {z[i].strip() for z in gebucht if i < len(z)}
             if werte and werte <= {"S", "H"}:
                 s["zeichen"] = i
     umsaetze = []
@@ -265,7 +265,10 @@ def vorschlaege(umsaetze: list[Umsatz], heute: date) -> list[Vorschlag]:
             zahl, wie_oft = Counter(t.day for t in tage).most_common(1)[0]
             letzter = tage[-1]
             if wie_oft > 1:
-                letzter = letzter.replace(day=min(zahl, monatsende(letzter).day))
+                # Der Tag kann im Nachbarmonat liegen: Der 30. am Samstag bucht erst am 1.
+                nah = (plus_monate(letzter.replace(day=1), i) for i in (-1, 0, 1))
+                moeglich = [m.replace(day=min(zahl, monatsende(m).day)) for m in nah]
+                letzter = min(moeglich, key=lambda t: abs(t - tage[-1]))
             k = 1
             while (naechste := plus_monate(letzter, k * monate)) < heute:
                 k += 1

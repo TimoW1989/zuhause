@@ -605,3 +605,37 @@ def test_oberer_rand_ist_fest_und_einfarbig(browser, server, zustand, groesse):
         assert stil[0] == "fixed" and stil[1].startswith("rgb(")
     finally:
         kontext.close()
+
+
+def test_doppelter_tipp_am_handy_traegt_nur_einmal_ein(browser, server, zustand):
+    kontext = browser.new_context(
+        base_url=server[0], viewport={"width": 390, "height": 844}, storage_state=zustand
+    )
+    seite, gesendet = kontext.new_page(), []
+
+    def langsam(route):
+        """Der zweite Tipp kommt, während der Server noch am ersten arbeitet."""
+        if route.request.method == "POST":
+            gesendet.append(route)
+        else:
+            route.continue_()
+
+    try:
+        seite.goto("/projekte")
+        name = seite.locator("input[name=name]").first
+        name.fill("Regentonne kaufen")
+        seite.route("**/projekte", langsam)
+        knopf = name.locator("xpath=ancestor::form").get_by_role("button").first
+        knopf.evaluate("k => [0, 200].forEach((ms) => setTimeout(() => k.click(), ms))")
+        seite.wait_for_timeout(500)
+        assert len(gesendet) == 1
+        gesendet[0].continue_()
+        seite.unroute("**/projekte")
+        expect(seite.get_by_role("status")).to_contain_text("Idee gemerkt")
+        # Danach geht es normal weiter
+        name.fill("Rankgitter bauen")
+        name.press("Enter")
+        expect(seite.get_by_text("Rankgitter bauen")).to_be_visible()
+        expect(seite.get_by_role("link", name="Regentonne kaufen")).to_have_count(1)
+    finally:
+        kontext.close()

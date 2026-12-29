@@ -23,7 +23,7 @@ def cent(roh: str) -> int | None:
     if text.endswith(("-", "+")):  # manche Banken setzen das Vorzeichen ans Ende
         text = text[-1] + text[:-1]
     m = _DEUTSCH.fullmatch(text) or _ENGLISCH.fullmatch(text)
-    if not m:
+    if not m or len(text) > 30:
         return None
     ganze = int(re.sub(r"\D", "", m[2]))
     wert = ganze * 100 + int((m[3] or "0").ljust(2, "0"))

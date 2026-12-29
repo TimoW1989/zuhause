@@ -1,4 +1,4 @@
-"""Nachrichten aufs Handy über Home Assistant: gute Astro-Nächte und Fälliges im Haushalt."""
+"""Was im Hintergrund läuft: Nachrichten aufs Handy über Home Assistant, tägliche Sicherung."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from datetime import datetime, time, timedelta
 
 from app import einstellungen, haushalt, personen
 from app.config import TZ
+from app.db import TAEGLICH
 from app.dienste import homeassistant
 from app.dienste.abruf import DienstFehler, KeineAntwort
 from app.routes.astro import begruendung, naechte, ueberschrift
@@ -34,7 +35,11 @@ def astro_melden(state, jetzt: datetime) -> bool:
     if n is None or n.punkte is None or n.punkte < a.ab or not n.fenster:
         return False
     text = f"{n.punkte} von 100. {begruendung(n)}"
-    homeassistant.benachrichtigen(v, a.handy, f"Astro: {ueberschrift(n)}", text, state.transport)
+    try:
+        titel = f"Astro: {ueberschrift(n)}"
+        homeassistant.benachrichtigen(v, a.handy, titel, text, state.transport)
+    except KeineAntwort:  # sonst käme sie den ganzen Abend alle fünf Minuten
+        log.warning("Astro-Nachricht ohne Bestätigung, sie wird nicht wiederholt")
     with state.db.schreiben() as con:
         einstellungen.setzen(con, "astro_gemeldet", heute.date().isoformat())
     return True
@@ -82,7 +87,15 @@ def runde(state, jetzt: datetime) -> None:
             log.exception("%s-Nachricht nicht verschickt", name)
 
 
+def sichern(state, jetzt: datetime) -> None:
+    try:
+        state.db.sichern(f"tag-{jetzt.astimezone(TZ).date()}", TAEGLICH)
+    except Exception:
+        log.exception("Die tägliche Sicherung der Datenbank ist fehlgeschlagen")
+
+
 async def schleife(state) -> None:
     while True:
+        await asyncio.to_thread(sichern, state, datetime.now(TZ))
         await asyncio.sleep(TAKT_S)
         await asyncio.to_thread(runde, state, datetime.now(TZ))

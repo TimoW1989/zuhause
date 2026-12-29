@@ -402,6 +402,7 @@ def steuer(con: sqlite3.Connection, jahr: int, heute: date) -> Steuer:
 
 def steuerjahre(con: sqlite3.Connection, heute: date) -> list[int]:
     jahre = {r.bezahlt.year for r in alle(con, Rechnung) if r.lohn and r.bezahlt}
+    jahre = {j for j in jahre if j >= min(STEUER)}
     return sorted(jahre | {heute.year}, reverse=True)
 
 

@@ -913,3 +913,68 @@ def test_export(f):
     text = f.get("/finanzen/export/vertraege.csv").content.decode("utf-8-sig")
     assert "Ausgabe;Hausrat;123,45;jährlich;" in text and "1 Monat" in text
     assert "Giro;-20,50" in f.get("/finanzen/export/konten.csv").content.decode("utf-8-sig")
+
+
+# --- Gegenrechnung -------------------------------------------------------------------------------
+
+
+def test_tilgungsplan_gegen_die_formel():
+    """Restschuld nach n Raten: K·qⁿ - R·(qⁿ-1)/(q-1), auf Rundung genau."""
+    k = r.Kredit("Haus", 250_000_00, date(2027, 1, 31), 3450, 1200_00)
+    plan, q = r.tilgungsplan(k), 1 + 0.0345 / 12
+    for n in (1, 12, 120, 240):
+        rest = k.rest * q**n - k.rate * (q**n - 1) / (q - 1)
+        assert abs(plan.raten[n - 1].rest - rest) < n
+    assert sum(x.tilgung + x.sonder for x in plan.raten) == k.rest and plan.raten[-1].rest == 0
+    # Vom 31. aus: letzter Tag im Februar, auch im Schaltjahr, danach wieder der 31.
+    assert [x.tag for x in plan.raten[:3]] == [
+        date(2027, 2, 28),
+        date(2027, 3, 31),
+        date(2027, 4, 30),
+    ]
+    assert plan.raten[12].tag == date(2028, 2, 29)
+
+
+@pytest.mark.parametrize("rhythmus", ["monatlich", "quartal", "halbjahr", "jahr"])
+@pytest.mark.parametrize("erster", [date(2027, 8, 31), date(2028, 2, 29), date(2027, 12, 1)])
+def test_monate_zaehlen_jede_zahlung_genau_einmal(rhythmus, erster):
+    p = posten(naechste=erster, rhythmus=rhythmus, stand=None)
+    monat, einzeln = geld.monatsanfang(erster), []
+    for i in range(60):
+        von = geld.monatsanfang(monat, i)
+        einzeln += r.zahlungen(p, von, geld.monatsende(von))
+    schritt = r.RHYTHMEN[rhythmus][1]
+    assert einzeln == [geld.plus_monate(erster, n * schritt) for n in range(60 // schritt)]
+
+
+def test_ruecklage_reicht_an_jedem_tag():
+    """Nachgespielt: Wer so beginnt und monatlich so viel zurücklegt, ist nie im Minus."""
+    alle = [
+        posten("Steuer", 317_01, date(2027, 5, 15), rhythmus="quartal"),
+        posten("Kfz", 641_37, date(2028, 1, 1), rhythmus="jahr"),
+        posten("Beitrag", 99_99, date(2027, 3, 31), rhythmus="halbjahr"),
+    ]
+    monate = r.vorschau(alle, [], 0, TAG)
+    lage = r.ruecklage(alle, [], monate, TAG)
+    assert lage.monatlich * 12 >= 4 * 317_01 + 641_37 + 2 * 99_99
+    stand, tief = lage.jetzt, []
+    for m in monate:
+        stand += lage.monatlich - sum(z.betrag for z in m.besonders if z.tag >= TAG)
+        tief.append(stand)
+    assert min(tief) >= 0 and (min(tief) == 0 or lage.jetzt == 0)
+
+
+def test_kontoauszug_abbuchung_nach_dem_wochenende():
+    """Fällig am 30., im Mai und August bucht die Bank erst am nächsten Monatsersten."""
+    kopf = "Buchungstag;Betrag;Name\n"
+    tage = ("30.03.2026", "30.04.2026", "01.06.2026", "30.06.2026", "30.07.2026", "31.08.2026")
+    daten = kopf + "".join(f"{t};-50,00;Stadtwerke\n" for t in tage)
+    (v,) = u.vorschlaege(u.lesen(daten.encode()), date(2026, 9, 5))
+    assert v.naechste == date(2026, 9, 30)
+    kurz = kopf + "".join(f"{t};-50,00;Stadtwerke\n" for t in tage[:3])
+    (v,) = u.vorschlaege(u.lesen(kurz.encode()), date(2026, 6, 5))
+    assert v.naechste == date(2026, 6, 30)
+
+
+def test_endlose_zahl_ist_kein_betrag():
+    assert geld.cent("9" * 5000) is None

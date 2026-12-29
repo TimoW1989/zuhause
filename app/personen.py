@@ -23,6 +23,10 @@ NAME_MAX = 60
 _N, _R, _P = 2**15, 8, 1
 
 
+# Jede Prüfung braucht 32 MB, viele gleichzeitig dürfen den Speicher nicht füllen
+_GLEICHZEITIG = threading.BoundedSemaphore(4)
+
+
 class PersonenFehler(ValueError):
     """Meldung für die Oberfläche."""
 
@@ -36,7 +40,10 @@ class Person:
 
 
 def _scrypt(passwort: str, salz: bytes, n: int, r: int, p: int) -> bytes:
-    return hashlib.scrypt(passwort.encode(), salt=salz, n=n, r=r, p=p, dklen=32, maxmem=256 * n * r)
+    with _GLEICHZEITIG:
+        return hashlib.scrypt(
+            passwort.encode(), salt=salz, n=n, r=r, p=p, dklen=32, maxmem=256 * n * r
+        )
 
 
 def passwort_hash(passwort: str) -> str:

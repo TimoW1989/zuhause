@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import os
 import sqlite3
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
+from datetime import date
 from pathlib import Path
 
 # Nur anhängen, nie ändern: Eine bestehende Datenbank führt aus, was ihr noch fehlt.
@@ -274,6 +276,8 @@ MIGRATIONEN = (
     """,
 )
 
+TAEGLICH, VOR_MIGRATION = 7, 3  # so viele Sicherungen bleiben
+
 
 class Datenbank:
     def __init__(self, pfad: Path):
@@ -309,6 +313,27 @@ class Datenbank:
         finally:
             con.close()
 
+    def sichern(self, name: str, behalten: int) -> bool:
+        """Vollständige Kopie nach `sicherung/`, auch während jemand schreibt. Eine vorhandene
+        bleibt stehen, von denen mit demselben Wortanfang bleiben die neuesten `behalten`."""
+        ordner = self.pfad.parent / "sicherung"
+        ziel, halb = ordner / f"{name}.sqlite3", ordner / f"{name}.halb"
+        if ziel.exists():
+            return False
+        ordner.mkdir(mode=0o700, exist_ok=True)
+        halb.unlink(missing_ok=True)
+        with self.lesen() as con, closing(sqlite3.connect(halb)) as kopie:
+            con.backup(kopie)
+            kopie.execute("PRAGMA journal_mode = DELETE")  # alles in einer Datei
+            # Eine beschädigte Kopie darf keine gute verdrängen
+            if (befund := kopie.execute("PRAGMA quick_check").fetchone()[0]) != "ok":
+                raise sqlite3.DatabaseError(f"Die Datenbank ist beschädigt: {befund}")
+        os.replace(halb, ziel)
+        gleiche = sorted(ordner.glob(f"{name.split('-')[0]}-*.sqlite3"))
+        for alt in gleiche[:-behalten]:
+            alt.unlink(missing_ok=True)
+        return True
+
     def migrieren(self) -> None:
         self.pfad.parent.mkdir(parents=True, exist_ok=True)
         with self.lesen() as con:
@@ -316,5 +341,7 @@ class Datenbank:
             stand = con.execute("PRAGMA user_version").fetchone()[0]
             if stand > len(MIGRATIONEN):
                 raise RuntimeError("Die Datenbank stammt aus einer neueren Version der App")
+            if 0 < stand < len(MIGRATIONEN):
+                self.sichern(f"vor-{date.today()}-stand-{stand:03d}", VOR_MIGRATION)
             for nr, skript in enumerate(MIGRATIONEN[stand:], stand + 1):
                 con.executescript(f"BEGIN IMMEDIATE;{skript};PRAGMA user_version = {nr};COMMIT;")

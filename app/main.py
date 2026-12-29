@@ -22,9 +22,14 @@ from app.web import EinrichtungNoetig, FremdeHerkunft, NichtAngemeldet, NurVerwa
 
 HIER = Path(__file__).parent
 ANGEMELDET_BLEIBEN_S = 180 * 24 * 3600
+MB = 1024 * 1024
+# Anfang der Adresse → so groß darf eine Anfrage sein. Formulare liest die App zum Teil vor der
+# Anmeldung ein, ohne Grenze liefe der Speicher voll.
+ANFRAGE_MAX = {"/finanzen/import": 10 * MB, "/dokumente/hochladen": 100 * MB}
 KOPFZEILEN = {
     "Content-Security-Policy": (
-        "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
+        "default-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; "
+        "object-src 'none'"
     ),
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "same-origin",
@@ -73,9 +78,19 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
     )
     app.mount("/static", StaticFiles(directory=HIER / "static"), name="static")
 
+    def _zu_gross(request: Request) -> Response | None:
+        if "transfer-encoding" in request.headers:  # ohne Länge, das schickt kein Browser
+            return PlainTextResponse("Die Länge der Anfrage fehlt.", 411)
+        pfad, laenge = request.url.path, request.headers.get("content-length", "0")
+        hoechstens = {**ANFRAGE_MAX, **{f"{b.basis}/": 100 * MB for b in app.state.bausteine}}
+        grenze = next((g for p, g in hoechstens.items() if pfad.startswith(p)), 2 * MB)
+        if laenge.isdecimal() and int(laenge) <= grenze:
+            return None
+        return PlainTextResponse("Das ist zu groß.", 413, headers={"Connection": "close"})
+
     @app.middleware("http")
     async def kopfzeilen(request: Request, weiter) -> Response:
-        antwort = await weiter(request)
+        antwort = _zu_gross(request) or await weiter(request)
         for name, wert in KOPFZEILEN.items():
             antwort.headers.setdefault(name, wert)
         html = antwort.headers.get("content-type", "").startswith("text/html")
@@ -105,6 +120,11 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
     @app.exception_handler(FremdeHerkunft)
     async def fremd(request: Request, exc: FremdeHerkunft) -> Response:
         return PlainTextResponse("Anfrage von fremder Seite abgelehnt.", status_code=403)
+
+    @app.exception_handler(OverflowError)
+    async def zahl_zu_gross(request: Request, exc: OverflowError) -> Response:
+        """Eine Nummer in der Adresse, die nicht einmal in die Datenbank passt."""
+        return PlainTextResponse("Nicht gefunden", status_code=404)
 
     app.add_exception_handler(schutz.Gesperrt, schutz.nachfragen)
 

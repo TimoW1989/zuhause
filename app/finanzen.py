@@ -27,6 +27,7 @@ from app.finanzen_rechnen import (
     tilgungsplan,
 )
 from app.geld import betrag, eingabe, monatsende, prozent
+from app.web import sicheres_ziel
 
 GRUPPEN = {
     "wohnen": "Wohnen",
@@ -116,7 +117,7 @@ def _wahl(roh: str, name: str, erlaubt: Mapping) -> str:
 
 def _dokument(roh: str) -> str:
     text = roh.strip()
-    if text.startswith("/") and not text.startswith("//") and "\\" not in text and len(text) <= 500:
+    if text != "/" and sicheres_ziel(text) == text and len(text) <= 500:
         return text  # eine Seite in „Zuhause“
     return adresse_pruefen(text) if text else ""
 

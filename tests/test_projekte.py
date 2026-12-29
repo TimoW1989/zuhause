@@ -138,6 +138,13 @@ def test_steuer_zaehlt_im_jahr_der_ueberweisung(con):
     assert projekte.steuerjahre(con, HEUTE) == [2027, 2026]
 
 
+def test_steuerjahre_erst_ab_der_regel(con):
+    """Für 2005 steht kein Satz im Code, die Seite darf das Jahr nicht anbieten."""
+    pid = _projekt(con)
+    _rechnung(con, pid, lohn="100", datum="2005-02-01", bezahlt="2005-02-01")
+    assert projekte.steuerjahre(con, HEUTE) == [2027]
+
+
 def test_steuer_hoechstbetrag(con):
     _rechnung(con, _projekt(con), betrag="9000", lohn="7000", bezahlt="2027-02-01")
     s = projekte.steuer(con, 2027, HEUTE)

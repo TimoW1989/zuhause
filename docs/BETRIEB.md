@@ -49,13 +49,29 @@ git pull && docker compose --profile https up -d --build
 
 ## Sichern
 
-`data/` enthält alles. Während die App läuft, eine saubere Kopie ziehen:
+„Zuhause“ kopiert seine Datenbank einmal am Tag nach `data/sicherung/`, im laufenden Betrieb und geprüft. Es bleiben:
 
-```bash
-docker compose exec zuhause python -c "import sqlite3; sqlite3.connect('data/zuhause.sqlite3').execute(\"VACUUM INTO 'data/sicherung.sqlite3'\")"
-```
+- `tag-<Datum>.sqlite3`: die letzten sieben Tage
+- `vor-<Datum>-stand-<Nummer>.sqlite3`: die letzten drei Kopien direkt vor einer Aktualisierung, die Tabellen ändert
+
+Klappt eine Kopie nicht, steht der Grund im Protokoll (`docker compose logs zuhause`). Lässt sich vor einer Aktualisierung keine anlegen, startet die App nicht und ändert nichts.
+
+Die Kopien liegen auf derselben Platte. Gegen einen Ausfall hilft nur, `data/` zusätzlich auf ein anderes Gerät zu sichern. Dafür am besten die Dateien aus `data/sicherung/` nehmen: `zuhause.sqlite3` allein kann im Betrieb unvollständig sein.
+
+Bausteine legen ihre Daten in `data/<Paketname>/` ab und sind in diesen Kopien nicht enthalten.
 
 `SECRET_KEY` getrennt aufbewahren: Ohne ihn lassen sich die gespeicherten Schlüssel nicht mehr lesen und müssen neu eingetragen werden.
+
+### Zurücksichern
+
+```bash
+docker compose stop zuhause
+mkdir -p data/beiseite && mv data/zuhause.sqlite3* data/beiseite/
+cp data/sicherung/tag-<Datum>.sqlite3 data/zuhause.sqlite3
+docker compose start zuhause
+```
+
+`mv` nimmt auch `-wal` und `-shm` mit, die nicht zur Kopie passen. `data/zuhause.sqlite3` muss danach dem Benutzer 1000 gehören. Eine ältere Kopie bringt die App beim Start selbst auf den neuen Stand. Umgekehrt startet eine ältere App nicht mit einer neueren Datenbank: Wer zu ihr zurück will, nimmt die Kopie `vor-…` von der Aktualisierung.
 
 ## Passwort vergessen
 

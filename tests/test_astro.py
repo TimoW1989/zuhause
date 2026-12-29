@@ -4,6 +4,7 @@ import json
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 
+import httpx
 import pytest
 
 from app import astro, einstellungen, melder
@@ -251,3 +252,19 @@ def test_nach_einem_fehler_wird_es_erneut_versucht(c, attrappen, abend):
         melder.astro_melden(c.app.state, abend)
     attrappen.aus.clear()
     assert melder.astro_melden(c.app.state, abend)
+
+
+def test_ohne_bestaetigung_keine_zweite_nachricht(c, attrappen, abend, monkeypatch):
+    """Home Assistant hat sie vielleicht verschickt, nur die Antwort kam zu spät."""
+    handler, versuche = attrappen.handler, []
+
+    def langsam(r):
+        if "/notify/" in r.url.path:
+            versuche.append(r)
+            raise httpx.ReadTimeout("zu spät", request=r)
+        return handler(r)
+
+    monkeypatch.setattr(attrappen, "handler", langsam)
+    for minute in (2, 7, 12):
+        melder.astro_melden(c.app.state, abend.replace(minute=minute))
+    assert len(versuche) == 1
