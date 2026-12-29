@@ -1,0 +1,155 @@
+/*
+ * Design-Werte: die einzige Stelle für Farben, Schriften, Abstände, Radien und Schatten.
+ * Dieselbe Datei liegt in „Zuhause“ und in der Nebenkosten-App, damit beide gleich aussehen.
+ * Kontraste Text/Fläche: mindestens WCAG AA (4,5:1), große Zahlen und Rahmen mindestens 3:1.
+ */
+@font-face {
+  font-family: Figtree;
+  src: url("../schrift/figtree.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* Schrift */
+  --font-text: Figtree, Arial, "Segoe UI", system-ui, sans-serif;
+  --font-zahl: var(--font-text);
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --text-xs: 0.8125rem;
+  --text-s: 0.875rem;
+  --text-m: 0.9375rem;
+  --text-l: 1.1875rem;
+  --text-xl: 1.625rem;
+  --text-wert: 2.3em; /* große Zahl in Kacheln */
+  --gewicht-normal: 400;
+  --gewicht-fett: 600;
+  --gewicht-wert: 600;
+  --zeilenhoehe: 1.45;
+
+  /* Abstände */
+  --abstand-1: 0.25rem;
+  --abstand-2: 0.5rem;
+  --abstand-3: 0.75rem;
+  --abstand-4: 1rem;
+  --abstand-5: 1.5rem;
+  --abstand-6: 2rem;
+  --inhalt-breite: 72rem;
+  --lesebreite: 46rem; /* Fließtext läuft nicht über die ganze Karte */
+  --zelle-v: 6px;
+  --zelle-h: 8px;
+
+  /* Formen */
+  --radius-s: 10px;
+  --radius-m: 10px;
+  --radius-l: 14px;
+  --rahmen-breite: 1px;
+  --karte-rahmen: 0px;
+  --schatten: 0 0 0 1px rgb(34 53 72 / 0.07), 0 1px 3px rgb(34 53 72 / 0.08);
+  --fokus-breite: 2px;
+  --bedienhoehe: 2.25rem; /* Schaltflächen am Rechner */
+  --bedienhoehe-touch: 2.75rem; /* Tippziele auf Handy und iPad */
+  --text-eingabe: var(--text-m);
+  --reiter-markierung: 3px;
+
+  /* Farben hell */
+  --farbe-hintergrund: #f4f6f9;
+  --farbe-flaeche: #ffffff;
+  --farbe-flaeche-2: #eef1f5;
+  --farbe-kopf: #ffffff;
+  --farbe-kopf-text: #1d2d3e;
+  --farbe-text: #1d2d3e;
+  --farbe-text-leise: #556b82;
+  --farbe-rahmen: #dde2e8;
+  --farbe-eingabe-rahmen: #758ca4;
+  --farbe-tabelle-kopf: transparent;
+  --farbe-tabelle-linie: #a9b4be;
+  --farbe-akzent: #0064d9;
+  --farbe-akzent-text: #ffffff;
+  --farbe-akzent-leise: #e8f2fe;
+  --farbe-wert: #0064d9;
+  --farbe-fokus: #0032a5;
+  --farbe-ok: #256f3a;
+  --farbe-ok-leise: #e6f4e9;
+  --farbe-warnung: #855000;
+  --farbe-warnung-leise: #fff1cc;
+  --farbe-fehler: #aa0808;
+  --farbe-fehler-leise: #ffe8e8;
+  --farbe-balken: #0064d9;
+  --farbe-balken-luecke: #c7d0d9;
+  /* Kostenarten: Feld und Zeichen (teile/symbole.html), Zeichen auf Feld mindestens 4,5:1 */
+  --art-strom: #fff0c7;     --art-strom-zeichen: #7d5200;
+  --art-gas: #ffe7da;       --art-gas-zeichen: #a83f00;
+  --art-wasser: #deeeff;    --art-wasser-zeichen: #0057bd;
+  --art-abwasser: #daf1ee;  --art-abwasser-zeichen: #0a635b;
+  --art-regen: #e4eaf4;     --art-regen-zeichen: #3f5a78;
+  --art-tonne: #e1f2e5;     --art-tonne-zeichen: #256f3a;
+  --art-internet: #ebe5fa;  --art-internet-zeichen: #5a3eae;
+  --art-sonst: #e9edf1;     --art-sonst-zeichen: #445a70;
+
+  /* Linien im Diagramm, auf Farbfehlsichtigkeit geprüft */
+  --farbe-linie-1: #0064d9;
+  --farbe-linie-2: #c35500;
+}
+
+/* Finger statt Maus. Unter 16 px in Eingabefeldern zoomt Safari beim Antippen in die Seite. */
+@media (pointer: coarse) {
+  :root {
+    --bedienhoehe: var(--bedienhoehe-touch);
+    --text-eingabe: 1rem;
+  }
+}
+
+/* Leseansicht des EG: durchgehend größere Schrift */
+@media screen {
+  .leser {
+    --text-xs: 0.9375rem;
+    --text-s: 1rem;
+    --text-m: 1.125rem;
+    --text-l: 1.375rem;
+    --text-xl: 1.625rem;
+    --zelle-v: 6px;
+  }
+}
+
+/* nur am Bildschirm: gedruckt wird immer hell */
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --farbe-hintergrund: #0f1722;
+    --farbe-flaeche: #1a2532;
+    --farbe-flaeche-2: #223041;
+    --farbe-kopf: #1a2532;
+    --farbe-kopf-text: #f5f6f7;
+    --farbe-text: #f5f6f7;
+    --farbe-text-leise: #a9b4be;
+    --farbe-rahmen: #2f3d4e;
+    --farbe-eingabe-rahmen: #8396a8;
+    --farbe-tabelle-kopf: transparent;
+    --farbe-tabelle-linie: #55626f;
+    --farbe-linie-1: #2f8fe0;
+    --farbe-linie-2: #d9730d;
+    --farbe-akzent: #4db1ff;
+    --farbe-akzent-text: #06182a;
+    --farbe-akzent-leise: #1b3556;
+    --farbe-wert: #4db1ff;
+    --farbe-fokus: #9fd2ff;
+    --farbe-ok: #7bd88f;
+    --farbe-ok-leise: #1c3324;
+    --farbe-warnung: #f7bf00;
+    --farbe-warnung-leise: #3b3000;
+    --farbe-fehler: #ff8a80;
+    --farbe-fehler-leise: #3d1a1a;
+    --farbe-balken: #4db1ff;
+    --farbe-balken-luecke: #3d4a57;
+    --art-strom: #3a2f10;     --art-strom-zeichen: #ffd257;
+    --art-gas: #42261a;       --art-gas-zeichen: #ffa477;
+    --art-wasser: #17324f;    --art-wasser-zeichen: #7cc0ff;
+    --art-abwasser: #143a37;  --art-abwasser-zeichen: #6fd6cb;
+    --art-regen: #2a3543;     --art-regen-zeichen: #b3c6dc;
+    --art-tonne: #1c3626;     --art-tonne-zeichen: #83d99a;
+    --art-internet: #30294a;  --art-internet-zeichen: #c3b1ff;
+    --art-sonst: #2b343e;     --art-sonst-zeichen: #b9c5d0;
+    --schatten: 0 0 0 1px rgb(255 255 255 / 0.06), 0 1px 3px rgb(0 0 0 / 0.4);
+  }
+}

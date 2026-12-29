@@ -1,0 +1,82 @@
+/* Menü über die Bereiche von „Zuhause“. Dieselbe Datei liegt in der Nebenkosten-App.
+ * Am PC steht es oben, auf Handy und iPad unten. */
+.zuhause-menue {
+  background: var(--farbe-kopf);
+  color: var(--farbe-kopf-text);
+  border-bottom: 1px solid var(--farbe-rahmen);
+}
+.zuhause-innen {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  max-width: 84rem;
+  margin: 0 auto;
+  padding: 0.6rem 2rem;
+}
+.zuhause-marke {
+  color: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.zuhause-punkte {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zuhause-punkte a {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border-radius: 10px;
+  color: var(--farbe-text-leise);
+  font-size: 1rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+.zuhause-punkte a:hover { background: var(--farbe-flaeche-2); }
+.zuhause-punkte a[aria-current] {
+  background: var(--farbe-akzent-leise);
+  color: var(--farbe-text);
+  font-weight: 600;
+}
+.symbol {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media screen and (max-width: 1023px) {
+  body.mit-menue { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  .zuhause-menue {
+    position: fixed;
+    z-index: 20;
+    inset: auto 0 0;
+    border-top: 1px solid var(--farbe-rahmen);
+    border-bottom: 0;
+  }
+  .zuhause-innen { padding: 0.35rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom)); }
+  .zuhause-marke { display: none; }
+  .zuhause-innen nav { flex: 1; }
+  .zuhause-punkte { justify-content: center; }
+  .zuhause-punkte li { flex: 1 1 0; max-width: 11rem; min-width: 0; }
+  .zuhause-punkte a {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.2rem;
+    min-height: 3.5rem;
+    padding: 0 0.25rem;
+    font-size: 0.8125rem;
+  }
+}
+
+@media print { .zuhause-menue { display: none; } }

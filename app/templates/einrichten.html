@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% import "teile/makros.html" as m %}
+{% block titel %}Einrichten{% endblock %}
+{% block inhalt %}
+<div class="anmeldung">
+  <div><h1>Zuhause einrichten</h1><p class="leise">Zuerst dein eigener Zugang.</p></div>
+  {{ m.fehlermeldung(fehler) }}
+  <form method="post" action="/einrichten" class="formular">
+    {{ m.feld("code", "Einmalcode", hilfe="Steht auf dem Server im Protokoll: docker compose logs zuhause") }}
+    {{ m.feld("name", "Name", name, auto="username") }}
+    {{ m.neues_passwort() }}
+    <button class="knopf knopf-haupt" type="submit">Zugang anlegen</button>
+  </form>
+</div>
+{% endblock %}

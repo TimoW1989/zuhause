@@ -1,0 +1,3 @@
+{% if foto %}<a href="{{ adresse }}/photos/{{ foto.kennung }}" rel="noreferrer" aria-label="In Immich öffnen"><img src="/foto/{{ foto.kennung }}" alt="Foto des Tages"></a>
+<p><strong>{{ foto.text }}</strong></p>
+{% else %}<p><strong>Foto des Tages</strong><br><span class="leise">{{ fehler }}</span>{% if person.verwalter %} <a href="/einstellungen/verbindungen">Verbindungen öffnen</a>{% endif %}</p>{% endif %}

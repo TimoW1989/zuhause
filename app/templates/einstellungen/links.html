@@ -1,0 +1,30 @@
+{% extends "einstellungen/rahmen.html" %}
+{% import "teile/makros.html" as m %}
+{% macro formular(nr, w, fehler) %}
+<form method="post" action="/einstellungen/links" class="formular">
+  {{ m.fehlermeldung(fehler) }}
+  {% if nr %}<input type="hidden" name="nr" value="{{ nr }}">{% endif %}
+  {{ m.feld("name", "Name", w.name, kennung="name-" ~ nr) }}
+  {{ m.feld("adresse", "Adresse", w.adresse, kennung="adresse-" ~ nr) }}
+  <div class="feld"><label for="symbol-{{ nr }}">Symbol</label>
+    <select id="symbol-{{ nr }}" name="symbol">{% for k, n in symbole.items() %}<option value="{{ k }}"{% if k == w.symbol %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+  <div class="knopfleiste"><button class="knopf{{ ' knopf-haupt' if not einrichtung }}" type="submit">{{ "Speichern" if nr else "Link anlegen" }}</button></div>
+</form>
+{% endmacro %}
+{% block seite %}
+{% if links %}
+<section class="karte" aria-labelledby="t-links">
+  <h2 id="t-links">Links auf der Startseite</h2>
+  <ul class="punkte">
+    {% for l in links %}<li class="umbruch"><span class="zeichen zeichen-{{ l.symbol }}">{{ symbol(l.symbol) }}</span><span class="text"><span>{{ l.name }}</span><span class="leise klein adresse">{{ l.adresse }}</span></span>
+      <details{% if offen == l.id %} open{% endif %}><summary>Bearbeiten<span class="nur-sr"> ({{ l.name }})</span></summary>
+        {{ formular(l.id, werte if offen == l.id else l, fehler if offen == l.id) }}<br>
+        <div class="knopfleiste">{% if not loop.first %}<form method="post" action="/einstellungen/links/{{ l.id }}/vor"><button class="knopf" type="submit">Weiter nach vorn</button></form>{% endif %}
+        <form method="post" action="/einstellungen/links/{{ l.id }}/entfernen"><button class="knopf" type="submit">Entfernen</button></form></div>
+      </details></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<section class="karte" aria-labelledby="t-neu"><h2 id="t-neu">Neuer Link</h2>{{ formular(0, werte if offen == 0 else {}, fehler if offen == 0) }}</section>
+{% endblock %}

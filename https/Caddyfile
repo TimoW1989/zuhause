@@ -1,0 +1,13 @@
+# Zertifikate über den DNS-Eintrag: Dafür muss kein Port aus dem Internet erreichbar sein.
+{
+	admin off
+	acme_dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+}
+
+zuhause.{$DOMAIN} {
+	reverse_proxy zuhause:8000
+}
+
+nebenkosten.{$DOMAIN} {
+	reverse_proxy host.docker.internal:8300
+}

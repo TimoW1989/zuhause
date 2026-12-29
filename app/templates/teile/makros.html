@@ -1,0 +1,13 @@
+{% macro feld(name, titel, wert="", art="text", hilfe="", auto="off", pflicht=true, kennung=none) %}
+{% set id = kennung or name %}
+<div class="feld">
+  <label for="{{ id }}">{{ titel }}</label>
+  <input id="{{ id }}" name="{{ name }}" type="{{ art }}" value="{{ wert }}" autocomplete="{{ auto }}"{% if art != "password" %} autocapitalize="none" spellcheck="false"{% endif %}{% if pflicht %} required{% endif %}{% if hilfe %} aria-describedby="{{ id }}-hilfe"{% endif %}>
+  {% if hilfe %}<p class="leise klein" id="{{ id }}-hilfe">{{ hilfe }}</p>{% endif %}
+</div>
+{% endmacro %}
+{% macro fehlermeldung(text) %}{% if text %}<div class="meldung meldung-fehler" role="alert">{{ text }}</div>{% endif %}{% endmacro %}
+{% macro neues_passwort() %}
+{{ feld("passwort", "Passwort", art="password", auto="new-password", hilfe="Mindestens 8 Zeichen. Gut sind drei oder vier zufällige Wörter.") }}
+{{ feld("wiederholung", "Passwort wiederholen", art="password", auto="new-password") }}
+{% endmacro %}

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false}'>
+  <title>{% block titel %}Start{% endblock %} · Zuhause</title>
+  <link rel="manifest" href="/static/symbol/app.webmanifest">
+  <link rel="icon" type="image/png" href="/static/symbol/symbol-32.png">
+  <link rel="apple-touch-icon" href="/static/symbol/symbol-180.png">
+  <link rel="stylesheet" href="/static/css/tokens.css">
+  <link rel="stylesheet" href="/static/css/rahmen.css">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/htmx.min.js" defer></script>
+</head>
+<body{% if menue and not einrichtung %} class="mit-menue"{% endif %}>
+  <a class="sprunglink" href="#inhalt">Zum Inhalt springen</a>
+  {% if menue and not einrichtung %}
+  <header class="zuhause-menue">
+    <div class="zuhause-innen">
+      <a class="zuhause-marke" href="/">Zuhause</a>
+      <nav aria-label="Bereiche">
+        <ul class="zuhause-punkte">
+          {% for m in menue %}<li><a href="{{ m.ziel }}"{% if m.ziel == pfad %} aria-current="page"{% endif %}>{{ symbol(m.symbol) }}<span>{{ m.name }}</span></a></li>
+          {% endfor %}
+        </ul>
+      </nav>
+    </div>
+  </header>
+  {% endif %}
+  <main id="inhalt" tabindex="-1">
+    {% for h in hinweise %}<div class="meldung meldung-{{ h.art }}" role="{{ 'alert' if h.art == 'fehler' else 'status' }}">{{ h.text }}</div>
+    {% endfor %}
+    {% block inhalt %}{% endblock %}
+  </main>
+</body>
+</html>

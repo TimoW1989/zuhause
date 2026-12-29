@@ -1,0 +1,48 @@
+services:
+  zuhause:
+    build: .
+    image: zuhause:latest
+    container_name: zuhause
+    restart: unless-stopped
+    env_file: .env
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      - "8400:8000"
+    volumes:
+      - ./data:/app/data
+
+  # Nur mit `docker compose --profile https up -d`, siehe docs/BETRIEB.md
+  https:
+    profiles: [https]
+    build: https
+    image: zuhause-https:latest
+    container_name: zuhause-https
+    restart: unless-stopped
+    env_file:
+      - path: https.env
+        required: false
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    ports:
+      - "80:80"
+      - "443:443"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - zertifikate:/data
+      - caddy:/config
+
+volumes:
+  zertifikate:
+  caddy:

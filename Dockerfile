@@ -12,6 +12,8 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --only-binary=:all: -r requirements.txt
 COPY app ./app
+RUN mkdir data && chown 1000:1000 data
+VOLUME /app/data
 
 USER 1000:1000
 EXPOSE 8000

@@ -1,0 +1,12 @@
+{% extends "einstellungen/rahmen.html" %}
+{% block seite %}
+<form class="karte" method="post" action="/einstellungen/bereiche">
+  <h2 id="t-b">Welche Bereiche möchtet ihr nutzen?</h2>
+  <p class="leise">Ausgeschaltete erscheinen weder im Menü noch auf der Startseite.</p><br>
+  <fieldset aria-labelledby="t-b">
+    {% for b in bereiche %}<label class="wahl"><input type="checkbox" name="bereich" value="{{ b.kennung }}"{% if b.kennung in aktive %} checked{% endif %}><span><strong>{{ b.name }}</strong><br><span class="leise klein">{{ b.text }}</span></span></label>
+    {% endfor %}
+  </fieldset><br>
+  <button class="knopf knopf-haupt" type="submit">{{ "Weiter" if einrichtung else "Speichern" }}</button>
+</form>
+{% endblock %}

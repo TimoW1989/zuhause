@@ -2,7 +2,7 @@
 
 Persönliches Dashboard für den Haushalt, selbst gehostet: was heute ansteht, Finanzen, Haushalt, Dokumente, Astrofotografie und eigene Links. Oberfläche und Doku sind auf Deutsch.
 
-**Stand:** Gerüst mit automatischen Tests. Anmeldung und Bereiche fehlen noch, die Reihenfolge steht in [docs/PLAN.md](docs/PLAN.md).
+**Stand:** Das Grundgerüst läuft: Einrichtung, Anmeldung, Startseite mit Wochenleiste, Müllabfuhr aus Home Assistant, Foto des Tages aus Immich, eigene Links und die Nebenkosten-App mit gemeinsamer Anmeldung. Was folgt, steht in [docs/PLAN.md](docs/PLAN.md), das Aufspielen in [docs/BETRIEB.md](docs/BETRIEB.md).
 
 Die App ist auf einen bestimmten Haushalt zugeschnitten. Was fest eingebaut und was einstellbar ist, steht in [docs/EINRICHTUNG.md](docs/EINRICHTUNG.md).
 
@@ -18,6 +18,8 @@ $env:SECRET_KEY = "nur-fuer-die-entwicklung-mindestens-32-zeichen"
 ```
 
 Dazu eine Datei `.privat-woerter` anlegen: eigene Namen, Domain und Ort, je Zeile ein Wort. Vor jedem Push sucht `tools/privat.py` danach.
+
+Bilder aller Seiten in allen Größen legen die Browsertests ab, wenn `BILDER` auf einen Ordner zeigt.
 
 ## Prüfen
 

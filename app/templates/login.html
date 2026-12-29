@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% import "teile/makros.html" as m %}
+{% block titel %}Anmelden{% endblock %}
+{% block inhalt %}
+<div class="anmeldung">
+  <div><h1>Zuhause</h1><p class="leise">Nur mit eigenem Zugang</p></div>
+  {{ m.fehlermeldung(fehler) }}
+  <form method="post" action="/login" class="formular">
+    <input type="hidden" name="weiter" value="{{ weiter }}">
+    {{ m.feld("name", "Name", name, auto="username") }}
+    {{ m.feld("passwort", "Passwort", art="password", auto="current-password") }}
+    <button class="knopf knopf-haupt" type="submit">Anmelden</button>
+  </form>
+</div>
+{% endblock %}

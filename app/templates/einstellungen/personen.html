@@ -1,0 +1,21 @@
+{% extends "einstellungen/rahmen.html" %}
+{% import "teile/makros.html" as m %}
+{% block seite %}
+<section class="karte" aria-labelledby="t-alle">
+  <h2 id="t-alle">Personen</h2>
+  <ul class="punkte">
+    {% for p in alle %}<li><span class="text"><span>{{ p.name }}{% if p.id == person.id %} (du){% endif %}</span><span class="leise klein">{{ "sieht alles und verwaltet Zuhause" if p.verwalter else "sieht und bearbeitet alles" }}</span></span>
+      {% if p.id != person.id %}<form method="post" action="/einstellungen/personen/{{ p.id }}/entfernen"><button class="knopf" type="submit" aria-label="Zugang von {{ p.name }} entfernen">Entfernen</button></form>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+<section class="karte" aria-labelledby="t-neu">
+  <h2 id="t-neu">Weitere Person</h2>
+  <form method="post" action="/einstellungen/personen" class="formular">
+    {{ m.fehlermeldung(fehler) }}
+    {{ m.feld("name", "Name", name) }}
+    {{ m.neues_passwort() }}
+    <div><button class="knopf" type="submit">Person anlegen</button></div>
+  </form>
+</section>
+{% endblock %}

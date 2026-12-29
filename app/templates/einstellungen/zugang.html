@@ -1,0 +1,19 @@
+{% extends "einstellungen/rahmen.html" %}
+{% import "teile/makros.html" as m %}
+{% block seite %}
+<section class="karte" aria-labelledby="t-pw">
+  <h2 id="t-pw">Passwort ändern</h2>
+  <form method="post" action="/einstellungen/zugang" class="formular">
+    {{ m.fehlermeldung(fehler) }}
+    <input type="text" name="wer" value="{{ person.name }}" autocomplete="username" hidden>
+    {{ m.feld("bisher", "Bisheriges Passwort", art="password", auto="current-password") }}
+    {{ m.neues_passwort() }}
+    <div><button class="knopf knopf-haupt" type="submit">Passwort speichern</button></div>
+  </form>
+</section>
+<section class="karte" aria-labelledby="t-ab">
+  <h2 id="t-ab">Abmelden</h2>
+  <p class="leise">Auf diesem Gerät bleibst du sonst angemeldet.</p><br>
+  <form method="post" action="/abmelden"><button class="knopf" type="submit">Abmelden</button></form>
+</section>
+{% endblock %}

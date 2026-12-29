@@ -1,16 +1,21 @@
-<!doctype html>
-<html lang="de">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <title>Zuhause</title>
-  <link rel="stylesheet" href="/static/app.css">
-</head>
-<body>
-  <main>
-    <h1>Zuhause</h1>
-    <p>Hier entsteht das Dashboard. Es gibt noch keine Anmeldung und keine Daten.</p>
-  </main>
-</body>
-</html>
+{% extends "base.html" %}
+{% block inhalt %}
+<div><h1>{{ gruss }}, {{ person.name }}</h1><p class="leise">{{ datum }}</p></div>
+{% if "termine" in aktive %}
+<div class="stapel" hx-get="/teile/woche" hx-trigger="load, every 15m"><section class="karte leise">Termine werden geladen …</section></div>
+{% endif %}
+{% if "foto" in aktive or "nebenkosten" in aktive %}
+<div class="zwei">
+  {% if "foto" in aktive %}<section class="karte foto" aria-label="Foto des Tages" hx-get="/teile/foto" hx-trigger="load, every 60m"><p class="leise">Foto wird geladen …</p></section>{% endif %}
+  {% if "nebenkosten" in aktive %}<div class="stapel" hx-get="/teile/nebenkosten" hx-trigger="load, every 15m"><section class="karte leise">Nebenkosten werden geladen …</section></div>{% endif %}
+</div>
+{% endif %}
+<section aria-labelledby="t-links">
+  <div class="kopfzeile"><h2 id="t-links">Unsere Links</h2></div>
+  <ul class="links">
+    {% for l in links %}<li><a href="{{ l.adresse }}" rel="noreferrer"><span class="zeichen zeichen-{{ l.symbol }}">{{ symbol(l.symbol) }}</span>{{ l.name }}</a></li>
+    {% endfor %}
+    <li><a class="neu" href="/einstellungen/links">{{ symbol("plus") }}{{ "Links bearbeiten" if links else "Link anlegen" }}</a></li>
+  </ul>
+</section>
+{% endblock %}

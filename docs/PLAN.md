@@ -10,7 +10,7 @@ Eine Startseite für den Haushalt, nutzbar auf Handy, iPad und PC, auch als Star
 |---|---|
 | Technik | FastAPI, Jinja2, htmx, SQLite, ein Docker-Container |
 | Zugriff | nur im Heimnetz, unterwegs per VPN, HTTPS ohne offene Ports |
-| Anmeldung | eigener Zugang je Person, Passwort und Passkey; auf eigenen Geräten bleibt man angemeldet |
+| Anmeldung | eigener Zugang je Person mit Passwort, Passkey folgt; auf eigenen Geräten bleibt man angemeldet |
 | Finanzen | fragen nach 15 Minuten Pause noch einmal nach |
 | Nebenkosten | eigene App mit eigener Datenbank, gleiches Design, gemeinsame Anmeldung |
 | Leser der Nebenkosten | persönlicher Link ohne Passwort, nur lesen, kein Weg ins Dashboard |
@@ -21,7 +21,7 @@ Eine Startseite für den Haushalt, nutzbar auf Handy, iPad und PC, auch als Star
 
 ## Reihenfolge
 
-1. **Grundgerüst:** Einrichtung, Anmeldung, Startseite, Links, Foto des Tages, Müllabfuhr, Nebenkosten mit gemeinsamer Anmeldung
+1. **Grundgerüst (gebaut):** Einrichtung, Anmeldung, Startseite, Links, Foto des Tages, Müllabfuhr, Nebenkosten mit gemeinsamer Anmeldung
 2. **Astro:** Bewertung der Nacht, beste Stunden, Mond, Objekte, Wochenblick
 3. **Haushalt:** Putzplan, Wartung, Auto, Geräte, Erinnerungen, Einkaufsliste, Kalender
 4. **Dokumente:** Zuordnung des Bestands, Unterlagen je Bereich, Steuermappe
@@ -31,4 +31,12 @@ Jede Stufe ist für sich nutzbar. Die nächste beginnt, wenn die vorige im Allta
 
 ## Gemeinsame Anmeldung mit den Nebenkosten
 
-„Zuhause“ stellt beim Wechsel einen signierten, nur kurz und nur einmal gültigen Ausweis aus. Die Nebenkosten-App prüft ihn und beginnt ihre eigene Sitzung. Abmelden beendet beide. Der Link für Leser läuft an „Zuhause“ vorbei und kann hier keine Sitzung erzeugen.
+„Zuhause“ stellt beim Wechsel einen signierten, nur kurz und nur einmal gültigen Ausweis aus. Die Nebenkosten-App prüft ihn und beginnt ihre eigene Sitzung. Abmelden beendet beide, ein neues Passwort oder ein entfernter Zugang gilt sofort auch dort. Der Link für Leser läuft an „Zuhause“ vorbei und kann hier keine Sitzung erzeugen.
+
+`app/verbund.py`, `app/symbole.py`, `tokens.css`, `rahmen.css` und die Schrift liegen in beiden Apps gleich. Wer eine davon ändert, ändert beide.
+
+## Aus Stufe 1 noch offen
+
+- Passkey als Anmeldung (braucht HTTPS im Betrieb)
+- Standort im Assistenten, kommt mit dem Astro-Bereich
+- „Alles durchsuchen“ und Spalte je Person, sobald es Aufgaben und Dokumente gibt

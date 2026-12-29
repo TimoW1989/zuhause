@@ -1,0 +1,180 @@
+"""Einstellungen, Bereiche, Verbindungen und Links in der Datenbank."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from dataclasses import dataclass, field
+from urllib.parse import urlsplit
+
+from app.geheim import entschluesseln, verschluesseln
+
+NAME_MAX = 40
+SYMBOLE = {
+    "haus": "Haus",
+    "foto": "Fotos",
+    "dokument": "Dokumente",
+    "korb": "Einkauf",
+    "kalender": "Kalender",
+    "netz": "WLAN und Router",
+    "puls": "Überwachung",
+    "euro": "Geld",
+    "auto": "Auto",
+    "stern": "Sonstiges",
+}
+
+
+class EingabeFehler(ValueError):
+    """Meldung für die Oberfläche."""
+
+
+@dataclass(frozen=True)
+class Bereich:
+    kennung: str
+    name: str
+    text: str
+    dienst: str
+
+
+BEREICHE = (
+    Bereich(
+        "nebenkosten",
+        "Nebenkosten",
+        "die Nebenkosten-App, mit gemeinsamer Anmeldung",
+        "nebenkosten",
+    ),
+    Bereich("termine", "Müllabfuhr und Termine", "Kalender aus Home Assistant", "homeassistant"),
+    Bereich("foto", "Foto des Tages", "eine Erinnerung aus Immich", "immich"),
+)
+
+
+@dataclass(frozen=True)
+class Verbindung:
+    dienst: str
+    adresse: str
+    schluessel: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class Link:
+    id: int
+    name: str
+    adresse: str
+    symbol: str
+
+
+def lesen(con: sqlite3.Connection, schluessel: str, vorgabe=None):
+    z = con.execute("SELECT wert FROM einstellung WHERE schluessel = ?", (schluessel,)).fetchone()
+    return json.loads(z["wert"]) if z else vorgabe
+
+
+def setzen(con: sqlite3.Connection, schluessel: str, wert) -> None:
+    con.execute(
+        "INSERT INTO einstellung VALUES (?, ?)"
+        " ON CONFLICT (schluessel) DO UPDATE SET wert = excluded.wert",
+        (schluessel, json.dumps(wert, ensure_ascii=False)),
+    )
+
+
+def aktive_bereiche(con: sqlite3.Connection) -> list[str]:
+    an = lesen(con, "bereiche", [])
+    return [b.kennung for b in BEREICHE if b.kennung in an]
+
+
+def adresse_pruefen(roh: str) -> str:
+    adresse = roh.strip()
+    if adresse and "://" not in adresse:
+        adresse = f"http://{adresse}"
+    try:
+        teile = urlsplit(adresse)
+        _ = teile.port  # wirft bei unsinnigem Port
+    except ValueError:
+        teile = None
+    if (
+        teile is None
+        or teile.scheme not in ("http", "https")
+        or not teile.hostname
+        or teile.username is not None
+        or any(z.isspace() for z in adresse)
+        or len(adresse) > 500
+    ):
+        raise EingabeFehler("Bitte eine Adresse wie http://server.example:8123 eingeben.")
+    return adresse
+
+
+# --- Verbindungen ------------------------------------------------------------------------------
+
+
+def verbindung(con: sqlite3.Connection, dienst: str, secret_key: str) -> Verbindung | None:
+    z = con.execute("SELECT * FROM verbindung WHERE dienst = ?", (dienst,)).fetchone()
+    if z is None:
+        return None
+    klar = entschluesseln(z["schluessel"], secret_key, dienst)
+    return Verbindung(dienst, z["adresse"], klar) if klar else None
+
+
+def verbindung_pruefen(alt: Verbindung | None, dienst: str, adresse: str, schluessel: str):
+    """Baut eine Verbindung aus der Eingabe. Ohne neuen Schlüssel gilt der gespeicherte weiter,
+    aber nur für dieselbe Adresse: Sonst bekäme ein fremder Server den alten Schlüssel."""
+    adresse = adresse_pruefen(adresse).split("?")[0].split("#")[0].rstrip("/")
+    schluessel = schluessel.strip()
+    if not schluessel:
+        if alt is None:
+            raise EingabeFehler("Bitte den Schlüssel eingeben.")
+        if alt.adresse != adresse:
+            raise EingabeFehler("Bei einer neuen Adresse bitte auch den Schlüssel neu eingeben.")
+        schluessel = alt.schluessel
+    if not schluessel.isascii() or not schluessel.isprintable() or " " in schluessel:
+        raise EingabeFehler("Der Schlüssel enthält Zeichen, die dort nicht vorkommen.")
+    return Verbindung(dienst, adresse, schluessel)
+
+
+def verbindung_speichern(con: sqlite3.Connection, v: Verbindung, secret_key: str) -> None:
+    con.execute(
+        "INSERT OR REPLACE INTO verbindung VALUES (?, ?, ?)",
+        (v.dienst, v.adresse, verschluesseln(v.schluessel, secret_key, v.dienst)),
+    )
+
+
+def verbindung_trennen(con: sqlite3.Connection, dienst: str) -> None:
+    con.execute("DELETE FROM verbindung WHERE dienst = ?", (dienst,))
+
+
+# --- Links -------------------------------------------------------------------------------------
+
+
+def links(con: sqlite3.Connection) -> list[Link]:
+    zeilen = con.execute("SELECT id, name, adresse, symbol FROM link ORDER BY reihenfolge, id")
+    return [Link(**z) for z in zeilen]
+
+
+def link_speichern(
+    con: sqlite3.Connection, lid: int | None, name: str, adresse: str, symbol: str
+) -> None:
+    name = " ".join(name.split())
+    if not name:
+        raise EingabeFehler("Bitte einen Namen eingeben.")
+    if len(name) > NAME_MAX:
+        raise EingabeFehler(f"Der Name darf höchstens {NAME_MAX} Zeichen haben.")
+    if symbol not in SYMBOLE:
+        raise EingabeFehler("Bitte ein Symbol wählen.")
+    werte = (name, adresse_pruefen(adresse), symbol)
+    if lid is None:
+        con.execute(
+            "INSERT INTO link (name, adresse, symbol, reihenfolge)"
+            " SELECT ?, ?, ?, COALESCE(MAX(reihenfolge), 0) + 1 FROM link",
+            werte,
+        )
+    else:
+        con.execute("UPDATE link SET name = ?, adresse = ?, symbol = ? WHERE id = ?", (*werte, lid))
+
+
+def link_nach_vorn(con: sqlite3.Connection, lid: int) -> None:
+    ids = [x.id for x in links(con)]
+    if lid in ids and (i := ids.index(lid)):
+        ids[i - 1], ids[i] = ids[i], ids[i - 1]
+        con.executemany("UPDATE link SET reihenfolge = ? WHERE id = ?", list(enumerate(ids, 1)))
+
+
+def link_entfernen(con: sqlite3.Connection, lid: int) -> None:
+    con.execute("DELETE FROM link WHERE id = ?", (lid,))

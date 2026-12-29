@@ -1,0 +1,127 @@
+"""Gemeinsame Web-Hilfen: Vorlagen, Anmeldung, Hinweise, Menü."""
+
+from __future__ import annotations
+
+import hmac
+from datetime import date, datetime
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from fastapi import Request
+from fastapi.templating import Jinja2Templates
+
+from app import einstellungen, personen
+from app.config import TZ
+from app.personen import Person
+from app.symbole import symbol
+
+templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
+templates.env.globals["symbol"] = symbol
+
+
+class NichtAngemeldet(Exception):
+    def __init__(self, weiter: str = "/"):
+        self.weiter = weiter
+
+
+class EinrichtungNoetig(Exception):
+    """Es gibt noch keine Person."""
+
+
+class NurVerwalter(Exception):
+    pass
+
+
+class FremdeHerkunft(Exception):
+    pass
+
+
+def heute() -> date:
+    return datetime.now(TZ).date()
+
+
+def sicheres_ziel(weiter: str | None) -> str:
+    """Nur Pfade in der eigenen App, sonst führte die Anmeldung auf fremde Seiten."""
+    if (
+        not weiter
+        or not weiter.startswith("/")
+        or weiter.startswith("//")
+        or "\\" in weiter
+        or not weiter.isprintable()
+    ):
+        return "/"
+    return weiter
+
+
+def pruefe_herkunft(request: Request) -> None:
+    """Schutz vor Formularen fremder Seiten, zusätzlich zu SameSite=Lax."""
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return
+    origin = request.headers.get("origin")
+    if origin and urlsplit(origin).netloc != request.headers.get("host"):
+        raise FremdeHerkunft()
+
+
+def aktuelle_person(request: Request) -> Person | None:
+    """Liest die Person bei jeder Anfrage neu: Entzogene Zugänge enden sofort."""
+    pid, sitzung = request.session.get("person"), request.session.get("sitzung")
+    if not isinstance(pid, int) or not isinstance(sitzung, str):
+        return None
+    with request.app.state.db.lesen() as con:
+        p = personen.holen(con, pid)
+    return p if p and hmac.compare_digest(p.sitzung.encode(), sitzung.encode()) else None
+
+
+def sitzung_beginnen(request: Request, p: Person) -> None:
+    request.session.clear()
+    request.session["person"] = p.id
+    request.session["sitzung"] = p.sitzung
+
+
+def angemeldet(request: Request) -> Person:
+    pruefe_herkunft(request)
+    p = aktuelle_person(request)
+    if p is None:
+        with request.app.state.db.lesen() as con:
+            if personen.noch_keine(con):
+                raise EinrichtungNoetig()
+        weiter = request.url.path
+        if request.url.query:
+            weiter += f"?{request.url.query}"
+        raise NichtAngemeldet(weiter if request.method == "GET" else "/")
+    request.state.person = p
+    return p
+
+
+def verwalter(request: Request) -> Person:
+    p = angemeldet(request)
+    if not p.verwalter:
+        raise NurVerwalter()
+    return p
+
+
+def hinweis(request: Request, text: str, art: str = "ok") -> None:
+    """Einmalige Meldung für die nächste Seite (art: ok, warnung, fehler)."""
+    request.session["hinweise"] = [
+        *request.session.get("hinweise", []),
+        {"text": text, "art": art},
+    ]
+
+
+def menue(aktive: list[str]) -> list[dict]:
+    """Die Bereiche im Menü; dieselbe Liste bekommt die Nebenkosten-App mit."""
+    punkte = [{"name": "Start", "ziel": "/", "symbol": "haus"}]
+    if "nebenkosten" in aktive:
+        punkte.append({"name": "Nebenkosten", "ziel": "/nebenkosten", "symbol": "tabelle"})
+    return [*punkte, {"name": "Einstellungen", "ziel": "/einstellungen", "symbol": "regler"}]
+
+
+def render(request: Request, vorlage: str, status_code: int = 200, **ctx):
+    p = getattr(request.state, "person", None)
+    ctx.setdefault("person", p)
+    if not vorlage.startswith("teile/"):
+        ctx["hinweise"] = request.session.pop("hinweise", [])
+        if p:
+            with request.app.state.db.lesen() as con:
+                ctx["menue"] = menue(einstellungen.aktive_bereiche(con))
+    return templates.TemplateResponse(request, vorlage, ctx, status_code=status_code)
