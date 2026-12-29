@@ -21,6 +21,12 @@ Die Schlüssel liegen verschlüsselt in der Datenbank und werden nach dem Speich
 
 Unter „Einstellungen → Astro“ stehen Standort, Teleskop und die Nachricht aufs Handy. Der Standort lässt sich aus Home Assistant übernehmen. An den Wetterdienst Open-Meteo geht er nur auf eine Nachkommastelle gerundet (etwa zehn Kilometer), sonst nichts. Die Nachricht kommt über die Home-Assistant-App, zwischen 17 und 22 Uhr und höchstens einmal am Abend.
 
+## Finanzen
+
+Am schnellsten geht es mit einem Kontoauszug als CSV: „Verträge → Aus Kontoauszug“ schlägt vor, was regelmäßig kommt und geht. Die Umsätze selbst werden nicht gespeichert.
+
+Nach 15 Minuten ohne Aktivität fragt der Bereich noch einmal nach dem eigenen Passwort (`app/schutz.py`). Startseite und Suche liegen davor und zeigen deshalb nur Namen und Tage, nie Beträge. In der Datenbank und ihren Sicherungen stehen die Beträge unverschlüsselt.
+
 ## Bewusst fest
 
 Sprache Deutsch, Euro, Zeitzone Europe/Berlin, Aufbau der Seiten, unterstützte Systeme. Ein allgemeiner Baukasten für Kacheln und Erweiterungen wäre viel Aufwand für einen Haushalt.

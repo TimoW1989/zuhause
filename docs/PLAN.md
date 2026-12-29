@@ -26,7 +26,7 @@ Eine Startseite für den Haushalt, nutzbar auf Handy, iPad und PC, auch als Star
 3. **Haushalt:** Putzplan, Wartung, Auto, Geräte, Erinnerungen, Einkaufsliste, Kalender
 4. **Lernen:** zehn Minuten am Tag, Themen frei wählbar
 5. **Dokumente:** Zuordnung des Bestands, Unterlagen je Bereich, Steuermappe
-6. **Finanzen:** Jahresplan mit Rücklage, Verträge und Fristen, Sparziele, Kredit, Vermögen
+6. **Finanzen (gebaut):** was im Monat frei bleibt, Vorschau mit Rücklage, Budget, Verträge und Fristen, Sparziele, Kredit, Vermögen, Vorschläge aus dem Kontoauszug
 7. **Hausprojekte:** Ideen, Kosten, Schritte
 8. **Suche** über alle Bereiche
 

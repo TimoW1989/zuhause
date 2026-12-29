@@ -1,0 +1,90 @@
+/* Finanzen, nur mit Werten aus tokens.css */
+.finanzkopf { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.reiter ul { display: flex; flex-wrap: wrap; }
+.karte h3 { margin: 1.25rem 0 0.5rem; font-size: 1.0625rem; font-weight: 600; }
+.abstand-klein { margin-top: 0.875rem; }
+.grosse-zahl { margin-bottom: 0.5rem; font-size: 2.25rem; font-weight: 700; line-height: 1.15; }
+.grosse-zahl .klein { font-weight: 400; }
+.abstand + .knopfleiste { margin-top: 0.75rem; }
+.unterzeile { margin-bottom: 0.875rem; }
+.punkte .text > .klein { display: block; }
+.punkte .text > .marke { display: inline-block; margin-top: 0.3rem; }
+.minus, .zuviel { color: var(--farbe-fehler); }
+.hervor { background: var(--farbe-warnung-leise); }
+.hervor .leise { color: var(--farbe-text); }
+.marke-warnung { background: var(--farbe-warnung-leise); color: var(--farbe-warnung); }
+.punkte strong, .rechts { flex: none; font-weight: 600; white-space: nowrap; }
+.punkte .text { overflow-wrap: anywhere; }
+.vorschlag .rechts { margin-left: auto; }
+.vorschlag .wahl { padding-top: 0; border-top: 0; }
+.vorschlag .wahl > span { overflow-wrap: anywhere; }
+
+.rechnung { margin: 0.75rem 0; }
+.rechnung div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.75rem; border-top: 1px solid var(--farbe-rahmen); }
+.rechnung a { display: flex; align-items: center; min-height: 2.75rem; }
+.rechnung dd { margin: 0; font-weight: 600; white-space: nowrap; }
+
+/* Karten nebeneinander, jede so hoch wie ihr Inhalt */
+.spalten { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1.125rem; align-items: start; }
+
+/* Formulare */
+.geldfeld { position: relative; }
+.geldfeld input { padding-right: 2.25rem; }
+.geldfeld span { position: absolute; top: 0; right: 0.875rem; line-height: 3rem; color: var(--farbe-text-leise); pointer-events: none; }
+input[type="file"] { padding: 0.6rem 0.875rem; }
+.tasten { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.625rem; margin-top: 0.5rem; }
+.tasten .knopf { min-height: 3.25rem; }
+.paar { align-items: start; }
+.umschalter { display: flex; gap: 1.5rem; }
+.umschalter label { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; cursor: pointer; }
+form:has(input[name="art"][value="einnahme"]:checked) .nur-ausgabe { display: none; }
+.schrittliste { display: grid; gap: 0.5rem; margin: 0; padding-left: 1.3em; }
+.weg form { margin-top: 0.5rem; }
+.umbruch > details.weg { margin-top: -0.75rem; }
+.weg > summary { font-weight: 500; }
+.export { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.5rem; }
+
+/* Budget */
+.blaettern { display: flex; gap: 0.5rem; }
+.toepfe { display: grid; gap: 0.875rem; margin: 1rem 0; padding: 0; list-style: none; }
+.toepfe li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; }
+.toepfe li > :first-child { font-weight: 500; }
+
+/* Diagramme */
+.legende { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0 0 0.75rem; padding: 0; color: var(--farbe-text-leise); font-size: 0.875rem; list-style: none; }
+.legende li { display: flex; align-items: center; gap: 0.45rem; }
+.legende li::before { content: ""; width: 0.75rem; height: 0.75rem; border-radius: 3px; background: var(--farbe-linie-1); }
+.legende .l-extra::before { background: var(--farbe-linie-2); }
+.legende .l-ein::before { height: 2px; background: var(--farbe-text); }
+.legende .l-bindung::before { width: 0; border-left: 2px dashed var(--farbe-text-leise); border-radius: 0; background: none; }
+.monate { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; text-align: center; }
+.monate li { color: var(--farbe-text-leise); font-size: 0.75rem; }
+.monate .teuer { color: var(--farbe-text); font-weight: 700; }
+.monate svg { display: block; width: 100%; height: 11rem; margin-bottom: 0.25rem; }
+.s-fest { fill: var(--farbe-linie-1); }
+.s-extra { fill: var(--farbe-linie-2); }
+.s-ein { stroke: var(--farbe-text); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.verlauf svg { display: block; width: 100%; height: 11rem; overflow: visible; }
+.verlauf path { fill: none; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.verlauf .grund { stroke: var(--farbe-rahmen); stroke-width: 1px; }
+.verlauf .linie-1 { stroke: var(--farbe-linie-1); }
+.verlauf .linie-2 { stroke: var(--farbe-linie-2); }
+.verlauf .marke-linie { stroke: var(--farbe-text-leise); stroke-dasharray: 5 4; }
+.achse { display: flex; justify-content: space-between; margin: 0.35rem 0 0.75rem; color: var(--farbe-text-leise); font-size: 0.875rem; }
+.achse span:last-child { text-align: right; }
+.ergebnis { margin-top: 1rem; }
+.ergebnis .klein { margin-top: 0.35rem; }
+
+.zahlen { width: 100%; border-collapse: collapse; }
+.zahlen th, .zahlen td { padding: 0.45rem 0 0.45rem 0.5rem; border-top: 1px solid var(--farbe-rahmen); text-align: right; white-space: nowrap; }
+.zahlen thead th { border-top: 0; color: var(--farbe-text-leise); font-size: 0.875rem; font-weight: 500; }
+.zahlen th:first-child { padding-left: 0; font-weight: 500; text-align: left; }
+
+@media (max-width: 40rem) {
+  /* Alle sechs Seiten auf einen Blick, ohne seitliches Schieben */
+  .reiter ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.375rem; }
+  .reiter a { justify-content: center; padding: 0 0.25rem; background: var(--farbe-flaeche); }
+  .grosse-zahl { font-size: 2rem; }
+  .monate { font-size: 0.6875rem; }
+  .monate li { font-size: 0.6875rem; }
+}

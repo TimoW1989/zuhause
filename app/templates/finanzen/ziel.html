@@ -1,0 +1,23 @@
+{% extends "finanzen/rahmen.html" %}
+{% import "teile/makros.html" as m %}
+{% import "finanzen/makros.html" as g %}
+{% block teil %}
+<form class="karte" method="post" action="/finanzen/ziele/{{ z.id if z else 'neu' }}">
+  <h2>{{ z.name if z else "Neues Sparziel" }}</h2>
+  <div class="formular">
+  {{ m.fehlermeldung(fehler) }}
+  {{ g.text("name", "Name", f.name, pflicht=true) }}
+  <div class="paar">{{ g.geld("betrag", "Zielbetrag", f.betrag) }}{{ g.geld("vorhanden", "Schon gespart", f.vorhanden, pflicht=false) }}</div>
+  {{ g.text("bis", "Bis wann", f.bis, art="date", hilfe="Ohne Datum gibt es keine nötige Rate.") }}
+  <details{% if f.foerderung or f.laufzeit or f.notiz %} open{% endif %}><summary>Förderung, Finanzierung und Notiz</summary>
+    <div class="formular">
+    {{ g.geld("foerderung", "Förderung oder Zuschuss", f.foerderung, pflicht=false, hilfe="Wird vom Zielbetrag abgezogen.") }}
+    <div class="paar">{{ g.text("laufzeit", "Laufzeit in Monaten", f.laufzeit) }}{{ g.text("zins", "Zins in Prozent", f.zins) }}</div>
+    <p class="leise klein">Zum Vergleich: was der offene Betrag als Ratenkredit kosten würde.</p>
+    {{ g.text("notiz", "Notiz", f.notiz) }}
+    </div></details>
+  <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button><a class="knopf" href="/finanzen/ziele">Abbrechen</a></div>
+  </div>
+</form>
+{% if z %}<section class="karte">{{ g.entfernen("/finanzen/ziele/" ~ z.id ~ "/entfernen", "„" ~ z.name ~ "“ verschwindet mit dem Sparstand.") }}</section>{% endif %}
+{% endblock %}

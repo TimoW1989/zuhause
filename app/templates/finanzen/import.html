@@ -1,0 +1,14 @@
+{% extends "finanzen/rahmen.html" %}
+{% import "teile/makros.html" as m %}
+{% block teil %}
+<form class="karte" method="post" action="/finanzen/import" enctype="multipart/form-data">
+  <h2>Vorschläge aus einem Kontoauszug</h2>
+  <div class="formular">
+  {{ m.fehlermeldung(fehler) }}
+  <ol class="schrittliste"><li>Im Onlinebanking die Umsätze als CSV herunterladen, am besten der letzten 12 Monate.</li><li>Die Datei hier auswählen. „Zuhause“ sucht darin, was regelmäßig kommt und geht.</li><li>Ankreuzen, was stimmt.</li></ol>
+  <div class="feld"><label for="datei">CSV-Datei</label><input id="datei" name="datei" type="file" accept=".csv,.txt,text/csv" required></div>
+  <p class="leise">Die Umsätze werden nur einmal gelesen und nicht gespeichert.</p>
+  <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Vorschläge ansehen</button><a class="knopf" href="/finanzen/vertraege">Abbrechen</a></div>
+  </div>
+</form>
+{% endblock %}

@@ -13,7 +13,7 @@ from fastapi.responses import PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import bausteine, melder, personen
+from app import bausteine, melder, personen, schutz
 from app.config import Settings, laden
 from app.db import Datenbank
 from app.dienste.abruf import Speicher
@@ -78,7 +78,8 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
         antwort = await weiter(request)
         for name, wert in KOPFZEILEN.items():
             antwort.headers.setdefault(name, wert)
-        if antwort.headers.get("content-type", "").startswith("text/html"):
+        html = antwort.headers.get("content-type", "").startswith("text/html")
+        if html or request.url.path.startswith("/finanzen"):
             antwort.headers.setdefault("Cache-Control", "no-store")
         return antwort
 
@@ -105,16 +106,19 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
     async def fremd(request: Request, exc: FremdeHerkunft) -> Response:
         return PlainTextResponse("Anfrage von fremder Seite abgelehnt.", status_code=403)
 
+    app.add_exception_handler(schutz.Gesperrt, schutz.nachfragen)
+
     @app.get("/health")
     def health() -> dict[str, str]:
         with db.lesen() as con:
             con.execute("SELECT 1 FROM person LIMIT 1")
         return {"status": "ok"}
 
-    from app.routes import anmeldung, astro, einstellungen, start
+    from app.routes import anmeldung, astro, einstellungen, finanzen, start
 
-    for modul in (anmeldung, start, astro, einstellungen):
+    for modul in (anmeldung, start, finanzen, astro, einstellungen):
         app.include_router(modul.router)
+    app.include_router(schutz.router)
     for b in app.state.bausteine:
         app.add_route(b.basis, RedirectResponse(f"{b.basis}/", 303))
         app.mount(b.basis, bausteine.Einhaengung(b), b.kennung)

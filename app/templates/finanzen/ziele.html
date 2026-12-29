@@ -1,0 +1,35 @@
+{% extends "finanzen/rahmen.html" %}
+{% import "teile/makros.html" as m %}
+{% import "finanzen/makros.html" as g %}
+{% block teil %}
+<div class="knopfleiste"><a class="knopf knopf-haupt" href="/finanzen/ziele/neu">Sparziel anlegen</a></div>
+{% if not aussichten %}<section class="karte"><p>Wofür spart ihr? Mit Betrag und Datum steht hier, was ihr dafür im Monat zurücklegen müsst und ob das reicht.</p></section>
+{% else %}
+<section class="karte" aria-labelledby="t-reicht">
+  {% if not hat_einnahmen %}<h2 id="t-reicht">Reicht es?</h2><p>Das lässt sich erst sagen, wenn <a href="/finanzen/vertraege/neu?art=einnahme">eure Einnahmen</a> eingetragen sind.</p>
+  {% elif not sparraten %}<h2 id="t-reicht">In einem normalen Monat {{ "sind " ~ (frei | euro) ~ " frei" if frei >= 0 else "fehlen " ~ (-frei | euro) }}</h2><p>Mit einem Datum am Ziel rechnet „Zuhause“ die nötige Rate aus.</p>
+  {% else %}<h2 id="t-reicht">{{ "Es reicht für alle Ziele" if frei >= sparraten else "Es reicht nicht für alle Ziele" }}</h2>
+  <p>Nötig sind {{ sparraten | euro }} im Monat, {{ "frei sind " ~ (frei | euro) if frei >= 0 else "es fehlen aber schon ohne Sparen " ~ (-frei | euro) }}. {% if frei >= sparraten %}Danach bleiben {{ (frei - sparraten) | euro }}.{% elif frei >= 0 %}Es fehlen {{ (sparraten - frei) | euro }} im Monat.{% endif %}</p>{% endif %}
+  {% if hat_einnahmen %}<p class="leise klein">Gerechnet mit einem normalen Monat, ohne einmalige Zahlungen{{ " und ohne Einnahmen, die nicht jeden Monat kommen" if jaehrlich }}. Das frühere Ziel geht vor.</p>{% endif %}
+</section>
+<div class="spalten">
+{% for a, kredit in aussichten %}{% set z = a.ziel %}<section class="karte" aria-labelledby="t-z{{ z.id }}">
+  <div class="kopfzeile"><h2 id="t-z{{ z.id }}"><a href="/finanzen/ziele/{{ z.id }}">{{ z.name }}</a></h2>{% if not z.offen %}<span class="marke marke-gut">erreicht</span>{% elif hat_einnahmen and a.reicht is not none %}<span class="marke {{ 'marke-gut' if a.reicht else 'marke-warnung' }}">{{ "reicht" if a.reicht else "reicht nicht" }}</span>{% endif %}</div>
+  <div class="akku"><span>{{ z.vorhanden | euro }} von {{ z.netto | euro }}</span><progress max="100" value="{{ z.anteil }}" aria-label="Gespart in Prozent">{{ z.anteil }} %</progress></div>
+  {% if z.foerderung %}<p class="leise klein">{{ z.betrag | euro }} abzüglich {{ z.foerderung | euro }} Förderung</p>{% endif %}
+  {% if z.offen %}
+  {% if a.rate is not none %}<p class="abstand-klein"><strong>{{ a.rate | euro }} im Monat</strong> bis {{ z.bis | monat }}{% if z.bis < heute %}. Der Termin ist schon vorbei.{% endif %}</p>
+  {% if hat_einnahmen and not a.reicht %}<p>Dafür fehlen {{ a.fehlt | euro }} im Monat.{% if a.fertig %} Mit dem, was noch frei ist, klappt es bis {{ a.fertig | monat }}.{% endif %}</p>{% endif %}
+  {% elif a.fertig and hat_einnahmen %}<p class="abstand-klein">Ohne Datum. Mit allem, was noch frei ist, frühestens {{ a.fertig | monat }}.</p>{% endif %}
+  {% if kredit %}<p>Finanziert: {{ kredit[0] | euro }} im Monat über {{ z.laufzeit }} Monate, davon {{ kredit[1] | euro }} Zinsen insgesamt.</p>{% endif %}
+  {% endif %}
+  {% if z.notiz %}<p class="leise">{{ z.notiz }}</p>{% endif %}
+  <details{% if fehler_ziel == z.id %} open{% endif %}><summary>Einzahlen<span class="nur-sr"> für {{ z.name }}</span></summary>
+    <form method="post" action="/finanzen/ziele/{{ z.id }}/einzahlen" class="formular">
+      {% if fehler_ziel == z.id %}{{ m.fehlermeldung(fehler) }}{% endif %}
+      {{ g.geld("betrag", "Betrag", eingabe if fehler_ziel == z.id, hilfe="Mit Minus davor wird etwas entnommen.", kennung="e-" ~ z.id, minus=true) }}
+      <div><button class="knopf" type="submit">Eintragen</button></div></form></details>
+</section>{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

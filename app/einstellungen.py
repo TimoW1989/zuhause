@@ -43,6 +43,7 @@ class Bereich:
 # Die Reihenfolge gilt auch für Menü und Startseite
 BEREICHE = (
     Bereich("termine", "Müllabfuhr und Termine", "Kalender aus Home Assistant", "homeassistant"),
+    Bereich("finanzen", "Finanzen", "was frei bleibt, Verträge, Budget und Kredit", symbol="euro"),
     Bereich(
         "astro",
         "Astro",

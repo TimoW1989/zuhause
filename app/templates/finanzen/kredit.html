@@ -1,0 +1,44 @@
+{% extends "finanzen/rahmen.html" %}
+{% import "teile/makros.html" as m %}
+{% import "finanzen/makros.html" as g %}
+{% macro dauer(n) %}{% if n >= 12 %}{{ n // 12 }} {{ "Jahr" if n // 12 == 1 else "Jahre" }}{% endif %}{% if n >= 12 and n % 12 %} und {% endif %}{% if n % 12 %}{{ n % 12 }} {{ "Monat" if n % 12 == 1 else "Monate" }}{% endif %}{% endmacro %}
+{% block teil %}
+{% if not karten %}<section class="karte"><p>Mit Restschuld, Zins und Rate steht hier, wann der Kredit abbezahlt ist und was eine Sondertilgung bringt. Die Rate zählt dann von selbst zu den Fixkosten.</p><p class="abstand"><a class="knopf knopf-haupt" href="/finanzen/kredit/neu">Kredit eintragen</a></p></section>{% endif %}
+{% for x in karten %}{% set k = x.k %}<section class="karte" aria-labelledby="t-k{{ k.id }}">
+  <div class="kopfzeile"><h2 id="t-k{{ k.id }}">{{ k.name }}</h2><a href="/finanzen/kredit/{{ k.id }}">Bearbeiten</a></div>
+  <p class="grosse-zahl">{{ x.rest | euro }}</p>
+  <p class="leise unterzeile">Restschuld heute, gerechnet ab {{ k.stand | tag }}</p>
+  {% if not x.plan.ok %}<p class="meldung meldung-fehler">{{ x.plan.grund }} Bitte prüfe Zins und Rate.</p>
+  {% elif not x.rest %}<p class="meldung">Abbezahlt.</p>{% endif %}
+  <dl class="fluss">
+    <div><dt>Rate im Monat</dt><dd>{{ k.rate | euro }}</dd></div>
+    <div><dt>Zins</dt><dd>{{ k.zins | prozent }}&nbsp;%</dd></div>
+    {% if k.sonder %}<div><dt>Sondertilgung im Jahr</dt><dd>{{ k.sonder | euro_rund }}</dd></div>{% endif %}
+    {% if x.plan.ende and x.rest %}<div><dt>Abbezahlt</dt><dd>{{ "%02d/%d" | format(x.plan.ende.month, x.plan.ende.year) }}</dd></div>{% endif %}
+  </dl>
+  {% if k.bindung %}<p class="abstand">Der Zins ist fest bis {{ k.bindung | tag }}.{% if x.dann is not none %} Dann sind noch {{ x.dann | euro_rund }} offen.{% endif %}</p>
+  {% if x.bald %}<form method="post" action="/finanzen/kredit/{{ k.id }}/geregelt" class="knopfleiste"><button class="knopf" type="submit">{{ "Doch wieder erinnern" if k.geregelt else "Anschluss ist geregelt" }}</button></form>{% endif %}{% endif %}
+  {% if x.linie %}
+  <h3>Restschuld</h3>
+  <div class="verlauf"><svg viewBox="0 0 600 200" preserveAspectRatio="none" role="img" aria-label="Die Restschuld sinkt von {{ x.rest | euro_rund }} heute auf null. Die Zahlen stehen unter Jahr für Jahr."><path class="grund" d="M0 200H600M0 100H600M0 0H600"/>{% if x.bindung_x %}<path class="marke-linie" d="M{{ x.bindung_x }} 0V200"/>{% endif %}<path class="linie-1" d="{{ x.linie }}"/>{% if x.linie_neu %}<path class="linie-2" d="{{ x.linie_neu }}"/>{% endif %}</svg>
+    <p class="achse"><span>heute</span><span>{{ x.plan.ende | monat }}</span></p></div>
+  <ul class="legende"><li class="l-fest">wie bisher</li>{% if x.linie_neu %}<li class="l-extra">mit Sondertilgung</li>{% endif %}{% if x.bindung_x %}<li class="l-bindung">Ende der Zinsbindung</li>{% endif %}</ul>
+  {% endif %}
+  {% if x.rest %}<h3 id="sonder-{{ k.id }}">Was bringt eine Sondertilgung?</h3>
+  <form method="post" action="/finanzen/kredit/{{ k.id }}/sonder#sonder-{{ k.id }}" class="formular">
+    {% if betrifft == k.id %}{{ m.fehlermeldung(fehler) }}{% endif %}
+    <div class="paar">{{ g.geld("betrag", "Betrag", f.betrag if betrifft == k.id, kennung="s-" ~ k.id) }}{{ g.wahl("wann", "Wann", [("einmal", "einmal, jetzt"), ("jaehrlich", "jedes Jahr")], f.wann if betrifft == k.id, kennung="w-" ~ k.id) }}</div>
+    <div><button class="knopf" type="submit">Ausrechnen</button></div>
+  </form>
+  {% if x.ersparnis %}{% set e = x.ersparnis %}<div class="meldung ergebnis" role="status">
+    {% if not e.nachher.ok %}Auch damit geht der Kredit nicht auf. {{ e.nachher.grund }}
+    {% elif not e.vorher.ok %}Damit wäre der Kredit im {{ e.nachher.ende | monat }} abbezahlt. Ohne die Sondertilgung geht er nicht auf.
+    {% elif e.nachher.raten | length <= e.bezahlt %}Damit ist der Kredit sofort abbezahlt. Ihr spart {{ e.zinsen | euro }} Zinsen.
+    {% else %}<strong>Ihr spart {{ e.zinsen | euro }} Zinsen{% if e.monate %} und seid {{ dauer(e.monate) }} früher fertig{% endif %}.</strong> Der Kredit wäre im {{ e.nachher.ende | monat }} abbezahlt.{% endif %}
+    <p class="klein">Gerechnet mit dem heutigen Zins bis zum Schluss.{{ " Die erste zusätzliche Zahlung kommt in einem Jahr." if f.wann == "jaehrlich" }} Wie viel erlaubt ist, steht im Vertrag.</p></div>{% endif %}{% endif %}
+  {% if x.jahre %}<details><summary>Jahr für Jahr</summary>
+    <table class="zahlen"><thead><tr><th scope="col">Jahr</th><th scope="col">Zinsen</th><th scope="col">Tilgung</th><th scope="col">Rest</th></tr></thead>
+    <tbody>{% for j in x.jahre %}<tr><th scope="row">{{ j.jahr }}</th><td>{{ j.zins | euro_rund }}</td><td>{{ j.tilgung | euro_rund }}</td><td>{{ j.rest | euro_rund }}</td></tr>{% endfor %}</tbody></table></details>{% endif %}
+</section>{% endfor %}
+{% if karten %}<div class="knopfleiste"><a class="knopf" href="/finanzen/kredit/neu">Weiteren Kredit eintragen</a></div>{% endif %}
+{% endblock %}

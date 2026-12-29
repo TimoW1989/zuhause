@@ -1,0 +1,38 @@
+{% extends "finanzen/rahmen.html" %}
+{% import "teile/makros.html" as m %}
+{% import "finanzen/makros.html" as g %}
+{% block teil %}
+{% if p and ende and not p.einnahme %}<section class="karte{{ ' hervor' if entscheiden }}" aria-labelledby="t-ende">
+  {% if p.gekuendigt %}<h2 id="t-ende">Gekündigt, endet am {{ ende | tag }}</h2>
+  <form method="post" action="/finanzen/vertraege/{{ p.id }}/weiter"><button class="knopf" type="submit">Doch nicht gekündigt</button></form>
+  {% elif p.verlaengerung %}<h2 id="t-ende">{% if bis and bis >= heute %}Kündbar bis {{ bis | tag }}{% else %}Läuft bis {{ ende | tag }}{% endif %}</h2>
+  <p class="leise">{% if not bis %}Mit einer Kündigungsfrist erinnert dich „Zuhause“ sechs Wochen vorher.{% elif bis < heute %}Die Frist für dieses Vertragsende ist vorbei. Danach: {{ verlaengerungen[p.verlaengerung | string] }}.{% else %}Zum {{ ende | tag }}. Sonst: {{ verlaengerungen[p.verlaengerung | string] }}.{% endif %}{% if p.behalten == ende %} Ihr habt entschieden, ihn zu behalten.{% endif %}</p>
+  <div class="knopfleiste">{% if entscheiden %}<form method="post" action="/finanzen/vertraege/{{ p.id }}/behalten"><button class="knopf knopf-haupt" type="submit">Behalten</button></form>{% endif %}<form method="post" action="/finanzen/vertraege/{{ p.id }}/gekuendigt"><button class="knopf" type="submit">Ist gekündigt</button></form></div>
+  {% else %}<h2 id="t-ende">Endet am {{ ende | tag }}</h2>
+  {% if entscheiden %}<form method="post" action="/finanzen/vertraege/{{ p.id }}/behalten"><button class="knopf" type="submit">Nicht mehr erinnern</button></form>{% endif %}{% endif %}
+</section>{% endif %}
+<form class="karte" method="post" action="/finanzen/vertraege/{{ p.id if p else 'neu' }}">
+  <h2>{{ p.name if p else "Neue Einnahme" if f.art == "einnahme" else "Neue Ausgabe" }}</h2>
+  <div class="formular">
+  {{ m.fehlermeldung(fehler) }}
+  <fieldset class="umschalter"><legend class="nur-sr">Art</legend>
+    <label><input type="radio" name="art" value="ausgabe"{% if f.art != "einnahme" %} checked{% endif %}> Ausgabe</label>
+    <label><input type="radio" name="art" value="einnahme"{% if f.art == "einnahme" %} checked{% endif %}> Einnahme</label></fieldset>
+  {{ g.text("name", "Name", f.name, pflicht=true) }}
+  <div class="paar">{{ g.geld("betrag", "Betrag", f.betrag) }}{{ g.wahl("rhythmus", "Wie oft", rhythmuswahl, f.rhythmus) }}</div>
+  <div class="paar">{{ g.text("naechste", "Nächste Zahlung", f.naechste, art="date", pflicht=true) }}
+  <div class="nur-ausgabe">{{ g.wahl("gruppe", "Gruppe", gruppen.items(), f.gruppe) }}</div></div>
+  <details{% if f.anbieter or f.ende or f.notiz or f.dokument %} open{% endif %}><summary>Vertrag, Kündigung und Notiz</summary>
+    <div class="formular">
+    {{ g.text("anbieter", "Anbieter", f.anbieter) }}
+    <div class="paar">{{ g.text("ende", "Vertragsende", f.ende, art="date") }}{{ g.wahl("frist", "Kündigungsfrist", fristen.items(), f.frist) }}</div>
+    {{ g.wahl("verlaengerung", "Nach dem Vertragsende", verlaengerungen.items(), f.verlaengerung) }}
+    {{ g.text("dokument", "Link zum Dokument", f.dokument, hilfe="Zum Beispiel aus Paperless.") }}
+    {{ g.text("notiz", "Notiz", f.notiz) }}
+    </div></details>
+  {% if p and p.dokument %}<p><a href="{{ p.dokument }}" rel="noreferrer">Dokument öffnen</a></p>{% endif %}
+  <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button><a class="knopf" href="/finanzen/vertraege">Abbrechen</a></div>
+  </div>
+</form>
+{% if p %}<section class="karte">{{ g.entfernen("/finanzen/vertraege/" ~ p.id ~ "/entfernen", "„" ~ p.name ~ "“ verschwindet mit allen Angaben. Ist der Vertrag nur gekündigt, trag lieber das Vertragsende ein.") }}</section>{% endif %}
+{% endblock %}
