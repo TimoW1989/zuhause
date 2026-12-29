@@ -79,4 +79,26 @@
   }
 }
 
+/* iOS ab 26 legt bei Apps vom Home-Bildschirm einen Weichzeichner über den oberen Rand, außer dort
+ * liegt etwas Festes, Einfarbiges über die ganze Breite. Unter etwa 10 px Höhe zählt es nicht. */
+.rand-oben { display: none; }
+@media screen and (pointer: coarse) {
+  .rand-oben {
+    display: block;
+    position: fixed;
+    z-index: 9;
+    inset: 0 0 auto;
+    height: 12px;
+    background-color: var(--farbe-hintergrund);
+    pointer-events: none;
+  }
+  .rand-oben:has(~ .kopf) { background-color: var(--farbe-kopf); }
+  .kopf { padding-top: 12px; }
+}
+@media screen and (pointer: coarse) and (min-width: 1024px) {
+  .rand-oben:has(~ .zuhause-menue) { background-color: var(--farbe-kopf); }
+  .zuhause-innen { padding-top: 12px; }
+  .zuhause-menue ~ .kopf { padding-top: 0; }
+}
+
 @media print { .zuhause-menue { display: none; } }

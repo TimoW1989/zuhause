@@ -185,3 +185,28 @@ def test_passt_auf_den_bildschirm(browser, server, zustand, pfad, groesse, schem
         assert not fehler
     finally:
         kontext.close()
+
+
+@pytest.mark.parametrize("groesse", ["handy", "ipad-quer"])
+def test_oberer_rand_ist_fest_und_einfarbig(browser, server, zustand, groesse):
+    """Sonst zeichnet iOS bei Apps vom Home-Bildschirm den oberen Rand weich."""
+    breite, hoehe = GROESSEN[groesse]
+    kontext = browser.new_context(
+        base_url=server[0],
+        viewport={"width": breite, "height": hoehe},
+        is_mobile=True,
+        has_touch=True,
+        storage_state=zustand,
+    )
+    seite = kontext.new_page()
+    try:
+        seite.goto("/einstellungen/personen")
+        seite.mouse.wheel(0, 400)
+        rand = seite.locator(".rand-oben")
+        assert rand.bounding_box() == {"x": 0, "y": 0, "width": breite, "height": 12}
+        stil = rand.evaluate(
+            "e => [getComputedStyle(e).position, getComputedStyle(e).backgroundColor]"
+        )
+        assert stil[0] == "fixed" and stil[1].startswith("rgb(")
+    finally:
+        kontext.close()
