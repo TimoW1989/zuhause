@@ -1,0 +1,131 @@
+{
+  "id": "zuhauseVersionen1",
+  "name": "Neue Versionen im Heimnetz",
+  "nodes": [
+    {
+      "id": "von-hand",
+      "name": "Von Hand",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "sonntag-9-uhr",
+      "name": "Sonntag 9 Uhr",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                0
+              ],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "projekte",
+      "name": "Projekte",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return ['immich-app/immich', 'paperless-ngx/paperless-ngx', 'home-assistant/core', 'n8n-io/n8n'].map(repo => ({ json: { repo } }));"
+      }
+    },
+    {
+      "id": "neueste-version",
+      "name": "Neueste Version",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "url": "=https://api.github.com/repos/{{ $json.repo }}/releases/latest",
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "vergleichen",
+      "name": "Vergleichen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Je Projekt eine Zeile; gemerkt wird, was beim letzten geplanten Lauf schon da war.\nconst merker = $getWorkflowStaticData('global');\nconst zeilen = $input.all().map(i => i.json).filter(r => r.tag_name).map(r => {\n  const projekt = r.html_url.split('/')[4];\n  const neu = merker[projekt] !== r.tag_name;\n  merker[projekt] = r.tag_name;\n  return { projekt, version: r.tag_name, vom: r.published_at.slice(0, 10), neu, link: r.html_url };\n});\nconst neue = zeilen.filter(z => z.neu);\nreturn [{ json: { anzahl: neue.length, text: neue.map(z => `${z.projekt} ${z.version}`).join(', ') || 'Nichts Neues', zeilen } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Sonntag 9 Uhr": {
+      "main": [
+        [
+          {
+            "node": "Projekte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Projekte": {
+      "main": [
+        [
+          {
+            "node": "Neueste Version",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Neueste Version": {
+      "main": [
+        [
+          {
+            "node": "Vergleichen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Von Hand": {
+      "main": [
+        [
+          {
+            "node": "Projekte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

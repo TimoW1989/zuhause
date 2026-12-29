@@ -78,3 +78,7 @@ docker compose start zuhause
 ```bash
 docker compose exec zuhause python -m app.personen "Name"
 ```
+
+## Beispiel für n8n
+
+`docs/beispiele/n8n-neue-versionen.json` meldet jeden Sonntag neue Versionen von Immich, Paperless, Home Assistant und n8n. In n8n einen neuen Ablauf anlegen und über „Import from File“ laden. Es braucht keine Zugangsdaten. Der erste geplante Lauf meldet alles als neu, danach nur noch Änderungen; Läufe von Hand merken sich nichts.
