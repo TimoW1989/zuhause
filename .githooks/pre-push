@@ -1,0 +1,7 @@
+#!/bin/sh
+# Vor jedem Push: Privates suchen, Stil und Tests prüfen. Aktivieren: git config core.hooksPath .githooks
+PY=python
+[ -x .venv/Scripts/python.exe ] && PY=.venv/Scripts/python.exe
+[ -x .venv/bin/python ] && PY=.venv/bin/python
+[ -s .privat-woerter ] || { echo "pre-push: .privat-woerter fehlt (eigene Namen, Domain, Ort; je Zeile eins)" >&2; exit 1; }
+"$PY" -m tools.privat && "$PY" -m ruff check . && "$PY" -m ruff format --check . && "$PY" -m pytest

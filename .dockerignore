@@ -1,0 +1,13 @@
+.env
+.env.*
+data/
+.git/
+.github/
+.venv/
+**/__pycache__/
+tests/
+e2e/
+docs/
+entwuerfe/
+PRIVAT.md
+.privat-woerter

@@ -1,0 +1,22 @@
+# Zugangsdaten und Haushaltsdaten gehören nie ins Repository
+.env
+.env.*
+!.env.example
+data/
+*.sqlite3*
+*.db
+backup/
+
+# Private Notizen, bleiben nur auf diesem Rechner
+/entwuerfe/
+/PRIVAT.md
+/.privat-woerter
+
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+test-results/

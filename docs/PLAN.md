@@ -1,0 +1,34 @@
+# Plan
+
+## Ziel
+
+Eine Startseite für den Haushalt, nutzbar auf Handy, iPad und PC, auch als Startseite im Browser. Sie zeigt, was ansteht, und führt in die Bereiche. Ein Bereich kommt nur hinein, wenn er sich selbst füllt oder einen festen Anlass hat.
+
+## Entscheidungen
+
+| Thema | Entscheidung |
+|---|---|
+| Technik | FastAPI, Jinja2, htmx, SQLite, ein Docker-Container |
+| Zugriff | nur im Heimnetz, unterwegs per VPN, HTTPS ohne offene Ports |
+| Anmeldung | eigener Zugang je Person, Passwort und Passkey; auf eigenen Geräten bleibt man angemeldet |
+| Finanzen | fragen nach 15 Minuten Pause noch einmal nach |
+| Nebenkosten | eigene App mit eigener Datenbank, gleiches Design, gemeinsame Anmeldung |
+| Leser der Nebenkosten | persönlicher Link ohne Passwort, nur lesen, kein Weg ins Dashboard |
+| Home Assistant | Drehscheibe für Energie, Müllabfuhr, Kalender, Einkaufsliste und Benachrichtigungen |
+| Kalender | Google bleibt; Fristen kommen ohne Beträge in einen gemeinsamen Zusatzkalender |
+| Dokumente | Paperless-ngx mit festen Regeln, Beträge und Fristen gelten erst nach Bestätigung |
+| Design | hell und dunkel, folgt dem Gerät; Wochenleiste und Spalte je Person auf der Startseite |
+
+## Reihenfolge
+
+1. **Grundgerüst:** Einrichtung, Anmeldung, Startseite, Links, Foto des Tages, Müllabfuhr, Nebenkosten mit gemeinsamer Anmeldung
+2. **Astro:** Bewertung der Nacht, beste Stunden, Mond, Objekte, Wochenblick
+3. **Haushalt:** Putzplan, Wartung, Auto, Geräte, Erinnerungen, Einkaufsliste, Kalender
+4. **Dokumente:** Zuordnung des Bestands, Unterlagen je Bereich, Steuermappe
+5. **Finanzen:** Jahresplan mit Rücklage, Verträge und Fristen, Kredit, Hausrücklage, Vermögen
+
+Jede Stufe ist für sich nutzbar. Die nächste beginnt, wenn die vorige im Alltag benutzt wird.
+
+## Gemeinsame Anmeldung mit den Nebenkosten
+
+„Zuhause“ stellt beim Wechsel einen signierten, nur kurz und nur einmal gültigen Ausweis aus. Die Nebenkosten-App prüft ihn und beginnt ihre eigene Sitzung. Abmelden beendet beide. Der Link für Leser läuft an „Zuhause“ vorbei und kann hier keine Sitzung erzeugen.
