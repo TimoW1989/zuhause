@@ -22,10 +22,13 @@ Eine Startseite für den Haushalt, nutzbar auf Handy, iPad und PC, auch als Star
 ## Reihenfolge
 
 1. **Grundgerüst (gebaut):** Einrichtung, Anmeldung, Startseite, Links, Foto des Tages, Müllabfuhr, Steckstelle für Bausteine
-2. **Astro:** Bewertung der Nacht, beste Stunden, Mond, Objekte, Wochenblick
+2. **Astro und Energie (gebaut):** Bewertung der Nacht, beste Stunden, Mond, Objekte passend zum Teleskop, Wochenblick, Nachricht aufs Handy; Kachel mit Sonne, Haus, Akku und Netz
 3. **Haushalt:** Putzplan, Wartung, Auto, Geräte, Erinnerungen, Einkaufsliste, Kalender
-4. **Dokumente:** Zuordnung des Bestands, Unterlagen je Bereich, Steuermappe
-5. **Finanzen:** Jahresplan mit Rücklage, Verträge und Fristen, Kredit, Hausrücklage, Vermögen
+4. **Lernen:** zehn Minuten am Tag, Themen frei wählbar
+5. **Dokumente:** Zuordnung des Bestands, Unterlagen je Bereich, Steuermappe
+6. **Finanzen:** Jahresplan mit Rücklage, Verträge und Fristen, Sparziele, Kredit, Vermögen
+7. **Hausprojekte:** Ideen, Kosten, Schritte
+8. **Suche** über alle Bereiche
 
 Jede Stufe ist für sich nutzbar. Die nächste beginnt, wenn die vorige im Alltag benutzt wird.
 
@@ -40,5 +43,4 @@ Sie passen nur zu einem bestimmten Haus und liegen deshalb in einem eigenen, pri
 ## Aus Stufe 1 noch offen
 
 - Passkey als Anmeldung (braucht HTTPS im Betrieb)
-- Standort im Assistenten, kommt mit dem Astro-Bereich
 - „Alles durchsuchen“ und Spalte je Person, sobald es Aufgaben und Dokumente gibt

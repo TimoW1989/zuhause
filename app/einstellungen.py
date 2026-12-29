@@ -7,6 +7,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
+from app.astro import TELESKOPE, Ort
 from app.geheim import entschluesseln, verschluesseln
 
 NAME_MAX = 40
@@ -38,6 +39,8 @@ class Bereich:
 
 BEREICHE = (
     Bereich("termine", "Müllabfuhr und Termine", "Kalender aus Home Assistant", "homeassistant"),
+    Bereich("astro", "Astro", "ob sich die Nacht zum Fotografieren lohnt"),
+    Bereich("energie", "Energie", "Solaranlage, Akku und Netz auf einen Blick", "homeassistant"),
     Bereich("foto", "Foto des Tages", "eine Erinnerung aus Immich", "immich"),
 )
 
@@ -98,6 +101,47 @@ def adresse_pruefen(roh: str) -> str:
     ):
         raise EingabeFehler("Bitte eine Adresse wie http://server.example:8123 eingeben.")
     return adresse
+
+
+# --- Astro -------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Astro:
+    ort: Ort | None = None
+    teleskop: str = "seestar-s50"  # oder „eigenes“, dann gilt `feld`
+    feld: tuple[float, float] = (2.0, 1.5)
+    handy: str = ""  # leer: keine Nachrichten
+    ab: int = 70
+
+    @property
+    def name(self) -> str:
+        return TELESKOPE[self.teleskop][0] if self.teleskop in TELESKOPE else "dein Teleskop"
+
+    @property
+    def bildfeld(self) -> tuple[float, float]:
+        return TELESKOPE[self.teleskop][1:] if self.teleskop in TELESKOPE else self.feld
+
+
+def astro(con: sqlite3.Connection) -> Astro:
+    w = lesen(con, "astro", {})
+    ort, feld = w.pop("ort", None), w.pop("feld", Astro.feld)
+    return Astro(ort=Ort(*ort) if ort else None, feld=tuple(feld), **w)
+
+
+def astro_setzen(con: sqlite3.Connection, a: Astro) -> None:
+    ort = [a.ort.breite, a.ort.laenge] if a.ort else None
+    setzen(con, "astro", {**vars(a), "ort": ort})
+
+
+def grad(roh: str, name: str, von: float, bis: float) -> float:
+    try:
+        wert = float(roh.strip().replace(",", "."))
+    except ValueError:
+        wert = float("nan")
+    if not von <= wert <= bis:
+        raise EingabeFehler(f"{name}: Bitte eine Zahl zwischen {von:g} und {bis:g} eingeben.")
+    return wert
 
 
 # --- Verbindungen ------------------------------------------------------------------------------

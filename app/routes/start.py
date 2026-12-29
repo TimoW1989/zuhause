@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 
-from app import einstellungen
+from app import einstellungen, energie
 from app.config import TZ
 from app.dienste import homeassistant, immich
 from app.dienste.abruf import DienstFehler
@@ -122,6 +122,37 @@ def woche(request: Request):
             }
             for t in sorted({(t.kalender, t.titel, t.uhrzeit): t for t in termine[::-1]}.values())
         ],
+        fehler=fehler,
+    )
+
+
+@router.get("/teile/energie")
+def energie_teil(request: Request):
+    v, state = _verbindung(request, "energie"), request.app.state
+    with state.db.lesen() as con:
+        auswahl = einstellungen.lesen(con, "energie", {})
+        aktive = einstellungen.aktive_bereiche(con, state.bereiche)
+    werte, fehler = None, None
+    if v is None or not auswahl:
+        fehler = "Noch keine Sensoren ausgewählt."
+    else:
+        try:
+            werte = state.speicher.holen(
+                ("energie", v.adresse, *auswahl.values()),
+                20,
+                lambda: homeassistant.messwerte(v, auswahl, state.transport),
+            )
+        except DienstFehler as e:
+            fehler = str(e)
+    ziele = (b.basis + b.energie for b in state.bausteine if b.energie and b.kennung in aktive)
+    return render(
+        request,
+        "teile/energie.html",
+        satz=energie.satz(werte) if werte else "",
+        kacheln=energie.kacheln(werte) if werte else [],
+        akku=(werte or {}).get("akku"),
+        uhr=f"{datetime.now(TZ):%H:%M}",
+        ziel=next(ziele, None),
         fehler=fehler,
     )
 

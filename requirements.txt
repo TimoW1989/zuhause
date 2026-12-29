@@ -6,3 +6,4 @@ itsdangerous==2.2.0
 python-multipart==0.0.37
 cryptography==51.0.1
 tzdata==2026.6
+astronomy-engine==2.1.19

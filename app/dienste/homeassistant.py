@@ -1,7 +1,8 @@
-"""Kalender aus Home Assistant, nur lesend."""
+"""Kalender, Messwerte und Standort aus Home Assistant, dazu Nachrichten aufs Handy."""
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
@@ -68,3 +69,81 @@ def termine(v: Verbindung, kennungen: list[str], von: date, tage: int, transport
                 except (TypeError, KeyError, ValueError):
                     raise DienstFehler(f"{NAME} liefert einen Termin ohne Datum.") from None
     return sorted(out)
+
+
+# --- Standort und Nachrichten ------------------------------------------------------------------
+
+
+def standort(v: Verbindung, transport=None) -> tuple[float, float]:
+    with _abruf(v, transport) as a:
+        daten = a.json("GET", "/api/config", dict)
+    try:
+        return float(daten["latitude"]), float(daten["longitude"])
+    except (KeyError, TypeError, ValueError):
+        raise DienstFehler(f"{NAME} nennt keinen Standort.") from None
+
+
+def handys(v: Verbindung, transport=None) -> list[str]:
+    """Dienste der Home-Assistant-App, zum Beispiel `mobile_app_handy`."""
+    with _abruf(v, transport) as a:
+        liste = a.json("GET", "/api/services", list)
+    dienste = next((d.get("services", {}) for d in liste if d.get("domain") == "notify"), {})
+    return sorted(d for d in dienste if d.startswith("mobile_app_"))
+
+
+def benachrichtigen(v: Verbindung, handy: str, titel: str, text: str, transport=None) -> None:
+    with _abruf(v, transport) as a:
+        a.antwort("POST", f"/api/services/notify/{handy}", json={"title": titel, "message": text})
+
+
+# --- Energie -----------------------------------------------------------------------------------
+
+EINHEITEN = {"W": 0.001, "kW": 1.0, "%": 1.0}
+# Kennung, Name im Formular, Einheit, woran sich der passende Sensor erkennen lässt
+MESSWERTE = (
+    ("sonne", "Erzeugung der Solaranlage", "W", ("solar_generated_power", "pv_power")),
+    ("haus", "Verbrauch im Haus", "W", ("house_power", "home_power", "load_power")),
+    ("bezug", "Bezug aus dem Netz", "W", ("grid_imported_power", "grid_import_power")),
+    ("einspeisung", "Einspeisung ins Netz", "W", ("grid_exported_power", "grid_export_power")),
+    ("laden", "Akku lädt", "W", ("battery_charge_power", "battery_charging_power")),
+    ("entladen", "Akku entlädt", "W", ("battery_discharge_power", "battery_discharging_power")),
+    ("akku", "Ladestand des Akkus", "%", ("battery_charge_percent", "battery_soc")),
+)
+
+
+def sensoren(v: Verbindung, transport=None) -> dict[str, tuple[str, str]]:
+    """Kennung → (Name, Einheit) aller Sensoren für Leistung und Prozent."""
+    with _abruf(v, transport) as a:
+        liste = a.json("GET", "/api/states", list)
+    out = {}
+    for z in liste:
+        merkmale, kennung = z.get("attributes", {}), str(z.get("entity_id", ""))
+        einheit = merkmale.get("unit_of_measurement")
+        if kennung.startswith("sensor.") and einheit in EINHEITEN:
+            out[kennung] = (str(merkmale.get("friendly_name") or kennung), einheit)
+    return dict(sorted(out.items(), key=lambda x: x[1][0].casefold()))
+
+
+def vorschlag(liste: dict[str, tuple[str, str]]) -> dict[str, str]:
+    """Für jeden Messwert der Sensor, dessen Kennung passt. Lieber keiner als ein falscher."""
+    out = {}
+    for messwert, _, _, enden in MESSWERTE:
+        treffer = [k for ende in enden for k in liste if k.endswith("_" + ende)]
+        if len(treffer) == 1:
+            out[messwert] = treffer[0]
+    return out
+
+
+def messwerte(v: Verbindung, auswahl: dict[str, str], transport=None) -> dict[str, float | None]:
+    """Leistung in kW, Ladestand in Prozent. `None`, wenn ein Sensor gerade nichts liefert."""
+    out: dict[str, float | None] = {}
+    with _abruf(v, transport) as a:
+        for messwert, kennung in auswahl.items():
+            z = a.json("GET", f"/api/states/{kennung}", dict)
+            einheit = z.get("attributes", {}).get("unit_of_measurement")
+            try:
+                wert = float(z["state"]) * EINHEITEN[einheit]
+            except (KeyError, TypeError, ValueError):
+                wert = math.nan
+            out[messwert] = wert if math.isfinite(wert) else None
+    return out

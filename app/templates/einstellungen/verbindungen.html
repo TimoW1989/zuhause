@@ -14,13 +14,21 @@
   {% if d == "homeassistant" and adresse %}
   <br>
   {% if kalender_fehler %}{{ m.fehlermeldung(kalender_fehler) }}{% else %}
-  <form method="post" action="/einstellungen/verbindungen/kalender" class="formular">
+{% if "termine" in aktive %}  <form method="post" action="/einstellungen/verbindungen/kalender" class="formular">
     <div class="feld"><label for="muell">Kalender der Müllabfuhr</label>
       <select id="muell" name="muell"><option value="">keiner</option>{% for k, n in kalender.items() %}<option value="{{ k }}"{% if k == muell %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
     <fieldset><legend>Weitere Kalender in der Wochenleiste</legend>
       {% for k, n in kalender.items() if k != muell %}<label class="wahl"><input type="checkbox" name="kalender" value="{{ k }}"{% if k in weitere %} checked{% endif %}><span>{{ n }}</span></label>{% endfor %}</fieldset>
     <div><button class="knopf{{ ' knopf-haupt' if not muell }}" type="submit">Kalender speichern</button></div>
   </form>{% endif %}
+  {% if "energie" in aktive %}<form method="post" action="/einstellungen/verbindungen/energie" class="formular abstand">
+    <h3>Sensoren für Energie</h3>
+    {% if energie_neu and energie %}<p class="leise">Passende Sensoren sind schon ausgewählt. Bitte ansehen und speichern.</p>{% endif %}
+    {% for k, n, einheit, _ in messwerte %}<div class="feld"><label for="e-{{ k }}">{{ n }}</label>
+      <select id="e-{{ k }}" name="{{ k }}"><option value="">nicht vorhanden</option>{% for s, (sn, se) in sensoren.items() if (se == "%") == (einheit == "%") %}<option value="{{ s }}"{% if energie.get(k) == s %} selected{% endif %}>{{ sn }}</option>{% endfor %}</select></div>
+    {% endfor %}
+    <div><button class="knopf{{ ' knopf-haupt' if energie_neu }}" type="submit">Sensoren speichern</button></div>
+  </form>{% endif %}{% endif %}
   {% endif %}
 </section>
 {% else %}<section class="karte"><p class="leise">Für die gewählten Bereiche ist keine Verbindung nötig.</p></section>

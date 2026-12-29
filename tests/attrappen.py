@@ -1,9 +1,9 @@
-"""Nachgebaute Gegenstellen: Home Assistant und Immich antworten wie in echt."""
+"""Nachgebaute Gegenstellen: Home Assistant, Immich und Open-Meteo antworten wie in echt."""
 
 from __future__ import annotations
 
 import base64
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 import httpx
 
@@ -17,6 +17,19 @@ PNG = base64.b64decode(
 )
 
 
+# Kennung ohne „sensor.haus_“ → Zustand und Einheit
+MESSWERTE = {
+    "solar_generated_power": ("3400", "W"),
+    "house_power": ("620.4", "W"),
+    "grid_imported_power": ("0", "W"),
+    "grid_exported_power": ("180", "W"),
+    "battery_charge_power": ("2600", "W"),
+    "battery_discharge_power": ("0", "W"),
+    "battery_charge_percent": ("64.2", "%"),
+    "temperature": ("21", "°C"),
+}
+
+
 class Attrappen(httpx.MockTransport):
     """`aus` nennt Rechner, die nicht antworten; `antworten` ersetzt einzelne Pfade."""
 
@@ -27,6 +40,7 @@ class Attrappen(httpx.MockTransport):
         self.aus: set[str] = set()
         self.antworten: dict[str, httpx.Response] = {}
         self.erinnerungen = True
+        self.wolken = 5
 
     def _antwort(self, r: httpx.Request) -> httpx.Response:
         self.aufrufe.append(r)
@@ -34,7 +48,11 @@ class Attrappen(httpx.MockTransport):
             raise httpx.ConnectError("aus", request=r)
         if r.url.path in self.antworten:
             return self.antworten[r.url.path]
-        teil = {"ha.example": self._ha, "immich.example": self._immich}
+        teil = {
+            "ha.example": self._ha,
+            "immich.example": self._immich,
+            "api.open-meteo.com": self._wetter,
+        }
         return teil[r.url.host](r)
 
     def _ha(self, r: httpx.Request) -> httpx.Response:
@@ -48,6 +66,26 @@ class Attrappen(httpx.MockTransport):
                     {"entity_id": "calendar.familie", "name": "Familie"},
                 ],
             )
+        if r.url.path == "/api/config":
+            return httpx.Response(200, json={"latitude": 50.123456, "longitude": 9.987654})
+        if r.url.path == "/api/services":
+            dienste = {"mobile_app_handy": {}, "persistent_notification": {}}
+            return httpx.Response(200, json=[{"domain": "notify", "services": dienste}])
+        if r.url.path.startswith("/api/services/notify/"):
+            return httpx.Response(200, json=[])
+        if r.url.path.startswith("/api/states"):
+            liste = [
+                {
+                    "entity_id": f"sensor.haus_{k}",
+                    "state": wert,
+                    "attributes": {"unit_of_measurement": einheit, "friendly_name": f"Haus {k}"},
+                }
+                for k, (wert, einheit) in MESSWERTE.items()
+            ]
+            if r.url.path == "/api/states":
+                return httpx.Response(200, json=liste)
+            z = next((z for z in liste if r.url.path.endswith(z["entity_id"])), None)
+            return httpx.Response(200, json=z) if z else httpx.Response(404)
         morgen, tag = self.heute + timedelta(days=1), self.heute
         if r.url.path.endswith("calendar.muell"):
             return httpx.Response(200, json=[_ganztags("Biotonne", morgen)])
@@ -61,6 +99,20 @@ class Attrappen(httpx.MockTransport):
                     "end": {"dateTime": f"{tag + timedelta(days=3)}T21:00:00+01:00"},
                 },
             ],
+        )
+
+    def _wetter(self, r: httpx.Request) -> httpx.Response:
+        start = datetime.combine(self.heute - timedelta(days=1), time(), UTC)
+        zeiten = [int((start + timedelta(hours=i)).timestamp()) for i in range(9 * 24)]
+        werte = {
+            "cloud_cover": self.wolken,
+            "relative_humidity_2m": 70,
+            "wind_speed_10m": 6.5,
+            "precipitation": 0,
+        }
+        return httpx.Response(
+            200,
+            json={"hourly": {"time": zeiten, **{k: [w] * len(zeiten) for k, w in werte.items()}}},
         )
 
     def _immich(self, r: httpx.Request) -> httpx.Response:

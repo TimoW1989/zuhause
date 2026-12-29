@@ -4,10 +4,16 @@
 {% if "termine" in aktive %}
 <div class="stapel" hx-get="/teile/woche" hx-trigger="load, every 15m"><section class="karte leise">Termine werden geladen …</section></div>
 {% endif %}
-{% if "foto" in aktive or bausteine %}
+{% if "foto" in aktive or "energie" in aktive or "astro" in aktive or bausteine %}
 <div class="zwei">
-  {% if "foto" in aktive %}<section class="karte foto" aria-label="Foto des Tages" hx-get="/teile/foto" hx-trigger="load, every 60m"><p class="leise">Foto wird geladen …</p></section>{% endif %}
-  {% if bausteine %}<div class="stapel">{% for b in bausteine %}<div class="stapel" hx-get="/teile/baustein/{{ b.kennung }}" hx-trigger="load, every 15m"><section class="karte leise">{{ b.name }}: wird geladen …</section></div>{% endfor %}</div>{% endif %}
+  {% if "foto" in aktive or "astro" in aktive %}<div class="stapel">
+    {% if "foto" in aktive %}<section class="karte foto" aria-label="Foto des Tages" hx-get="/teile/foto" hx-trigger="load, every 60m"><p class="leise">Foto wird geladen …</p></section>{% endif %}
+    {% if "astro" in aktive %}<div class="stapel" hx-get="/teile/astro" hx-trigger="load, every 30m"><section class="karte leise">Astro wird geladen …</section></div>{% endif %}
+  </div>{% endif %}
+  {% if "energie" in aktive or bausteine %}<div class="stapel">
+    {% if "energie" in aktive %}<div class="stapel" hx-get="/teile/energie" hx-trigger="load, every 30s"><section class="karte leise">Energie wird geladen …</section></div>{% endif %}
+    {% for b in bausteine %}<div class="stapel" hx-get="/teile/baustein/{{ b.kennung }}" hx-trigger="load, every 15m"><section class="karte leise">{{ b.name }}: wird geladen …</section></div>{% endfor %}
+  </div>{% endif %}
 </div>
 {% endif %}
 <section aria-labelledby="t-links">

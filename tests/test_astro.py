@@ -1,0 +1,253 @@
+"""Astro: Rechnung, Seite, Einstellungen und die Nachricht aufs Handy."""
+
+import json
+from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
+
+import pytest
+
+from app import astro, einstellungen, melder
+from app.astro import Ort, Wetter
+from app.config import TZ
+from app.objekte import OBJEKTE
+from tests.attrappen import HA, TOKEN
+
+ORT = Ort(50.0, 10.0)
+KLAR = Wetter(0, 60, 5, 0)
+TAG = date(2026, 12, 29)
+NACHMITTAG = datetime(2026, 12, 29, 15, tzinfo=UTC)
+
+
+def _wetter(w=KLAR, ab=datetime(2026, 12, 28, tzinfo=UTC), stunden=240, **je_stunde):
+    out = {ab + timedelta(hours=i): w for i in range(stunden)}
+    return {t: je_stunde.get(f"h{t.hour}", x) for t, x in out.items()}
+
+
+def _objekt(kennung):
+    return next(o for o in OBJEKTE if o.kennung == kennung)
+
+
+# --- Rechnung ----------------------------------------------------------------------------------
+
+
+def test_dunkelheit():
+    ab, bis, ganz = astro.dunkelheit(ORT, TAG)
+    assert ganz and ab.astimezone(TZ).hour == 18 and bis.astimezone(TZ).hour == 6
+    # im Sommer reicht es nur für die Dämmerung, im hohen Norden nicht einmal dafür
+    ab, bis, ganz = astro.dunkelheit(Ort(53.0, 10.0), date(2026, 6, 21))
+    assert not ganz and timedelta(hours=1) < bis - ab < timedelta(hours=6)
+    ab, bis, ganz = astro.dunkelheit(Ort(66.0, 20.0), date(2026, 6, 21))
+    assert not ganz and bis - ab == timedelta(hours=2)
+
+
+def test_mond():
+    # Vollmond am 24. Dezember 2026, Neumond am 7. Januar 2027
+    voll = astro.bewerten(ORT, date(2026, 12, 24), {}, NACHMITTAG).mond
+    assert voll.anteil >= 98 and voll.scheint
+    neu = astro.bewerten(ORT, date(2027, 1, 7), {}, NACHMITTAG).mond
+    assert neu.anteil <= 2 and not neu.scheint
+
+
+def test_objekt_steht_richtig():
+    """Im Süden ist die Höhe 90° minus Breite plus Deklination."""
+    m42 = _objekt("M42")
+    zeiten = [NACHMITTAG + timedelta(minutes=5 * i) for i in range(180)]
+    hoehe, azimut = max(astro.stand(m42, ORT, t) for t in zeiten)
+    assert hoehe == pytest.approx(90 - 50 + m42.dek, abs=0.1)
+    assert astro.himmelsrichtung(azimut) == "Süden"
+    vorher, _ = zeiten[0], None
+    assert astro.himmelsrichtung(astro.stand(m42, ORT, vorher)[1]) in ("Osten", "Nordosten")
+
+
+def test_objektliste():
+    assert len({o.kennung for o in OBJEKTE}) == len(OBJEKTE)
+    for o in OBJEKTE:
+        assert 0 <= o.ra < 360 and -30 < o.dek < 90 and o.gross >= o.klein > 0 and 1 <= o.reiz <= 5
+
+
+@pytest.mark.parametrize(
+    ("w", "licht", "erwartet"),
+    [
+        (KLAR, 0, 100),
+        (Wetter(0, 60, 5, 0.1), 0, 0),
+        (Wetter(100, 60, 5, 0), 0, 0),
+        (Wetter(40, 60, 5, 0), 0, 60),
+        (KLAR, 1, 70),
+        (Wetter(0, 100, 60, 0), 0, 60),
+    ],
+)
+def test_punkte(w, licht, erwartet):
+    assert astro.punkte(w, licht) == pytest.approx(erwartet, abs=1)
+
+
+def test_fenster_ist_die_beste_zusammenhaengende_zeit():
+    zu = Wetter(100, 60, 5, 0)
+    # klar nur von 20 bis 23 Uhr UTC, dazu eine einzelne Stunde um 3 Uhr
+    klar = {f"h{h}": KLAR for h in (20, 21, 22, 3)}
+    n = astro.bewerten(ORT, TAG, _wetter(zu, **klar), NACHMITTAG)
+    assert [t.hour for t in n.fenster] == [20, 23]
+    assert n.urteil == "gut"
+    # Vergangene Stunden zählen nicht mehr
+    spaet = astro.bewerten(ORT, TAG, _wetter(zu, **klar), datetime(2026, 12, 29, 23, tzinfo=UTC))
+    assert spaet.fenster is None and spaet.urteil == "schlecht"
+
+
+def test_ohne_vorhersage_kein_urteil():
+    n = astro.bewerten(ORT, TAG, {}, NACHMITTAG)
+    assert n.punkte is None and n.urteil == "unbekannt"
+
+
+def test_nach_mitternacht_gilt_noch_die_laufende_nacht():
+    def erste(t):
+        return astro.naechste(ORT, _wetter(), t)[0].tag
+
+    assert erste(datetime(2026, 12, 30, 1, tzinfo=UTC)) == TAG
+    assert erste(datetime(2026, 12, 30, 9, tzinfo=UTC)) == TAG + timedelta(days=1)
+
+
+def test_vorschlaege():
+    n = astro.bewerten(ORT, date(2027, 1, 7), _wetter(stunden=400), NACHMITTAG)
+    liste = astro.vorschlaege(n, ORT, 1.29, 0.73)
+    assert len(liste) == astro.ANZAHL
+    assert len({v.objekt.art for v in liste}) >= 2
+    assert all(astro.HOEHE_AB <= v.hoehe <= astro.HOEHE_BIS and v.von < v.bis for v in liste)
+
+
+def test_passt_ins_bild():
+    s50 = (1.29, 0.73)
+    texte = [astro.passt(_objekt(k), *s50)[0] for k in ("M31", "M42", "M27", "M57")]
+    assert texte == ["nur als Mosaik", "füllt das Bild", "passt gut", "klein"]
+
+
+# --- Seite und Einstellungen -------------------------------------------------------------------
+
+DATEN = {"breite": "50,1", "laenge": "10", "teleskop": "seestar-s50", "ab": "70"}
+
+
+def _einschalten(c, **daten):
+    c.post("/einstellungen/bereiche", data={"bereich": ["astro"]})
+    if daten:
+        assert c.post("/einstellungen/astro", data=daten).status_code == 303
+
+
+def _ha(c):
+    c.post("/einstellungen/verbindungen/homeassistant", data={"adresse": HA, "schluessel": TOKEN})
+
+
+def test_ausgeschaltet_gibt_es_die_seite_nicht(c):
+    assert c.get("/astro").status_code == 404
+    assert c.get("/teile/astro").status_code == 404
+    assert 'href="/astro"' not in c.get("/").text
+
+
+def test_ohne_standort_kommt_ein_hinweis(c, attrappen):
+    _einschalten(c)
+    assert "fehlt noch der Standort" in c.get("/astro").text
+    assert "Eintragen" in c.get("/teile/astro").text
+    assert not attrappen.aufrufe
+
+
+def test_seite_und_kachel(c, attrappen):
+    _einschalten(c, **DATEN)
+    seite = c.get("/astro").text
+    assert "Klarer Himmel in Prozent" in seite and "Seestar S50" in seite
+    assert "Die nächsten Nächte" in seite and "Open-Meteo.com" in seite
+    assert "von 100" in c.get("/teile/astro").text
+    assert 'href="/astro"' in c.get("/").text
+    # einmal gefragt, und nur mit gerundetem Standort
+    assert len(attrappen.aufrufe) == 1
+    frage = attrappen.aufrufe[0].url.params
+    assert (frage["latitude"], frage["longitude"]) == ("50.1", "10.0")
+    assert "authorization" not in attrappen.aufrufe[0].headers
+
+
+def test_wetter_aus(c, attrappen):
+    _einschalten(c, **DATEN)
+    attrappen.aus.add("api.open-meteo.com")
+    assert "nicht erreichbar" in c.get("/astro").text
+    assert "nicht erreichbar" in c.get("/teile/astro").text
+
+
+@pytest.mark.parametrize(
+    "falsch",
+    [
+        {"breite": "nord"},
+        {"breite": "nan"},
+        {"laenge": "500"},
+        {"teleskop": "fernglas"},
+        {"ab": "0"},
+        {"handy": "../../turn_off"},
+        {"teleskop": "eigenes", "lang": "0"},
+    ],
+)
+def test_falsche_angaben(c, falsch):
+    _einschalten(c)
+    assert c.post("/einstellungen/astro", data={**DATEN, **falsch}).status_code == 422
+    with c.app.state.db.lesen() as con:
+        assert einstellungen.astro(con).ort is None
+
+
+def test_standort_aus_home_assistant(c):
+    _einschalten(c)
+    assert c.post("/einstellungen/astro/standort").status_code == 404
+    _ha(c)
+    assert c.post("/einstellungen/astro/standort").status_code == 303
+    with c.app.state.db.lesen() as con:
+        assert einstellungen.astro(con).ort == Ort(50.123456, 9.987654)
+    assert "mobile_app_handy" in c.get("/einstellungen/astro").text
+
+
+def test_eigenes_bildfeld(c):
+    _einschalten(c, **{**DATEN, "teleskop": "eigenes", "lang": "1", "kurz": "3,5"})
+    with c.app.state.db.lesen() as con:
+        assert einstellungen.astro(con).bildfeld == (3.5, 1.0)
+
+
+# --- Nachricht ---------------------------------------------------------------------------------
+
+
+def _nachrichten(attrappen):
+    return [r for r in attrappen.aufrufe if "/services/notify/" in r.url.path]
+
+
+@pytest.fixture
+def abend(c, attrappen, monkeypatch):
+    """17 Uhr am Tag der Attrappen, eine gute Nacht steht bevor."""
+    _ha(c)
+    _einschalten(c, **DATEN, handy="mobile_app_handy")
+    t = datetime.combine(attrappen.heute, datetime.min.time(), TZ).replace(hour=17, minute=2)
+
+    class Uhr(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return t.astimezone(tz)
+
+    monkeypatch.setattr("app.routes.astro.datetime", Uhr)
+    with c.app.state.db.schreiben() as con:
+        a = einstellungen.astro(con)
+        einstellungen.astro_setzen(con, replace(a, ab=30))
+    return t
+
+
+def test_nachricht_einmal_je_abend(c, attrappen, abend):
+    state = c.app.state
+    assert not melder.astro_melden(state, abend.replace(hour=16))
+    assert melder.astro_melden(state, abend)
+    assert not melder.astro_melden(state, abend.replace(hour=18))
+    (r,) = _nachrichten(attrappen)
+    assert r.url.path.endswith("/mobile_app_handy")
+    assert "von 100" in json.loads(r.content)["message"]
+
+
+def test_keine_nachricht_bei_wolken(c, attrappen, abend):
+    attrappen.wolken = 100
+    assert not melder.astro_melden(c.app.state, abend)
+    assert not _nachrichten(attrappen)
+
+
+def test_nach_einem_fehler_wird_es_erneut_versucht(c, attrappen, abend):
+    attrappen.aus.add("ha.example")
+    with pytest.raises(melder.DienstFehler):
+        melder.astro_melden(c.app.state, abend)
+    attrappen.aus.clear()
+    assert melder.astro_melden(c.app.state, abend)

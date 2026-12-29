@@ -21,6 +21,8 @@ GROESSEN = {
 }
 SEITEN = [
     "/",
+    "/astro",
+    "/einstellungen/astro",
     "/einstellungen/personen",
     "/einstellungen/bereiche",
     "/einstellungen/verbindungen",
@@ -123,7 +125,7 @@ def zustand(browser, server):
     s.get_by_label("Passwort wiederholen").fill(PASSWORT)
     s.get_by_role("button", name="Person anlegen").click()
     s.get_by_role("link", name="Weiter").click()
-    for bereich in ("Beispiel", "Müllabfuhr", "Foto"):
+    for bereich in ("Beispiel", "Müllabfuhr", "Astro", "Energie", "Foto des Tages"):
         s.get_by_label(bereich).first.check()
     s.get_by_role("button", name="Weiter").click()
     for titel, adresse, schluessel in (
@@ -136,6 +138,8 @@ def zustand(browser, server):
         karte.get_by_role("button", name="Prüfen und speichern").click()
         expect(s.get_by_role("status")).to_contain_text(f"{titel} ist verbunden")
     pruefen(s, "handy", "light", "schritt-verbindungen")
+    s.get_by_role("button", name="Sensoren speichern").click()
+    expect(s.get_by_role("status")).to_contain_text("Sensoren gespeichert")
     s.get_by_label("Kalender der Müllabfuhr").select_option("Müllabfuhr")
     s.get_by_label("Familie").check()
     s.get_by_role("button", name="Kalender speichern").click()
@@ -150,6 +154,9 @@ def zustand(browser, server):
         expect(s.get_by_role("status")).to_contain_text("Link gespeichert")
     s.get_by_role("button", name="Einrichtung abschließen").click()
     expect(s.get_by_role("status")).to_contain_text("Alles eingerichtet")
+    s.goto("/einstellungen/astro")
+    s.get_by_role("button", name="Aus Home Assistant übernehmen").click()
+    expect(s.get_by_role("status")).to_contain_text("Standort aus Home Assistant")
     stand = kontext.storage_state()
     kontext.close()
     return stand
@@ -180,7 +187,11 @@ def test_passt_auf_den_bildschirm(browser, server, zustand, pfad, groesse, schem
             expect(sichtbar.last).to_be_visible()
             expect(seite.get_by_text("120 €")).to_be_visible()
             expect(seite.get_by_alt_text("Foto des Tages")).to_have_js_property("naturalWidth", 1)
-            assert len(teile) == 3, "jeder Teil wird genau einmal geladen"
+            expect(seite.get_by_text("lädt den Akku")).to_be_visible()
+            expect(seite.get_by_text("Astro heute Nacht")).to_be_visible()
+            assert len(teile) == 5, "jeder Teil wird genau einmal geladen"
+        if pfad == "/astro":
+            expect(seite.get_by_text("Klarer Himmel in Prozent")).to_be_visible()
         pruefen(seite, groesse, schema, pfad.strip("/").replace("/", "-") or "start")
         assert not fehler
     finally:

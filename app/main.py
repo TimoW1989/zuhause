@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import secrets
-from contextlib import AsyncExitStack, asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from pathlib import Path
 from urllib.parse import quote
 
@@ -12,7 +13,7 @@ from fastapi.responses import PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import bausteine, personen
+from app import bausteine, melder, personen
 from app.config import Settings, laden
 from app.db import Datenbank
 from app.dienste.abruf import Speicher
@@ -43,7 +44,13 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
         async with AsyncExitStack() as laufend:
             for b in app.state.bausteine:
                 await laufend.enter_async_context(b.app.router.lifespan_context(b.app))
-            yield
+            nachrichten = asyncio.create_task(melder.schleife(app.state))
+            try:
+                yield
+            finally:
+                nachrichten.cancel()
+                with suppress(asyncio.CancelledError):
+                    await nachrichten
 
     app = FastAPI(
         title="Zuhause", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
@@ -104,9 +111,9 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
             con.execute("SELECT 1 FROM person LIMIT 1")
         return {"status": "ok"}
 
-    from app.routes import anmeldung, einstellungen, start
+    from app.routes import anmeldung, astro, einstellungen, start
 
-    for modul in (anmeldung, start, einstellungen):
+    for modul in (anmeldung, start, astro, einstellungen):
         app.include_router(modul.router)
     for b in app.state.bausteine:
         app.add_route(b.basis, RedirectResponse(f"{b.basis}/", 303))

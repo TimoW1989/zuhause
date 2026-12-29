@@ -53,6 +53,7 @@ class Baustein:
     # für die Kachel: {"wert", "text", "punkte": [{"titel", "text", "ziel"}]}
     stand: Callable[[], dict]
     leser: Leser | None = None
+    energie: str | None = None  # Seite mit dem Verlauf, Ziel der Energie-Kachel
     dienst: str | None = None  # braucht diese Verbindung
     neu_verbunden: Callable[[], None] | None = None  # die Verbindung hat sich geändert
 

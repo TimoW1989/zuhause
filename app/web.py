@@ -116,6 +116,8 @@ def menue(aktive: list[str], bausteine) -> list[dict]:
         for b in bausteine
         if b.kennung in aktive
     ]
+    if "astro" in aktive:
+        punkte.append({"name": "Astro", "ziel": "/astro", "symbol": "stern"})
     return [*punkte, {"name": "Einstellungen", "ziel": "/einstellungen", "symbol": "regler"}]
 
 

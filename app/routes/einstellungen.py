@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import re
+from contextlib import suppress
+from dataclasses import replace
+
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from starlette.background import BackgroundTasks
+from starlette.concurrency import run_in_threadpool
 
 from app import einstellungen as e
 from app import personen
+from app.astro import TELESKOPE, Ort
 from app.bausteine import Baustein
 from app.dienste import homeassistant, immich
 from app.dienste.abruf import DienstFehler
@@ -21,6 +27,7 @@ SEITEN = (
     ("personen", "Personen", True),
     ("bereiche", "Bereiche", True),
     ("verbindungen", "Verbindungen", True),
+    ("astro", "Astro", True),
     ("links", "Links", False),
     ("zugang", "Mein Zugang", False),
 )
@@ -48,6 +55,7 @@ def _seite(request: Request, seite: str, status: int = 200, vorlage: str = "", *
     p: Person = request.state.person
     with request.app.state.db.lesen() as con:
         offen = p.verwalter and e.lesen(con, "einrichtung_offen", False)
+        aktive = e.aktive_bereiche(con, request.app.state.bereiche)
     weiter = None
     if offen and seite in EINRICHTUNG:
         i = EINRICHTUNG.index(seite) + 1
@@ -57,7 +65,11 @@ def _seite(request: Request, seite: str, status: int = 200, vorlage: str = "", *
         f"einstellungen/{vorlage or seite}.html",
         status,
         seite=seite,
-        seiten=[(k, n) for k, n, nur in SEITEN if p.verwalter or not nur],
+        seiten=[
+            (k, n)
+            for k, n, nur in SEITEN
+            if (p.verwalter or not nur) and (k != "astro" or k in aktive)
+        ],
         einrichtung=offen and seite in EINRICHTUNG,
         schritte=[(k, n) for k, n, _ in SEITEN if k in EINRICHTUNG],
         weiter=weiter,
@@ -300,18 +312,27 @@ def _verbindungen(request: Request, status: int = 200, dienst: str = "", adresse
         noetig = dict.fromkeys(b.dienst for b in state.bereiche if b.dienst and b.kennung in aktive)
         stand = {d: e.verbindung(con, d, state.settings.secret_key) for d in noetig}
         muell, weitere = e.lesen(con, "kalender_muell", ""), e.lesen(con, "kalender", [])
-    kalender, kalender_fehler = {}, None
+        energie = e.lesen(con, "energie", None)
+    kalender, sensoren, kalender_fehler = {}, {}, None
     if ha := stand.get("homeassistant"):
         try:
-            kalender = homeassistant.kalender(ha, state.transport)
+            if "termine" in aktive:
+                kalender = homeassistant.kalender(ha, state.transport)
+            if "energie" in aktive:
+                sensoren = homeassistant.sensoren(ha, state.transport)
         except DienstFehler as f:
             kalender_fehler = str(f)
     return _seite(
         request,
         "verbindungen",
         status,
+        aktive=aktive,
         dienste=[(d, *DIENSTE[d], stand[d].adresse if stand[d] else None) for d in noetig],
         kalender=kalender,
+        sensoren=sensoren,
+        messwerte=homeassistant.MESSWERTE,
+        energie=homeassistant.vorschlag(sensoren) if energie is None else energie,
+        energie_neu=energie is None,
         kalender_fehler=kalender_fehler,
         muell=muell,
         weitere=weitere,
@@ -357,6 +378,26 @@ def kalender_speichern(
     return _zur("verbindungen")
 
 
+@router.post("/verbindungen/energie", dependencies=[Depends(verwalter)])
+async def energie_speichern(request: Request):
+    form, state = await request.form(), request.app.state
+
+    def speichern() -> None:
+        with state.db.lesen() as con:
+            v = e.verbindung(con, "homeassistant", state.settings.secret_key)
+        try:
+            bekannt = homeassistant.sensoren(v, state.transport) if v else {}
+        except DienstFehler as f:
+            return hinweis(request, str(f), "fehler")
+        auswahl = {k: str(form.get(k, "")) for k, *_ in homeassistant.MESSWERTE}
+        with state.db.schreiben() as con:
+            e.setzen(con, "energie", {k: s for k, s in auswahl.items() if s in bekannt})
+        hinweis(request, "Sensoren gespeichert.")
+
+    await run_in_threadpool(speichern)
+    return _zur("verbindungen")
+
+
 @router.post("/verbindungen/{dienst}", dependencies=[Depends(verwalter)])
 def verbindung_speichern(
     request: Request, dienst: str, adresse: str = Form(""), schluessel: str = Form("")
@@ -389,6 +430,102 @@ def verbindung_trennen(request: Request, dienst: str):
             e.setzen(con, "foto", None)
     hinweis(request, f"Verbindung zu {DIENSTE[dienst][0]} getrennt, der Schlüssel ist gelöscht.")
     return _verbindung_geaendert(request, dienst)
+
+
+# --- Astro -------------------------------------------------------------------------------------
+
+
+def _ha(request: Request) -> e.Verbindung | None:
+    with request.app.state.db.lesen() as con:
+        return e.verbindung(con, "homeassistant", request.app.state.settings.secret_key)
+
+
+def _astro(request: Request, status: int = 200, werte: dict | None = None, fehler=None):
+    v, handys = _ha(request), []
+    with request.app.state.db.lesen() as con:
+        a = e.astro(con)
+    if v:
+        with suppress(DienstFehler):
+            handys = homeassistant.handys(v, request.app.state.transport)
+    if a.handy and a.handy not in handys:
+        handys.append(a.handy)
+    vorgabe = {
+        "breite": a.ort.breite if a.ort else "",
+        "laenge": a.ort.laenge if a.ort else "",
+        "teleskop": a.teleskop,
+        "lang": a.feld[0],
+        "kurz": a.feld[1],
+        "handy": a.handy,
+        "ab": a.ab,
+    }
+    return _seite(
+        request,
+        "astro",
+        status,
+        werte=werte or vorgabe,
+        teleskope=TELESKOPE,
+        handys=handys,
+        ha=v is not None,
+        fehler=fehler,
+    )
+
+
+@router.get("/astro", dependencies=[Depends(verwalter)])
+def astro_seite(request: Request):
+    return _astro(request)
+
+
+@router.post("/astro/standort", dependencies=[Depends(verwalter)])
+def astro_standort(request: Request):
+    v, state = _ha(request), request.app.state
+    if v is None:
+        raise HTTPException(404)
+    try:
+        ort = Ort(*homeassistant.standort(v, state.transport))
+    except DienstFehler as f:
+        hinweis(request, str(f), "fehler")
+        return _zur("astro")
+    with state.db.schreiben() as con:
+        e.astro_setzen(con, replace(e.astro(con), ort=ort))
+    hinweis(request, "Standort aus Home Assistant übernommen.")
+    return _zur("astro")
+
+
+@router.post("/astro", dependencies=[Depends(verwalter)])
+def astro_speichern(
+    request: Request,
+    breite: str = Form(""),
+    laenge: str = Form(""),
+    teleskop: str = Form(""),
+    lang: str = Form("2"),
+    kurz: str = Form("1,5"),
+    handy: str = Form(""),
+    ab: str = Form("70"),
+):
+    werte = {
+        "breite": breite[:20],
+        "laenge": laenge[:20],
+        "teleskop": teleskop,
+        "lang": lang[:20],
+        "kurz": kurz[:20],
+        "handy": handy,
+        "ab": ab[:20],
+    }
+    try:
+        ort = Ort(e.grad(breite, "Breitengrad", -66, 66), e.grad(laenge, "Längengrad", -180, 180))
+        feld = (0.2, 20.0)
+        seiten = sorted((e.grad(lang, "Bildfeld", *feld), e.grad(kurz, "Bildfeld", *feld)))
+        schwelle = round(e.grad(ab, "Punkte", 1, 100))
+        if handy and not re.fullmatch(r"mobile_app_[a-z0-9_]{1,80}", handy):
+            raise e.EingabeFehler("Dieses Handy gibt es nicht.")
+        if teleskop not in (*TELESKOPE, "eigenes"):
+            raise e.EingabeFehler("Bitte ein Teleskop auswählen.")
+    except e.EingabeFehler as f:
+        return _astro(request, 422, werte, str(f))
+    with request.app.state.db.schreiben() as con:
+        e.astro_setzen(con, e.Astro(ort, teleskop, (seiten[1], seiten[0]), handy, schwelle))
+    hinweis(request, "Astro gespeichert.")
+    return _zur("astro")
 
 
 # --- Links -------------------------------------------------------------------------------------
