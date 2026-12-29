@@ -1,9 +1,11 @@
 """Bausteine: eigenständige Teile, die unter einer eigenen Adresse mit in „Zuhause“ laufen.
 
-`BAUSTEINE=beispiel` lädt `beispiel.baustein` und ruft dort `erstellen(basis, data_dir, https)`
-auf. Zurück kommt ein Wörterbuch mit den Feldern von `Baustein`. Ein Baustein bekommt je Anfrage
-in `scope["zuhause"]` Name und Menü der angemeldeten Person, oder `None`. Er entscheidet selbst,
-was ohne Anmeldung sichtbar ist. Die Sitzung von „Zuhause“ sieht er nie.
+`BAUSTEINE=beispiel` lädt `beispiel.baustein` und ruft dort
+`erstellen(basis, data_dir, https, verbindung)` auf. `verbindung("homeassistant")` gibt Adresse und
+Schlüssel aus den Einstellungen oder `None`. Zurück kommt ein Wörterbuch mit den Feldern von
+`Baustein`. Ein Baustein bekommt je Anfrage in `scope["zuhause"]` Name und Menü der angemeldeten
+Person, oder `None`. Er entscheidet selbst, was ohne Anmeldung sichtbar ist. Die Sitzung von
+„Zuhause“ sieht er nie.
 """
 
 from __future__ import annotations
@@ -11,6 +13,7 @@ from __future__ import annotations
 import importlib
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Protocol
 
 from fastapi import FastAPI, Request
 from starlette.concurrency import run_in_threadpool
@@ -18,7 +21,26 @@ from starlette.responses import PlainTextResponse
 
 from app import einstellungen
 from app.config import Settings
+from app.db import Datenbank
 from app.web import aktuelle_person, menue
+
+
+class Leser(Protocol):
+    """Zugänge ohne Passwort, die nur diesen Baustein sehen. Verwaltet unter „Personen“.
+
+    Ein Leser ist `{"id", "name", "zuletzt": str | None, "link": str | None}`. Adressen stehen
+    ohne den Anfang des Bausteins. Ein ungültiger Name wirft `ValueError` mit einer Meldung.
+    """
+
+    text: str  # was ein Leser sieht
+    vorschau: str
+
+    def alle(self) -> list[dict]: ...
+    def einer(self, nr: int) -> dict | None: ...
+    def anlegen(self, name: str) -> int: ...
+    def erneuern(self, nr: int) -> None: ...
+    def entfernen(self, nr: int) -> None: ...
+    def qr(self, adresse: str) -> tuple[str, int]: ...  # SVG-Pfad und Kantenlänge
 
 
 @dataclass(frozen=True)
@@ -30,20 +52,26 @@ class Baustein:
     app: FastAPI
     # für die Kachel: {"wert", "text", "punkte": [{"titel", "text", "ziel"}]}
     stand: Callable[[], dict]
-    # Seite für Zugänge, die nur diesen Baustein sehen
-    zugaenge: str | None = None
+    leser: Leser | None = None
+    dienst: str | None = None  # braucht diese Verbindung
+    neu_verbunden: Callable[[], None] | None = None  # die Verbindung hat sich geändert
 
     @property
     def basis(self) -> str:
         return f"/{self.kennung}"
 
 
-def laden(settings: Settings) -> list[Baustein]:
+def laden(settings: Settings, db: Datenbank) -> list[Baustein]:
+    def verbindung(dienst: str) -> tuple[str, str] | None:
+        with db.lesen() as con:
+            v = einstellungen.verbindung(con, dienst, settings.secret_key)
+        return (v.adresse, v.schluessel) if v else None
+
     return [
         Baustein(
             kennung=name,
             **importlib.import_module(f"{name}.baustein").erstellen(
-                f"/{name}", settings.data_dir / name, settings.https
+                f"/{name}", settings.data_dir / name, settings.https, verbindung
             ),
         )
         for name in settings.bausteine

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
+from starlette.background import BackgroundTasks
 
 from app import einstellungen as e
 from app import personen
+from app.bausteine import Baustein
 from app.dienste import homeassistant, immich
 from app.dienste.abruf import DienstFehler
 from app.personen import Person, PersonenFehler
@@ -42,7 +44,7 @@ def _zur(seite: str) -> RedirectResponse:
     return RedirectResponse(f"/einstellungen/{seite}", status_code=303)
 
 
-def _seite(request: Request, seite: str, status: int = 200, **ctx):
+def _seite(request: Request, seite: str, status: int = 200, vorlage: str = "", **ctx):
     p: Person = request.state.person
     with request.app.state.db.lesen() as con:
         offen = p.verwalter and e.lesen(con, "einrichtung_offen", False)
@@ -52,7 +54,7 @@ def _seite(request: Request, seite: str, status: int = 200, **ctx):
         weiter = EINRICHTUNG[i] if i < len(EINRICHTUNG) else "fertig"
     return render(
         request,
-        f"einstellungen/{seite}.html",
+        f"einstellungen/{vorlage or seite}.html",
         status,
         seite=seite,
         seiten=[(k, n) for k, n, nur in SEITEN if p.verwalter or not nur],
@@ -80,14 +82,25 @@ def fertig(request: Request):
 # --- Personen ----------------------------------------------------------------------------------
 
 
-def _personen(request: Request, status: int = 200, name: str = "", fehler: str | None = None):
+def _personen(
+    request: Request,
+    status: int = 200,
+    name: str = "",
+    fehler: str | None = None,
+    betroffen: str = "",
+):
     state = request.app.state
     with state.db.lesen() as con:
         alle = personen.alle(con)
-        aktive = e.aktive_bereiche(con, state.bereiche)
-    bausteine = [b for b in state.bausteine if b.zugaenge and b.kennung in aktive]
     return _seite(
-        request, "personen", status, alle=alle, name=name, fehler=fehler, bausteine=bausteine
+        request,
+        "personen",
+        status,
+        alle=alle,
+        name=name,
+        fehler=fehler,
+        betroffen=betroffen,
+        bausteine=_mit_lesern(request),
     )
 
 
@@ -125,6 +138,84 @@ def person_entfernen(request: Request, pid: int, ich: Person = Depends(verwalter
     else:
         hinweis(request, f"Zugang von {p.name} entfernt.")
     return _zur("personen")
+
+
+# --- Nur ansehen: Leser der Bausteine -----------------------------------------------------------
+
+
+def _mit_lesern(request: Request) -> list[Baustein]:
+    state = request.app.state
+    with state.db.lesen() as con:
+        aktive = e.aktive_bereiche(con, state.bereiche)
+    return [b for b in state.bausteine if b.leser and b.kennung in aktive]
+
+
+def _baustein(request: Request, kennung: str) -> Baustein:
+    b = next((b for b in _mit_lesern(request) if b.kennung == kennung), None)
+    if b is None:
+        raise HTTPException(404)
+    return b
+
+
+def _leser(b: Baustein, nr: int) -> dict:
+    leser = b.leser.einer(nr)
+    if leser is None:
+        raise HTTPException(404)
+    return leser
+
+
+@router.post("/ansehen", dependencies=[Depends(verwalter)])
+def leser_anlegen(request: Request, bereich: str = Form(""), name: str = Form("")):
+    b = _baustein(request, bereich)
+    try:
+        nr = b.leser.anlegen(name)
+    except ValueError as f:
+        return _personen(request, 422, name[:60], str(f), b.kennung)
+    return _zur(f"ansehen/{b.kennung}/{nr}")
+
+
+@router.get("/ansehen/{bereich}/{nr}", dependencies=[Depends(verwalter)])
+def leser_seite(request: Request, bereich: str, nr: int):
+    b = _baustein(request, bereich)
+    leser = _leser(b, nr)
+    adresse, qr, kante = None, None, 0
+    if leser["link"]:
+        wurzel = request.base_url
+        if request.app.state.settings.https:
+            wurzel = wurzel.replace(scheme="https")  # der Vorschalter spricht unverschlüsselt
+        adresse = f"{str(wurzel).rstrip('/')}{b.basis}{leser['link']}"
+        qr, kante = b.leser.qr(adresse)
+    return _seite(
+        request,
+        "personen",
+        vorlage="leser",
+        baustein=b,
+        leser=leser,
+        adresse=adresse,
+        qr=qr,
+        kante=kante,
+    )
+
+
+@router.post("/ansehen/{bereich}/{nr}/erneuern", dependencies=[Depends(verwalter)])
+def leser_erneuern(request: Request, bereich: str, nr: int):
+    b = _baustein(request, bereich)
+    leser = _leser(b, nr)
+    b.leser.erneuern(nr)
+    hinweis(request, f"Neuer Link für {leser['name']}. Der alte gilt nicht mehr.")
+    return _zur(f"ansehen/{b.kennung}/{nr}")
+
+
+@router.post("/ansehen/{bereich}/{nr}/entfernen", dependencies=[Depends(verwalter)])
+def leser_entfernen(request: Request, bereich: str, nr: int):
+    b = _baustein(request, bereich)
+    leser = _leser(b, nr)
+    b.leser.entfernen(nr)
+    hinweis(request, f"Zugang von {leser['name']} entfernt.")
+    return _zur("personen")
+
+
+# --- Mein Zugang --------------------------------------------------------------------------------
 
 
 @router.get("/zugang", dependencies=[Depends(angemeldet)])
@@ -229,6 +320,17 @@ def _verbindungen(request: Request, status: int = 200, dienst: str = "", adresse
     )
 
 
+def _verbindung_geaendert(request: Request, dienst: str) -> RedirectResponse:
+    """Bausteine holen danach vielleicht lange Daten nach, darauf wartet hier niemand."""
+    request.app.state.speicher.leeren()
+    antwort = _zur("verbindungen")
+    antwort.background = BackgroundTasks()
+    for b in request.app.state.bausteine:
+        if b.dienst == dienst and b.neu_verbunden:
+            antwort.background.add_task(b.neu_verbunden)
+    return antwort
+
+
 @router.get("/verbindungen", dependencies=[Depends(verwalter)])
 def verbindungen_seite(request: Request):
     return _verbindungen(request)
@@ -272,9 +374,8 @@ def verbindung_speichern(
         e.verbindung_speichern(con, v, state.settings.secret_key)
         if dienst == "immich":
             e.setzen(con, "foto", None)
-    state.speicher.leeren()
     hinweis(request, f"{DIENSTE[dienst][0]} ist verbunden.")
-    return _zur("verbindungen")
+    return _verbindung_geaendert(request, dienst)
 
 
 @router.post("/verbindungen/{dienst}/trennen", dependencies=[Depends(verwalter)])
@@ -285,9 +386,8 @@ def verbindung_trennen(request: Request, dienst: str):
         e.verbindung_trennen(con, dienst)
         if dienst == "immich":
             e.setzen(con, "foto", None)
-    request.app.state.speicher.leeren()
     hinweis(request, f"Verbindung zu {DIENSTE[dienst][0]} getrennt, der Schlüssel ist gelöscht.")
-    return _zur("verbindungen")
+    return _verbindung_geaendert(request, dienst)
 
 
 # --- Links -------------------------------------------------------------------------------------

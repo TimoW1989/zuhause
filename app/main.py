@@ -50,7 +50,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.db = db
-    app.state.bausteine = bausteine.laden(settings)
+    app.state.bausteine = bausteine.laden(settings, db)
     app.state.bereiche = alle_bereiche(app.state.bausteine)
     app.state.bremse = personen.Bremse()
     app.state.speicher = Speicher()

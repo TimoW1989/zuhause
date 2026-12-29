@@ -71,7 +71,7 @@ def setzen(con: sqlite3.Connection, schluessel: str, wert) -> None:
 
 
 def alle_bereiche(bausteine) -> tuple[Bereich, ...]:
-    return (*(Bereich(b.kennung, b.name, b.text) for b in bausteine), *BEREICHE)
+    return (*(Bereich(b.kennung, b.name, b.text, b.dienst) for b in bausteine), *BEREICHE)
 
 
 def aktive_bereiche(con: sqlite3.Connection, bereiche: tuple[Bereich, ...]) -> list[str]:

@@ -1,0 +1,29 @@
+{% extends "einstellungen/rahmen.html" %}
+{% block seite %}
+<section class="karte" aria-labelledby="t-link">
+  <div class="kopfzeile"><h2 id="t-link">Link für {{ leser.name }}</h2><a href="/einstellungen/personen">Zurück zu Personen</a></div>
+  {% if adresse %}
+  <div class="leselink">
+    <svg class="qr" viewBox="0 0 {{ kante }} {{ kante }}" role="img" aria-label="QR-Code mit dem Link für {{ leser.name }}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="{{ qr }}" fill="#000"/></svg>
+    <div>
+      <ol>
+        <li>Am iPad oder Handy die Kamera öffnen und auf den Code halten. Das Gerät muss in eurem WLAN sein.</li>
+        <li>Auf die angezeigte Adresse tippen. „{{ baustein.name }}“ öffnet sich ohne Passwort.</li>
+        <li>In Safari auf „Teilen“ und dann „Zum Home-Bildschirm“ tippen. Danach reicht immer ein Tipp auf das Symbol.</li>
+      </ol>
+      <div class="feld"><label for="adresse">Oder diese Adresse öffnen</label>
+        <input id="adresse" type="text" value="{{ adresse }}" readonly autocomplete="off" spellcheck="false"></div>
+    </div>
+  </div>
+  <p class="leise">Wer diesen Link hat, {{ baustein.leser.text }}. Ändern lässt sich damit nichts.</p>
+  {% else %}<p>Für {{ leser.name }} gibt es noch keinen Link.</p>{% endif %}
+</section>
+<section class="karte" aria-labelledby="t-aendern">
+  <h2 id="t-aendern">Gerät verloren oder nicht mehr nötig?</h2>
+  <p class="leise">Mit einem neuen Link gilt der alte sofort nicht mehr. Jedes Gerät von {{ leser.name }} braucht dann den neuen.</p>
+  <form method="post" action="/einstellungen/ansehen/{{ baustein.kennung }}/{{ leser.id }}/erneuern" class="knopfleiste">
+    <button class="knopf" type="submit">Neuen Link erzeugen</button>
+    <button class="knopf" type="submit" formaction="/einstellungen/ansehen/{{ baustein.kennung }}/{{ leser.id }}/entfernen">Zugang entfernen</button>
+  </form>
+</section>
+{% endblock %}
