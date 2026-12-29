@@ -1,0 +1,5 @@
+# Kopie als <name>.caddy anlegen. Aus fotos wird https://fotos.<Domain>
+@fotos host fotos.{$DOMAIN}
+handle @fotos {
+	reverse_proxy immich.example:2283
+}

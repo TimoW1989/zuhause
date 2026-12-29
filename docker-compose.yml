@@ -38,6 +38,7 @@ services:
       - "80:80"
       - "443:443"
     volumes:
+      - ./https/weitere:/etc/caddy/weitere:ro
       - zertifikate:/data
       - caddy:/config
 

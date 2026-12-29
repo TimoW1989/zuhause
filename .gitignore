@@ -24,3 +24,5 @@ https.env
 docker-compose.override.yml
 https.env.*
 !https.env.example
+# Welche Dienste es im Haus gibt, bleibt auf dem Server
+https/weitere/*.caddy

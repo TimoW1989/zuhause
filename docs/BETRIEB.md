@@ -23,6 +23,14 @@ Ohne offene Ports: Caddy weist die Domain über einen DNS-Eintrag nach. Die Vorl
 
 Alle Namen teilen sich ein Sammelzertifikat, in den öffentlichen Zertifikatslisten steht deshalb nur `*.<Domain>`.
 
+### Weitere Dienste
+
+Auch andere Dienste im Heimnetz bekommen so einen Namen mit Zertifikat: `https/weitere/beispiel.caddy.example` als `<name>.caddy` kopieren, Name und Ziel anpassen, `docker compose --profile https restart https`. Diese Dateien bleiben auf dem Server. Jeder Dienst braucht weiter seine eigene Anmeldung, „Zuhause“ schützt ihn nicht mit.
+
+- **Home Assistant:** unter Einstellungen, System, Netzwerk, HTTP-Server „X-Forwarded-For vertrauen“ einschalten und die Adresse des Servers als vertrauenswürdigen Proxy eintragen.
+- **Paperless-ngx:** `PAPERLESS_URL` auf den neuen Namen setzen, die alte Adresse bei Bedarf in `PAPERLESS_CSRF_TRUSTED_ORIGINS`.
+- **Immich:** nichts nötig.
+
 ## Bausteine
 
 Ein Baustein ist ein eigenes Python-Paket, das mit in „Zuhause“ läuft, unter eigener Adresse und mit derselben Anmeldung. So kann ein Teil privat bleiben, der nur zu einem Haushalt passt. Was er liefern muss, steht in `app/bausteine.py`, ein kleines Beispiel in `tests/beispiel/`.

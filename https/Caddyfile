@@ -11,6 +11,9 @@
 		reverse_proxy zuhause:8000
 	}
 
+	# Weitere Dienste im Haus, eine Datei je Dienst, siehe docs/BETRIEB.md
+	import weitere/*.caddy
+
 	# Unbekannte Namen bekommen keine Antwort
 	handle {
 		abort
