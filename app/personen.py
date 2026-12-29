@@ -150,6 +150,14 @@ def anlegen(
     return holen(con, cur.lastrowid)
 
 
+def umbenennen(con: sqlite3.Connection, p: Person, name: str) -> None:
+    """Nur die Schreibweise: Über den Namen findet die Nebenkosten-App den Zugang wieder."""
+    name = " ".join(name.split())
+    if schluessel(name) != schluessel(p.name):
+        raise PersonenFehler("Ändern lässt sich nur die Schreibweise, zum Beispiel groß und klein.")
+    con.execute("UPDATE person SET name = ? WHERE id = ?", (name, p.id))
+
+
 def passwort_setzen(con: sqlite3.Connection, p: Person, passwort: str, wiederholung: str) -> Person:
     """Neues Passwort; alle bisherigen Anmeldungen dieser Person enden damit."""
     _passwort_pruefen(passwort, wiederholung, p.name)

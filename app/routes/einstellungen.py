@@ -147,6 +147,18 @@ def zugang_seite(request: Request):
     return _seite(request, "zugang", fehler=None)
 
 
+@router.post("/zugang/name")
+def umbenennen(request: Request, name: str = Form(""), ich: Person = Depends(angemeldet)):
+    try:
+        with request.app.state.db.schreiben() as con:
+            personen.umbenennen(con, ich, name)
+    except PersonenFehler as f:
+        hinweis(request, str(f), "fehler")
+    else:
+        hinweis(request, "Name gespeichert.")
+    return _zur("zugang")
+
+
 @router.post("/zugang")
 def passwort_setzen(
     request: Request,

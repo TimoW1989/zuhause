@@ -21,3 +21,5 @@ __pycache__/
 htmlcov/
 test-results/
 https.env
+https.env.*
+!https.env.example

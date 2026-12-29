@@ -1,6 +1,13 @@
 {% extends "einstellungen/rahmen.html" %}
 {% import "teile/makros.html" as m %}
 {% block seite %}
+<section class="karte" aria-labelledby="t-name">
+  <h2 id="t-name">Name</h2>
+  <form method="post" action="/einstellungen/zugang/name" class="formular">
+    {{ m.feld("name", "Schreibweise in der Begrüßung", person.name) }}
+    <div><button class="knopf" type="submit">Name speichern</button></div>
+  </form>
+</section>
 <section class="karte" aria-labelledby="t-pw">
   <h2 id="t-pw">Passwort ändern</h2>
   <form method="post" action="/einstellungen/zugang" class="formular">

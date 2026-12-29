@@ -16,10 +16,12 @@ Danach `http://<Server>:8400` öffnen und dem [Assistenten](EINRICHTUNG.md) folg
 
 Ohne offene Ports: Caddy weist die Domain über einen DNS-Eintrag nach. Die Vorlage nutzt Cloudflare.
 
-1. In der DNS-Verwaltung `zuhause.<Domain>` und `nebenkosten.<Domain>` als A-Eintrag auf die Heimnetz-Adresse des Servers zeigen lassen, ohne Proxy. Löst der Router die Namen nicht auf, dort eine Ausnahme vom DNS-Rebind-Schutz eintragen.
-2. `cp https.env.example https.env && chmod 600 https.env`, Domain und Token eintragen.
-3. In `.env` `HTTPS=1` setzen. Danach geht die Anmeldung nur noch über die HTTPS-Adresse.
+1. In der DNS-Verwaltung einen A-Eintrag `*` auf die Heimnetz-Adresse des Servers anlegen, ohne Proxy. Im Router die Domain vom DNS-Rebind-Schutz ausnehmen.
+2. `cp https.env.example https.env && chmod 600 https.env` und `DOMAIN` eintragen. Den Token fragt `bash https/token.sh` verdeckt ab und prüft ihn.
+3. In `.env` `HTTPS=1` und `BIND=127.0.0.1` setzen. Danach geht es nur noch über `https://zuhause.<Domain>`.
 4. `docker compose --profile https up -d --build`
+
+Alle Namen teilen sich ein Sammelzertifikat, in den öffentlichen Zertifikatslisten steht deshalb nur `*.<Domain>`.
 
 ## Mit der Nebenkosten-App verbinden
 

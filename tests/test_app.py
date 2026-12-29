@@ -222,6 +222,14 @@ def test_eigenes_passwort_aendern_meldet_andere_geraete_ab(c, app):
     assert "Andere Geräte sind abgemeldet" in c.get("/einstellungen/zugang").text
 
 
+def test_schreibweise_des_namens(c):
+    c.post("/einstellungen/zugang/name", data={"name": " ALEX "})
+    assert "ALEX</h1>" in c.get("/").text
+    c.post("/einstellungen/zugang/name", data={"name": "Kim"})
+    assert "nur die Schreibweise" in c.get("/einstellungen/zugang").text
+    assert "ALEX</h1>" in c.get("/").text
+
+
 def test_notweg_auf_dem_server(c, monkeypatch, capsys, tmp_path):
     monkeypatch.setenv("SECRET_KEY", SCHLUESSEL)
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
