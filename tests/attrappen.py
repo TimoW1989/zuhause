@@ -1,4 +1,4 @@
-"""Nachgebaute Gegenstellen: Home Assistant, Immich, Open-Meteo und ein Sprachmodell."""
+"""Nachgebaute Gegenstellen: Home Assistant, Immich, Paperless, Open-Meteo und ein Sprachmodell."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ import time as uhr
 from datetime import UTC, date, datetime, time, timedelta
 
 import httpx
+
+from tests.attrappe_paperless import Paperless
 
 HA = "http://ha.example:8123"
 IMMICH = "http://immich.example:2283"
@@ -58,6 +60,7 @@ class Attrappen(httpx.MockTransport):
         self.antworten: dict[str, httpx.Response] = {}
         self.erinnerungen = True
         self.wolken = 5
+        self.paperless = Paperless(self.heute, TOKEN)
         self.modell_dauer = 0.0
         # Ersetzt der Reihe nach, was das Sprachmodell sagt: Text oder fertige Antwort
         self.modell_antworten: list[str | httpx.Response] = []
@@ -71,6 +74,7 @@ class Attrappen(httpx.MockTransport):
         teil = {
             "ha.example": self._ha,
             "immich.example": self._immich,
+            "paperless.example": self.paperless.antwort,
             "api.open-meteo.com": self._wetter,
             "modell.example": self._modell,
         }

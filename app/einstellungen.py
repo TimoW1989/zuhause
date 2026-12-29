@@ -44,6 +44,14 @@ class Bereich:
 BEREICHE = (
     Bereich("termine", "Müllabfuhr und Termine", "Kalender aus Home Assistant", "homeassistant"),
     Bereich(
+        "dokumente",
+        "Dokumente",
+        "neue Post aus Paperless einordnen, Fristen und die Steuermappe",
+        "paperless",
+        symbol="dokument",
+        kachel="rechts",
+    ),
+    Bereich(
         "lernen",
         "Lernen",
         "zehn Minuten am Tag, Themen frei wählbar; ein Sprachmodell ist möglich, aber nicht nötig",

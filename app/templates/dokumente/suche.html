@@ -1,0 +1,15 @@
+{% extends "dokumente/rahmen.html" %}
+{% block ueberschrift %}Suche{% endblock %}
+{% block seite %}
+{{ f.suchfeld(q) }}
+{{ m.fehlermeldung(fehler) }}
+{% if treffer %}<section class="karte" aria-labelledby="t-treffer">
+  <h2 id="t-treffer">{{ "Nichts gefunden" if not treffer.gesamt else "Ein Treffer" if treffer.gesamt == 1 else treffer.gesamt ~ " Treffer" }}</h2>
+  {% if treffer.gesamt %}<ul class="punkte">{% for x, stelle in treffer.treffer %}<li><span class="text"><a href="/dokumente/{{ x.id }}">{{ x.titel }}</a><span class="leise klein">{% if x.absender %}{{ x.absender }}, {% endif %}{{ tag(x.datum) }}</span>{% if stelle %}<span class="stelle klein">{{ stelle }}</span>{% endif %}</span>{% if eintraege[x.id] and eintraege[x.id].bereich %}<span class="marke">{{ eintraege[x.id].bereich_name }}</span>{% endif %}</li>{% endfor %}</ul>
+  {% else %}<p class="leise">Versuche ein kürzeres Wort oder den Anfang mit einem Stern, zum Beispiel „Versich*“.</p>{% endif %}
+  {% if weiter %}<p class="abstand"><a class="knopf" href="{{ weiter }}">Weitere Treffer</a></p>{% endif %}
+</section>
+{% elif hier %}<section class="karte" aria-labelledby="t-hier"><h2 id="t-hier">Aus dem Eingeordneten</h2>
+  <ul class="punkte">{% for e in hier %}<li><span class="text"><a href="/dokumente/{{ e.id }}">{{ e.titel }}</a><span class="leise klein">{% if e.absender %}{{ e.absender }}, {% endif %}{{ tag(e.datum) }}</span></span></li>{% endfor %}</ul></section>
+{% elif not fehler %}<p class="leise">Sucht in Titel und Text aller Dokumente, auch in denen, die noch nicht eingeordnet sind.</p>{% endif %}
+{% endblock %}

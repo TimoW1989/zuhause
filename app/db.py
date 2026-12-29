@@ -91,6 +91,38 @@ MIGRATIONEN = (
     );
     CREATE TABLE lernen_anfragen (monat TEXT PRIMARY KEY, anzahl INTEGER NOT NULL);
     """,
+    # Dokumente
+    """
+    CREATE TABLE dokumente_dokument (
+        id INTEGER PRIMARY KEY,  -- Nummer in Paperless
+        titel TEXT NOT NULL,
+        absender TEXT NOT NULL,
+        datum TEXT NOT NULL,
+        bereich TEXT NOT NULL,  -- leer: angesehen, nichts zu tun
+        thema TEXT NOT NULL,  -- leer: nicht für die Steuer
+        jahr INTEGER,
+        betrag INTEGER,  -- Cent, von einem Menschen bestätigt
+        frist TEXT,  -- ebenso
+        art TEXT NOT NULL,
+        erledigt TEXT,
+        CHECK (thema = '' OR jahr IS NOT NULL)
+    );
+    CREATE INDEX dokumente_dokument_bereich ON dokumente_dokument (bereich, datum);
+    CREATE INDEX dokumente_dokument_frist ON dokumente_dokument (frist);
+    CREATE TABLE dokumente_regel (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        feld TEXT NOT NULL,
+        enthaelt TEXT NOT NULL,
+        bereich TEXT NOT NULL,
+        thema TEXT NOT NULL
+    );
+    CREATE TABLE dokumente_abgehakt (  -- fehlt in der Steuermappe zu Recht
+        jahr INTEGER NOT NULL,
+        thema TEXT NOT NULL,
+        absender TEXT NOT NULL,
+        PRIMARY KEY (jahr, thema, absender)
+    );
+    """,
 )
 
 

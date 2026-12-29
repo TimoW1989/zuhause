@@ -10,6 +10,7 @@
     {{ m.feld("adresse", "Adresse", eingabe if betroffen == d else adresse or ("https://openrouter.ai/api/v1" if d == "sprachmodell" else ""), kennung=d ~ "-adresse") }}
     {{ m.feld("schluessel", was, art="password", auto="off", hilfe=("Gespeichert. Nur ausfüllen, wenn er sich ändert." if adresse else hilfe), pflicht=not adresse, kennung=d ~ "-schluessel") }}
     {% if d == "sprachmodell" %}{{ m.feld("modell", "Modellname", modell, hilfe="Genau so, wie ihn der Anbieter nennt, bei OpenRouter in der Form anbieter/modell.", kennung="sprachmodell-modell") }}{% endif %}
+    {% if d == "paperless" %}{{ m.feld("link", "Adresse für Links (freiwillig)", link, pflicht=false, hilfe="Nur nötig, wenn eure Geräte Paperless unter einer anderen Adresse öffnen als dieser Server.", kennung="paperless-link") }}{% endif %}
     <div class="knopfleiste"><button class="knopf{{ ' knopf-haupt' if not adresse }}" type="submit">Prüfen und speichern</button>
     {% if adresse %}<button class="knopf" type="submit" formaction="/einstellungen/verbindungen/{{ d }}/trennen" formnovalidate>Trennen</button>{% endif %}</div>
   </form>

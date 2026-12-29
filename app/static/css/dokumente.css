@@ -1,0 +1,78 @@
+/* Dokumente */
+.tippen { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.abstand-klein { margin-top: 0.75rem; }
+.zahl { flex: none; font-weight: 600; white-space: nowrap; }
+.zeile { display: block; }
+h1, .punkte .text, .meldung, .wahl > span { overflow-wrap: anywhere; }
+.meldung .knopf { height: auto; padding-block: 0.4rem; text-align: left; }
+/* Die ganze Zeile ist zum Tippen da */
+.punkte .text > a:first-child { padding: 0.65rem 0; }
+.punkte > li:has(.text > a:first-child) { padding: 0.15rem 0; }
+.punkte .text > a:first-child + .klein { display: block; margin: -0.5rem 0 0.6rem; }
+
+.suchfeld { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; max-width: 40rem; }
+.stelle { display: block; margin-top: 0.2rem; color: var(--farbe-text-leise); font-size: 0.875rem; overflow-wrap: anywhere; }
+.stelle mark { padding: 0 0.2em; border-radius: 4px; background: var(--farbe-warnung-leise); color: var(--farbe-text); font-weight: 600; }
+
+/* Neu eingegangen */
+.post { display: grid; margin: 0; padding: 0; list-style: none; }
+.post > li { display: grid; grid-template-columns: 5.25rem minmax(0, 1fr); gap: 0.75rem 1rem; padding: 1rem 0; border-top: 1px solid var(--farbe-rahmen); }
+form + .post { margin-top: 1rem; }
+.vorschau img { display: block; width: 100%; height: 7rem; border: 1px solid var(--farbe-rahmen); border-radius: 6px; background: var(--farbe-flaeche-2); object-fit: cover; object-position: top; }
+.post-text { display: grid; align-content: start; gap: 0.5rem; }
+.post-titel { display: block; color: inherit; font-weight: 600; overflow-wrap: anywhere; }
+.fund { font-size: 0.9375rem; }
+.fund span { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 8px; background: var(--farbe-warnung-leise); }
+.griffe { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: 0.5rem; }
+.griffe details { flex: 1 0 100%; }
+.griffe .symbol { width: 1.1rem; height: 1.1rem; }
+.zeitraum { border-top: 1px solid var(--farbe-rahmen); }
+
+.chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.5rem; }
+fieldset .chips { margin-top: 0.5rem; }
+.chip { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; padding: 0.4rem 0.75rem; border: 1px solid var(--farbe-eingabe-rahmen); border-radius: 10px; cursor: pointer; }
+.chip:has(:checked) { border-color: var(--farbe-akzent); background: var(--farbe-akzent-leise); font-weight: 600; }
+.chip input { width: 1.1rem; height: 1.1rem; }
+
+p + .punkte, p + .wahl { margin-top: 0.75rem; }
+.punkte + p { margin-top: 0.75rem; }
+
+/* Unterlagen */
+.unterlagen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem 1rem; margin: 0; padding: 0; list-style: none; }
+.unterlagen a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.625rem; align-items: center; min-height: 3.25rem; color: inherit; font-weight: 500; text-decoration: none; }
+.unterlagen a:hover span:nth-child(2) { text-decoration: underline; }
+.jahr > summary { display: flex; align-items: center; justify-content: space-between; color: inherit; }
+.jahr > summary h2 { margin: 0; }
+.jahr > summary::before { content: "›"; margin-right: 0.6rem; color: var(--farbe-text-leise); font-size: 1.4rem; line-height: 1; }
+.jahr[open] > summary::before { transform: rotate(90deg); }
+.jahr > summary h2 { flex: 1; }
+
+/* Ein Dokument */
+.blatt { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.blatt-bild { display: grid; gap: 1rem; padding: 0.875rem; }
+.blatt-bild img { display: block; width: 100%; max-height: 34rem; border-radius: 8px; background: var(--farbe-flaeche-2); object-fit: contain; }
+.frist-karte { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; background: var(--farbe-warnung-leise); }
+.steuer-paar { grid-template-columns: minmax(0, 1fr) 7rem; }
+fieldset > details > .feld, fieldset > details > .paar { padding-bottom: 0.5rem; }
+input[type="file"] { padding: 0.55rem 0.75rem; }
+.loeschen { max-width: 34rem; }
+
+/* Steuermappe */
+.jahre { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.jahre a { display: flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border-radius: 10px; color: var(--farbe-text-leise); font-weight: 600; text-decoration: none; }
+.jahre a[aria-current] { background: var(--farbe-akzent-leise); color: var(--farbe-text); }
+.marke-offen { background: var(--farbe-warnung-leise); color: var(--farbe-warnung); }
+
+@media (max-width: 1023px) {
+  .blatt { grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); gap: 1.125rem; }
+  .unterlagen { gap: 0.25rem 0.75rem; }
+  .unterlagen a { gap: 0.5rem; font-size: 0.9375rem; }
+  .unterlagen .zeichen { width: 2rem; height: 2rem; }
+}
+@media (max-width: 640px) {
+  .blatt { grid-template-columns: minmax(0, 1fr); }
+  .blatt-bild { grid-template-columns: 6rem minmax(0, 1fr); align-items: center; }
+  .blatt-bild img { height: 8rem; object-fit: cover; object-position: top; }
+  .chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .unter-kopf .kopfzeile { gap: 0.75rem; }
+}

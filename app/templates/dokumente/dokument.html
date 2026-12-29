@@ -1,0 +1,44 @@
+{% extends "dokumente/rahmen.html" %}
+{% block ueberschrift %}{{ dok.titel }}{% endblock %}
+{% block unter %}<p class="leise">{% if dok.absender %}{{ dok.absender }}, {% endif %}{{ tag(dok.datum) }}</p>{% endblock %}
+{% block seite %}
+{{ m.fehlermeldung(fehler) }}
+{% if paperless_fehler and paperless_fehler != fehler %}<p class="meldung meldung-warnung">{{ paperless_fehler }}{% if e %} Ändern geht trotzdem.{% endif %}</p>{% endif %}
+{% if fort %}<p class="meldung meldung-warnung">Dieses Dokument gibt es in Paperless nicht mehr.</p>{% endif %}
+{% if e and e.frist %}<section class="karte frist-karte"><div><h2>{{ arten[e.art] }}{% if e.betrag %}: {{ euro(e.betrag) }}{% endif %}</h2><p>{% if e.erledigt %}Erledigt{% else %}{% set text = wann(e.frist) %}{{ text[0] | upper }}{{ text[1:] }}{% endif %}</p></div>{% if not e.erledigt %}<form method="post" action="/dokumente/{{ dok.id }}/erledigt"><button class="knopf knopf-haupt" type="submit">Erledigt</button></form>{% endif %}</section>{% endif %}
+<div class="blatt">
+  <div class="karte blatt-bild">
+    {% if not fort and not paperless_fehler %}{% if oeffnen %}<a href="{{ oeffnen }}" rel="noreferrer" tabindex="-1" aria-hidden="true">{% endif %}<img src="/dokumente/{{ dok.id }}/bild" alt="Vorschau der ersten Seite">{% if oeffnen %}</a>{% endif %}{% endif %}
+    {% if oeffnen %}<a class="knopf" href="{{ oeffnen }}" rel="noreferrer">In Paperless öffnen</a>{% endif %}
+  </div>
+  <div class="stapel">
+  <form class="karte" method="post" action="/dokumente/{{ dok.id }}"><div class="formular">
+    {% if regel %}<p class="leise klein">Vorausgefüllt nach der Regel: {{ regel.text }}.</p>{% endif %}
+    {{ f.bereich_wahl(bereiche, w.bereich, true) }}
+    <fieldset><legend>Frist</legend>
+      <label class="wahl"><input type="radio" name="frist_wahl" value=""{% if not w.frist_wahl %} checked{% endif %}><span>Keine Frist</span></label>
+      {% for wert, t, art, fund in fristen %}<label class="wahl"><input type="radio" name="frist_wahl" value="{{ wert }}"{% if w.frist_wahl == wert %} checked{% endif %}><span><strong>{{ arten[art] }} bis {{ tag(t) }}</strong>{% if t < heute %} <span class="leise">(vorbei)</span>{% endif %}{% if fund %}{% if fund.gerechnet %}<span class="leise klein zeile">gerechnet ab dem Datum des Dokuments</span>{% endif %}{{ f.stelle(fund.stelle) }}{% else %}<span class="leise klein zeile">eingetragen</span>{% endif %}</span></label>
+      {% endfor %}
+      <details{% if w.frist %} open{% endif %}><summary>{{ "Andere Frist" if fristen else "Frist eintragen" }}</summary><div class="paar">
+        <div class="feld"><label for="frist">Bis</label><input id="frist" name="frist" type="date" value="{{ w.frist }}"></div>
+        <div class="feld"><label for="art">Zu tun</label><select id="art" name="art">{% for k, n in arten.items() %}<option value="{{ k }}"{% if k == (w.art or "zahlen") %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+      </div></details>
+      {% if e and e.frist %}<label class="wahl"><input type="checkbox" name="erledigt" value="1"{% if w.erledigt %} checked{% endif %}><span>Frist ist erledigt</span></label>{% endif %}
+    </fieldset>
+    <fieldset><legend>Betrag</legend>
+      <label class="wahl"><input type="radio" name="betrag_wahl" value=""{% if not w.betrag_wahl %} checked{% endif %}><span>Keinen Betrag merken</span></label>
+      {% for wert, text, stelle in betraege %}<label class="wahl"><input type="radio" name="betrag_wahl" value="{{ wert }}"{% if w.betrag_wahl == wert %} checked{% endif %}><span><strong>{{ text }}</strong>{% if stelle %}{{ f.stelle(stelle) }}{% else %}<span class="leise klein zeile">eingetragen</span>{% endif %}</span></label>
+      {% endfor %}
+      <details{% if w.betrag %} open{% endif %}><summary>{{ "Anderer Betrag" if betraege else "Betrag eintragen" }}</summary>
+        <div class="feld"><label for="betrag">Betrag in Euro</label><input id="betrag" name="betrag" inputmode="decimal" value="{{ w.betrag }}" autocomplete="off" placeholder="84,50"></div>
+      </details>
+    </fieldset>
+    <div class="paar steuer-paar">{{ f.thema_wahl(themen, w.thema) }}
+      <div class="feld"><label for="jahr">Steuerjahr</label><input id="jahr" name="jahr" inputmode="numeric" value="{{ w.jahr }}" autocomplete="off"></div></div>
+    {% if dok.absender %}<label class="wahl"><input type="checkbox" name="immer" value="1"{% if w.immer %} checked{% endif %}><span>Bereich und Steuerthema immer so für {{ dok.absender }}</span></label>{% endif %}
+    <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button>{% if not e %}<button class="knopf" type="submit" name="weiter" value="1">Speichern und nächstes</button>{% endif %}</div>
+  </div></form>
+  {% if e %}<details class="loeschen"><summary>Zuordnung löschen</summary><p>Bereich, Frist und Betrag gehen verloren. Das Dokument bleibt in Paperless.</p><form class="abstand-klein" method="post" action="/dokumente/{{ dok.id }}/vergessen"><button class="knopf" type="submit">Zuordnung löschen</button></form></details>{% endif %}
+  </div>
+</div>
+{% endblock %}

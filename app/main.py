@@ -111,9 +111,9 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
             con.execute("SELECT 1 FROM person LIMIT 1")
         return {"status": "ok"}
 
-    from app.routes import anmeldung, astro, einstellungen, lernen, start
+    from app.routes import anmeldung, astro, dokumente, einstellungen, lernen, start
 
-    for modul in (anmeldung, start, lernen, astro, einstellungen):
+    for modul in (anmeldung, start, dokumente, lernen, astro, einstellungen):
         app.include_router(modul.router)
     for b in app.state.bausteine:
         app.add_route(b.basis, RedirectResponse(f"{b.basis}/", 303))

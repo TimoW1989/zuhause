@@ -1,0 +1,9 @@
+{% extends "dokumente/rahmen.html" %}
+{% block ueberschrift %}{{ name }}{% endblock %}
+{% block seite %}
+{% for jahr, liste in jahre.items() %}<details class="karte jahr"{% if loop.first %} open{% endif %}><summary><h2>{{ jahr }}</h2><span class="leise klein">{{ liste | length }} {{ "Dokument" if liste | length == 1 else "Dokumente" }}</span></summary>
+  <ul class="punkte">{% for e in liste %}<li><span class="text"><a href="/dokumente/{{ e.id }}">{{ e.titel }}</a><span class="leise klein">{% if e.absender %}{{ e.absender }}, {% endif %}{{ tag(e.datum) }}</span></span>{% if e.betrag %}<span class="zahl">{{ euro(e.betrag) }}</span>{% endif %}</li>{% endfor %}</ul>
+</details>
+{% else %}<section class="karte"><h2>Noch nichts hier</h2><p class="leise">{{ "Hier steht, was ihr mit „Nichts zu tun“ abgelegt habt." if bereich == "ohne" else "Ordne neue Post ein oder lass eine Regel sortieren, was schon da ist." }}</p>
+  <div class="knopfleiste"><a class="knopf" href="/dokumente">Neue Post</a><a class="knopf" href="/dokumente/regeln">Regel anlegen</a></div></section>{% endfor %}
+{% endblock %}

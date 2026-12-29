@@ -25,7 +25,7 @@ Eine Startseite für den Haushalt, nutzbar auf Handy, iPad und PC, auch als Star
 2. **Astro und Energie (gebaut):** Bewertung der Nacht, beste Stunden, Mond, Objekte passend zum Teleskop, Wochenblick, Nachricht aufs Handy; Kachel mit Sonne, Haus, Akku und Netz
 3. **Haushalt:** Putzplan, Wartung, Auto, Geräte, Erinnerungen, Einkaufsliste, Kalender
 4. **Lernen (gebaut):** zehn Minuten am Tag, Themen frei wählbar, zwei Startpläne, auf Wunsch Inhalte vom Sprachmodell
-5. **Dokumente:** Zuordnung des Bestands, Unterlagen je Bereich, Steuermappe
+5. **Dokumente (gebaut):** neue Post aus Paperless einordnen, Regeln, Fristen und Beträge bestätigen, Unterlagen je Bereich, Steuermappe
 6. **Finanzen:** Jahresplan mit Rücklage, Verträge und Fristen, Sparziele, Kredit, Vermögen
 7. **Hausprojekte:** Ideen, Kosten, Schritte
 8. **Suche** über alle Bereiche
@@ -43,6 +43,12 @@ Sie passen nur zu einem bestimmten Haus und liegen deshalb in einem eigenen, pri
 ## Lernen
 
 Themen und Lernstand gehören einer Person. „Steht an“ und die Suche kennen die angemeldete Person nicht, deshalb hat Lernen eine eigene Kachel und liefert dort nichts. Bekommt die Suche die Person mit, gehören Themen, Lektionen und Karten hinein.
+
+## Dokumente
+
+Alles bleibt in Paperless, „Zuhause“ merkt sich nur Nummer, Titel, Absender, Datum und was ein Mensch bestätigt hat. Beträge und Fristen findet `app/fundstellen.py` mit festen Mustern, sie sind Vorschläge mit Textstelle. Regeln schlagen Bereich und Steuerthema vor, abgelegt wird erst mit einem Tipp.
+
+`suche.QUELLEN` durchsucht nur Titel und Absender des Eingeordneten, ohne Netz. Der Volltext läuft über Paperless und steht unter `/dokumente/suche?q=…`.
 
 ## Aus Stufe 1 noch offen
 

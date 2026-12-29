@@ -1,0 +1,4 @@
+<section class="karte" aria-live="polite"{% if nachsehen %} hx-get="{{ nachsehen }}" hx-trigger="load delay:3s" hx-swap="outerHTML"{% endif %}>
+  <h2>Hochgeladen</h2>
+  <ul class="punkte">{% for a in auftraege %}<li><span class="text"><span>{{ {"laeuft": "Paperless liest das Dokument ein", "fertig": "Angekommen", "doppelt": "Das gibt es in Paperless schon", "fehler": "Paperless konnte die Datei nicht einlesen"}.get(a.stand, "Geschickt, der Stand lässt sich gerade nicht abfragen") }}</span>{% if a.stand == "laeuft" %}<span class="leise klein">Das dauert meist unter einer Minute. Du musst nicht warten, es steht danach unter „Neu eingegangen“.</span>{% endif %}</span>{% if a.nr %}<a class="knopf" href="/dokumente/{{ a.nr }}">{{ "Einordnen" if a.stand == "fertig" else "Ansehen" }}</a>{% endif %}</li>{% endfor %}</ul>
+</section>
