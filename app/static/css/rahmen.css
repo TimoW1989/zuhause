@@ -55,6 +55,13 @@
   stroke-linejoin: round;
 }
 
+.zuhause-punkte .nur-klein { display: none; }
+
+@media screen and (max-width: 1279px) {
+  .zuhause-punkte .nur-klein { display: list-item; }
+  .zuhause-punkte .nur-gross { display: none; }
+}
+
 @media screen and (max-width: 1023px) {
   body.mit-menue { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
   .zuhause-menue {

@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 
-from app import einstellungen, energie
+from app import anstehend, einstellungen, energie
 from app.config import TZ
 from app.dienste import homeassistant, immich
 from app.dienste.abruf import DienstFehler
@@ -61,10 +61,26 @@ def start(request: Request):
         gruss=_gruss(jetzt.hour),
         datum=f"{WOCHENTAGE[jetzt.weekday()]}, {jetzt.day}. {MONATE[jetzt.month - 1]} {jetzt.year}",
         aktive=aktive,
+        steht_an=any(k in aktive for k in anstehend.QUELLEN),
+        kacheln=[b for b in einstellungen.BEREICHE if b.kachel and b.kennung in aktive],
         bausteine=[b for b in request.app.state.bausteine if b.kennung in aktive],
         links=links,
         pfad="/",
     )
+
+
+@router.get("/mehr")
+def mehr(request: Request):
+    return render(request, "mehr.html", pfad="/mehr")
+
+
+@router.get("/teile/anstehend")
+def anstehend_teil(request: Request):
+    tag = heute()
+    with request.app.state.db.lesen() as con:
+        aktive = einstellungen.aktive_bereiche(con, request.app.state.bereiche)
+        punkte = anstehend.alle(con, tag, aktive)
+    return render(request, "teile/anstehend.html", punkte=punkte, heute=tag)
 
 
 def muellhinweise(termine, kalender: str, tag) -> list[dict]:

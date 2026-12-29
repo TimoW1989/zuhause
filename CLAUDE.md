@@ -11,5 +11,5 @@ Persönliches Haushalts-Dashboard: FastAPI, Jinja2, htmx, SQLite, ein Docker-Con
 - Nie `--no-verify`. Auf `main` nur über einen Branch mit grüner Prüfung.
 - Jede neue Seite kommt in `SEITEN` von `e2e/test_groessen.py` und muss auf Handy, iPad und PC passen, hell und dunkel.
 - Ein Bereich kommt nur hinein, wenn er sich selbst füllt oder einen festen Anlass hat.
-- Neue Oberflächen erst als Entwurf zeigen, dann bauen.
+- Ein neuer Bereich steht in `einstellungen.BEREICHE` (Menü, Kachel) und liefert Fälliges in `app/anstehend.py` und Treffer in `app/suche.py`. Sein Stil liegt in `app/static/css/<bereich>.css`.
 - Oberfläche, Doku und Commits auf Deutsch.

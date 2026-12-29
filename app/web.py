@@ -108,17 +108,31 @@ def hinweis(request: Request, text: str, art: str = "ok") -> None:
     ]
 
 
+MENUE_KLEIN = 5  # so viele Punkte passen unten auf Handy und iPad
+
+
 def menue(aktive: list[str], bausteine) -> list[dict]:
-    """Die Bereiche im Menü; dieselbe Liste bekommt jeder Baustein mit."""
+    """Die Bereiche im Menü; dieselbe Liste bekommt jeder Baustein mit.
+
+    `klasse` „nur-gross“ fehlt auf kleinen Bildschirmen und steht dort unter „Mehr“.
+    """
     punkte = [{"name": "Start", "ziel": "/", "symbol": "haus"}]
     punkte += [
         {"name": b.name, "ziel": f"{b.basis}/", "symbol": b.symbol}
         for b in bausteine
         if b.kennung in aktive
     ]
-    if "astro" in aktive:
-        punkte.append({"name": "Astro", "ziel": "/astro", "symbol": "stern"})
-    return [*punkte, {"name": "Einstellungen", "ziel": "/einstellungen", "symbol": "regler"}]
+    punkte += [
+        {"name": b.name, "ziel": f"/{b.kennung}", "symbol": b.symbol}
+        for b in einstellungen.BEREICHE
+        if b.symbol and b.kennung in aktive
+    ]
+    punkte.append({"name": "Einstellungen", "ziel": "/einstellungen", "symbol": "regler"})
+    if len(punkte) <= MENUE_KLEIN:
+        return [{**p, "klasse": ""} for p in punkte]
+    fest = MENUE_KLEIN - 1
+    mehr = {"name": "Mehr", "ziel": "/mehr", "symbol": "mehr", "klasse": "nur-klein"}
+    return [{**p, "klasse": "" if i < fest else "nur-gross"} for i, p in enumerate(punkte)] + [mehr]
 
 
 def render(request: Request, vorlage: str, status_code: int = 200, **ctx):

@@ -261,3 +261,9 @@ progress::-moz-progress-bar { background: var(--farbe-balken); }
   .klar { font-size: 0.6875rem; }
   .zeichen-stern { display: none; }
 }
+
+/* Mehr */
+.kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+.kacheln a { display: grid; gap: 0.75rem; padding: 1.125rem; border: 1px solid var(--farbe-rahmen); border-radius: 12px; background: var(--farbe-flaeche); color: var(--farbe-text); font-weight: 600; text-decoration: none; }
+.kacheln a:hover { background: var(--farbe-flaeche-2); }
+.zeichen-warnung { background: var(--farbe-warnung-leise); color: var(--farbe-warnung); }

@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/static/css/tokens.css">
   <link rel="stylesheet" href="/static/css/rahmen.css">
   <link rel="stylesheet" href="/static/css/app.css">
+  {% block stil %}{% endblock %}
   <script src="/static/htmx.min.js" defer></script>
 </head>
 <body{% if menue and not einrichtung %} class="mit-menue"{% endif %}>
@@ -23,7 +24,7 @@
       <a class="zuhause-marke" href="/">Zuhause</a>
       <nav aria-label="Bereiche">
         <ul class="zuhause-punkte">
-          {% for m in menue %}<li><a href="{{ m.ziel }}"{% if m.ziel == pfad %} aria-current="page"{% endif %}>{{ symbol(m.symbol) }}<span>{{ m.name }}</span></a></li>
+          {% for m in menue %}<li{% if m.klasse %} class="{{ m.klasse }}"{% endif %}><a href="{{ m.ziel }}"{% if m.ziel == pfad %} aria-current="page"{% elif m.klasse == "nur-klein" and pfad in menue | selectattr("klasse", "eq", "nur-gross") | map(attribute="ziel") | list %} aria-current="true"{% endif %}>{{ symbol(m.symbol) }}<span>{{ m.name }}</span></a></li>
           {% endfor %}
         </ul>
       </nav>

@@ -35,12 +35,30 @@ class Bereich:
     name: str
     text: str
     dienst: str | None = None  # braucht diese Verbindung
+    symbol: str = ""  # mit eigener Seite `/<kennung>` und Menüpunkt
+    kachel: str = ""  # „links“ oder „rechts“ auf der Startseite, lädt `/teile/<kennung>`
+    takt: str = "15m"  # so oft lädt die Kachel neu
 
 
+# Die Reihenfolge gilt auch für Menü und Startseite
 BEREICHE = (
     Bereich("termine", "Müllabfuhr und Termine", "Kalender aus Home Assistant", "homeassistant"),
-    Bereich("astro", "Astro", "ob sich die Nacht zum Fotografieren lohnt"),
-    Bereich("energie", "Energie", "Solaranlage, Akku und Netz auf einen Blick", "homeassistant"),
+    Bereich(
+        "astro",
+        "Astro",
+        "ob sich die Nacht zum Fotografieren lohnt",
+        symbol="stern",
+        kachel="links",
+        takt="30m",
+    ),
+    Bereich(
+        "energie",
+        "Energie",
+        "Solaranlage, Akku und Netz auf einen Blick",
+        "homeassistant",
+        kachel="rechts",
+        takt="30s",
+    ),
     Bereich("foto", "Foto des Tages", "eine Erinnerung aus Immich", "immich"),
 )
 

@@ -21,6 +21,7 @@ GROESSEN = {
 }
 SEITEN = [
     "/",
+    "/mehr",
     "/astro",
     "/einstellungen/astro",
     "/einstellungen/personen",

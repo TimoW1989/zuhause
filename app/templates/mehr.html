@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block titel %}Mehr{% endblock %}
+{% block inhalt %}
+<h1>Mehr</h1>
+<ul class="kacheln">{% for m in menue if m.klasse != "nur-klein" and m.ziel != "/" %}<li><a href="{{ m.ziel }}"><span class="zeichen">{{ symbol(m.symbol) }}</span>{{ m.name }}</a></li>{% endfor %}</ul>
+{% endblock %}
