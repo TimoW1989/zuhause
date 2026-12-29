@@ -432,6 +432,15 @@ def dokumente(s):
     s.get_by_role("button", name="An Paperless schicken").click()
     expect(s.get_by_text("Angekommen")).to_be_visible()
     pruefen(s, "handy", "light", "dokumente-hochgeladen")
+    # die Rechnung nicht noch einmal eintippen: aus dem Dokument ins Projekt
+    s.goto("/dokumente/1")
+    s.get_by_text("Übernehmen in einen anderen Bereich").click()
+    pruefen(s, "handy", "light", "dokumente-uebernehmen")
+    s.get_by_role("listitem").filter(has_text="Bad renovieren").get_by_role(
+        "link", name="Rechnung"
+    ).click()
+    expect(s.get_by_label("Firma oder Laden")).to_have_value("Stadtwerke Beispiel")
+    expect(s.get_by_label("Betrag")).to_have_value("84,50")
 
 
 @pytest.fixture(scope="session")

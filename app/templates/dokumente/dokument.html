@@ -40,7 +40,7 @@
   </div></form>
   {% if weiter %}<details class="karte weiter"><summary>Übernehmen in einen anderen Bereich</summary>
     <p class="leise">Firma, Datum{{ ", Betrag" if e.betrag }} und der Link hierher sind dann schon eingetragen.</p>
-    <ul class="punkte">{% for name, ziel in weiter %}<li><a class="tippen" href="{{ ziel }}">{{ name }}</a></li>{% endfor %}</ul></details>{% endif %}
+    <ul class="punkte">{% for titel, wege in weiter %}<li class="umbruch"><span class="text">{{ titel }}</span><span class="knopfleiste">{% for name, ziel in wege %}<a class="knopf" href="{{ ziel }}">{{ name }}</a>{% endfor %}</span></li>{% endfor %}</ul></details>{% endif %}
   {% if e %}<details class="loeschen"><summary>Zuordnung löschen</summary><p>Bereich, Frist und Betrag gehen verloren. Das Dokument bleibt in Paperless.</p><form class="abstand-klein" method="post" action="/dokumente/{{ dok.id }}/vergessen"><button class="knopf" type="submit">Zuordnung löschen</button></form></details>{% endif %}
   </div>
 </div>

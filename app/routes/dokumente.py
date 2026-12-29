@@ -333,21 +333,25 @@ def _werte(e: d.Eintrag | None, regel: d.Regel | None, dok: Dok) -> dict:
     return {"bereich": "", "thema": "", "jahr": dok.datum.year, **vorschlag}
 
 
-def _weiter(request: Request, con, nr: int) -> list[tuple[str, str]]:
+def _weiter(request: Request, con, nr: int) -> list[tuple[str, list[tuple[str, str]]]]:
     """Wohin sich ein eingeordnetes Dokument übernehmen lässt, statt es dort neu einzutippen."""
     aktive = einstellungen.aktive_bereiche(con, request.app.state.bereiche)
     ziele = []
     if "projekte" in aktive:
         for p in projekte.alle(con, projekte.Projekt):
             if p.stand in ("geplant", "laeuft"):
-                ziele += [
-                    (f"Rechnung für „{p.name}“", f"/projekte/{p.id}/rechnungen/neu?dokument={nr}"),
-                    (f"Angebot für „{p.name}“", f"/projekte/{p.id}/angebote/neu?dokument={nr}"),
+                basis = f"/projekte/{p.id}"
+                wege = [
+                    ("Rechnung", f"{basis}/rechnungen/neu?dokument={nr}"),
+                    ("Angebot", f"{basis}/angebote/neu?dokument={nr}"),
                 ]
+                ziele.append((f"Projekt {p.name}", wege))
     if "haushalt" in aktive:
-        ziele.append(("Gerät mit Garantie", f"/haushalt/geraete/neu?dokument={nr}"))
+        wege = [("Gerät mit Garantie", f"/haushalt/geraete/neu?dokument={nr}")]
+        ziele.append(("Haushalt", wege))
     if "finanzen" in aktive:
-        ziele.append(("Vertrag oder feste Ausgabe", f"/finanzen/vertraege/neu?dokument={nr}"))
+        wege = [("Vertrag oder feste Ausgabe", f"/finanzen/vertraege/neu?dokument={nr}")]
+        ziele.append(("Finanzen", wege))
     return ziele
 
 
