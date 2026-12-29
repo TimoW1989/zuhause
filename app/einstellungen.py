@@ -34,7 +34,7 @@ class Bereich:
     kennung: str
     name: str
     text: str
-    dienst: str | None = None  # braucht diese Verbindung
+    dienst: str | None = None  # nutzt diese Verbindung
     symbol: str = ""  # mit eigener Seite `/<kennung>` und Menüpunkt
     kachel: str = ""  # „links“ oder „rechts“ auf der Startseite, lädt `/teile/<kennung>`
     takt: str = "15m"  # so oft lädt die Kachel neu
@@ -43,6 +43,14 @@ class Bereich:
 # Die Reihenfolge gilt auch für Menü und Startseite
 BEREICHE = (
     Bereich("termine", "Müllabfuhr und Termine", "Kalender aus Home Assistant", "homeassistant"),
+    Bereich(
+        "lernen",
+        "Lernen",
+        "zehn Minuten am Tag, Themen frei wählbar; ein Sprachmodell ist möglich, aber nicht nötig",
+        "sprachmodell",
+        symbol="buch",
+        kachel="rechts",
+    ),
     Bereich(
         "astro",
         "Astro",

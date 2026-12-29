@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% import "teile/makros.html" as m %}
+{% import "lernen/makros.html" as l with context %}
+{% block titel %}{{ "Thema bearbeiten" if thema else "Neues Thema" }}{% endblock %}
+{% block stil %}<link rel="stylesheet" href="/static/css/lernen.css">{% endblock %}
+{% block inhalt %}
+<div>{% if thema %}<a class="tippen" href="/lernen/themen/{{ thema.id }}">{{ thema.name }}</a>{% else %}<a class="tippen" href="/lernen">Lernen</a>{% endif %}
+<h1>{{ "Thema bearbeiten" if thema else "Neues Thema" }}</h1></div>
+{% if plaene %}<section class="karte" aria-labelledby="t-fertig"><h2 id="t-fertig">Fertige Startpläne</h2><ul class="punkte">{{ l.plaene(plaene) }}</ul></section>{% endif %}
+<form class="karte" method="post" action="{{ '/lernen/themen/' ~ thema.id ~ '/bearbeiten' if thema else '/lernen/themen' }}">
+  {% if not thema %}<h2>Eigenes Thema</h2>{% endif %}
+  <div class="formular">
+  {{ m.fehlermeldung(fehler) }}
+  {{ m.feld("name", "Thema", werte.name, hilfe="Je enger, desto besser, zum Beispiel „Brot mit Sauerteig“.") }}
+  {{ m.feld("ziel", "Was willst du danach können?", werte.ziel, hilfe="Ein Satz genügt.") }}
+  <div class="feld"><label for="vorwissen">Was kannst du schon?</label>
+    <select id="vorwissen" name="vorwissen">{% for k, n in vorwissen.items() %}<option value="{{ k }}"{% if k == werte.vorwissen %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+  {% if thema %}<label class="wahl"><input type="checkbox" name="pause" value="1"{% if werte.pause %} checked{% endif %}><span>Pausieren<br><span class="leise klein">Keine Lektionen und keine Wiederholungen aus diesem Thema.</span></span></label>
+  {% elif modell %}<label class="wahl"><input type="checkbox" name="erzeugen" value="1"{% if werte.erzeugen %} checked{% endif %}><span>Lernplan vom Sprachmodell schreiben lassen<br><span class="leise klein">Übermittelt werden nur Thema, Ziel, Vorwissen und später die Titel der Lektionen. Schreib hier nichts Persönliches hinein.</span></span></label>
+  {% else %}<p class="leise">Lektionen und Karten legst du danach selbst an. {% if person.verwalter %}Mit einem <a href="/einstellungen/verbindungen">Sprachmodell</a> entsteht der Lernplan von allein.{% else %}Mit einem Sprachmodell entsteht der Lernplan von allein. Verbinden kann es, wer „Zuhause“ verwaltet.{% endif %}</p>{% endif %}
+  <div><button class="knopf knopf-haupt" type="submit">{{ "Speichern" if thema else "Thema anlegen" }}</button></div>
+  </div>
+</form>
+{% if thema %}<section class="karte">{{ l.loeschen("/lernen/themen/" ~ thema.id ~ "/entfernen", "Alle Lektionen und Karten dieses Themas gehen verloren. Das lässt sich nicht rückgängig machen. Pausieren ist oft besser.", "Thema endgültig löschen", "Thema löschen") }}</section>{% endif %}
+{% endblock %}

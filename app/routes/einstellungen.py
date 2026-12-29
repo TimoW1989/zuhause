@@ -12,10 +12,10 @@ from starlette.background import BackgroundTasks
 from starlette.concurrency import run_in_threadpool
 
 from app import einstellungen as e
-from app import personen
+from app import lernauftrag, personen
 from app.astro import TELESKOPE, Ort
 from app.bausteine import Baustein
-from app.dienste import homeassistant, immich
+from app.dienste import homeassistant, immich, sprachmodell
 from app.dienste.abruf import DienstFehler
 from app.personen import Person, PersonenFehler
 from app.web import angemeldet, heute, hinweis, render, sitzung_beginnen, verwalter
@@ -43,6 +43,11 @@ DIENSTE = {
         "API-Schlüssel",
         "In Immich: Kontoeinstellungen, API-Schlüssel. Es reichen memory.read, asset.read "
         "und asset.view.",
+    ),
+    "sprachmodell": (
+        "Sprachmodell",
+        "API-Schlüssel",
+        "Beim Anbieter anlegen, am besten mit einem Ausgabenlimit. Bei OpenRouter unter „Keys“.",
     ),
 }
 
@@ -297,14 +302,18 @@ def bereiche_speichern(request: Request, bereich: list[str] = Form(default=[])):
 # --- Verbindungen ------------------------------------------------------------------------------
 
 
-def _pruefen(v: e.Verbindung, transport) -> None:
+def _pruefen(v: e.Verbindung, transport, modell: str) -> None:
     if v.dienst == "homeassistant":
         homeassistant.kalender(v, transport)
+    elif v.dienst == "sprachmodell":
+        sprachmodell.pruefen(v, modell, transport)
     else:
         immich.bild(v, immich.foto_des_tages(v, heute(), transport).kennung, transport)
 
 
-def _verbindungen(request: Request, status: int = 200, dienst: str = "", adresse="", fehler=None):
+def _verbindungen(
+    request: Request, status: int = 200, dienst: str = "", adresse="", fehler=None, modell=None
+):
     state = request.app.state
     with state.db.lesen() as con:
         aktive = e.aktive_bereiche(con, state.bereiche)
@@ -313,6 +322,8 @@ def _verbindungen(request: Request, status: int = 200, dienst: str = "", adresse
         stand = {d: e.verbindung(con, d, state.settings.secret_key) for d in noetig}
         muell, weitere = e.lesen(con, "kalender_muell", ""), e.lesen(con, "kalender", [])
         energie = e.lesen(con, "energie", None)
+        if modell is None:
+            modell = e.lesen(con, "sprachmodell_modell", "")
     kalender, sensoren, kalender_fehler = {}, {}, None
     if ha := stand.get("homeassistant"):
         try:
@@ -338,6 +349,7 @@ def _verbindungen(request: Request, status: int = 200, dienst: str = "", adresse
         weitere=weitere,
         betroffen=dienst,
         eingabe=adresse,
+        modell=modell,
         fehler=fehler,
     )
 
@@ -400,7 +412,11 @@ async def energie_speichern(request: Request):
 
 @router.post("/verbindungen/{dienst}", dependencies=[Depends(verwalter)])
 def verbindung_speichern(
-    request: Request, dienst: str, adresse: str = Form(""), schluessel: str = Form("")
+    request: Request,
+    dienst: str,
+    adresse: str = Form(""),
+    schluessel: str = Form(""),
+    modell: str = Form(""),
 ):
     if dienst not in DIENSTE:
         raise HTTPException(404)
@@ -409,13 +425,19 @@ def verbindung_speichern(
         alt = e.verbindung(con, dienst, state.settings.secret_key)
     try:
         v = e.verbindung_pruefen(alt, dienst, adresse, schluessel)
-        _pruefen(v, state.transport)
+        if dienst == "sprachmodell":
+            modell = sprachmodell.modell_pruefen(modell)
+            with state.db.schreiben() as con:
+                lernauftrag.zaehlen(con)
+        _pruefen(v, state.transport, modell)
     except (e.EingabeFehler, DienstFehler) as f:
-        return _verbindungen(request, 422, dienst, adresse[:500], str(f))
+        return _verbindungen(request, 422, dienst, adresse[:500], str(f), modell[:120] or None)
     with state.db.schreiben() as con:
         e.verbindung_speichern(con, v, state.settings.secret_key)
         if dienst == "immich":
             e.setzen(con, "foto", None)
+        if dienst == "sprachmodell":
+            e.setzen(con, "sprachmodell_modell", modell)
     hinweis(request, f"{DIENSTE[dienst][0]} ist verbunden.")
     return _verbindung_geaendert(request, dienst)
 

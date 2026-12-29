@@ -34,6 +34,63 @@ MIGRATIONEN = (
     """,
     # Die Nebenkosten laufen als Baustein mit, der gemeinsame Schlüssel entfällt
     "DELETE FROM verbindung WHERE dienst = 'nebenkosten'",
+    # Lernen
+    """
+    CREATE TABLE lernen_thema (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        person INTEGER NOT NULL REFERENCES person (id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        ziel TEXT NOT NULL,
+        vorwissen TEXT NOT NULL,
+        vorlage TEXT NOT NULL DEFAULT '',  -- mitgelieferter Startplan
+        pause INTEGER NOT NULL DEFAULT 0 CHECK (pause IN (0, 1))
+    );
+    CREATE INDEX lernen_thema_person ON lernen_thema (person);
+    CREATE TABLE lernen_lektion (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        thema INTEGER NOT NULL REFERENCES lernen_thema (id) ON DELETE CASCADE,
+        nr INTEGER NOT NULL,
+        etappe TEXT NOT NULL,
+        titel TEXT NOT NULL,
+        inhalt TEXT NOT NULL DEFAULT '',  -- leer: nur geplant
+        link TEXT NOT NULL DEFAULT '',
+        modell INTEGER NOT NULL DEFAULT 0 CHECK (modell IN (0, 1)),
+        gelernt TEXT
+    );
+    CREATE INDEX lernen_lektion_thema ON lernen_lektion (thema);
+    CREATE TABLE lernen_karte (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        thema INTEGER NOT NULL REFERENCES lernen_thema (id) ON DELETE CASCADE,
+        lektion INTEGER REFERENCES lernen_lektion (id) ON DELETE SET NULL,
+        frage TEXT NOT NULL,
+        antwort TEXT NOT NULL,
+        stufe INTEGER NOT NULL DEFAULT 0,
+        note TEXT NOT NULL DEFAULT '',
+        faellig TEXT,  -- leer: Frage zu einer Lektion, noch nicht beantwortet
+        zuletzt TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX lernen_karte_thema ON lernen_karte (thema, faellig);
+    CREATE INDEX lernen_karte_lektion ON lernen_karte (lektion);
+    CREATE TABLE lernen_tag (
+        person INTEGER NOT NULL REFERENCES person (id) ON DELETE CASCADE,
+        tag TEXT NOT NULL,
+        wiederholt INTEGER NOT NULL,
+        PRIMARY KEY (person, tag)
+    );
+    CREATE TABLE lernen_person (
+        person INTEGER PRIMARY KEY REFERENCES person (id) ON DELETE CASCADE,
+        karten INTEGER NOT NULL,
+        startseite INTEGER NOT NULL CHECK (startseite IN (0, 1))
+    );
+    CREATE TABLE lernen_auftrag (
+        thema INTEGER PRIMARY KEY REFERENCES lernen_thema (id) ON DELETE CASCADE,
+        art TEXT NOT NULL,
+        kennung TEXT NOT NULL,
+        beginn REAL NOT NULL,
+        fehler TEXT NOT NULL
+    );
+    CREATE TABLE lernen_anfragen (monat TEXT PRIMARY KEY, anzahl INTEGER NOT NULL);
+    """,
 )
 
 

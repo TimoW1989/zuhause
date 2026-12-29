@@ -6,8 +6,10 @@
   <div class="kopfzeile"><h2 id="t-{{ d }}">{{ name }}</h2><span class="leise klein">{{ "verbunden" if adresse else "noch nicht verbunden" }}</span></div>
   <form method="post" action="/einstellungen/verbindungen/{{ d }}" class="formular">
     {% if betroffen == d %}{{ m.fehlermeldung(fehler) }}{% endif %}
-    {{ m.feld("adresse", "Adresse", eingabe if betroffen == d else adresse or "", kennung=d ~ "-adresse") }}
+    {% if d == "sprachmodell" %}<p class="leise">Schreibt Lernpläne und Lektionen. Es geht auch ohne. An den Anbieter gehen nur Thema, Ziel, Vorwissen und die Titel der Lektionen, nie Namen oder andere Daten. „Prüfen“ stellt eine kleine Anfrage.</p>{% endif %}
+    {{ m.feld("adresse", "Adresse", eingabe if betroffen == d else adresse or ("https://openrouter.ai/api/v1" if d == "sprachmodell" else ""), kennung=d ~ "-adresse") }}
     {{ m.feld("schluessel", was, art="password", auto="off", hilfe=("Gespeichert. Nur ausfüllen, wenn er sich ändert." if adresse else hilfe), pflicht=not adresse, kennung=d ~ "-schluessel") }}
+    {% if d == "sprachmodell" %}{{ m.feld("modell", "Modellname", modell, hilfe="Genau so, wie ihn der Anbieter nennt, bei OpenRouter in der Form anbieter/modell.", kennung="sprachmodell-modell") }}{% endif %}
     <div class="knopfleiste"><button class="knopf{{ ' knopf-haupt' if not adresse }}" type="submit">Prüfen und speichern</button>
     {% if adresse %}<button class="knopf" type="submit" formaction="/einstellungen/verbindungen/{{ d }}/trennen" formnovalidate>Trennen</button>{% endif %}</div>
   </form>

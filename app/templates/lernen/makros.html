@@ -1,0 +1,20 @@
+{% macro bestand(b) %}<dl class="bestand"><div><dt>sitzt</dt><dd>{{ b.sitzt }}</dd></div><div><dt>im Aufbau</dt><dd>{{ b.aufbau + b.neu }}</dd></div><div><dt>wackelt</dt><dd>{{ b.wackelt }}</dd></div></dl>{% endmacro %}
+{% macro textfeld(name, titel, wert="", zeilen=4, hilfe="", pflicht=true) %}<div class="feld">
+  <label for="{{ name }}">{{ titel }}</label>
+  <textarea id="{{ name }}" name="{{ name }}" rows="{{ zeilen }}"{% if pflicht %} required{% endif %}{% if hilfe %} aria-describedby="{{ name }}-hilfe"{% endif %}>
+{{ wert }}</textarea>
+  {% if hilfe %}<p class="leise klein" id="{{ name }}-hilfe">{{ hilfe }}</p>{% endif %}
+</div>{% endmacro %}
+{% macro abfrage(k, kopf) %}<section class="karte lernkarte" aria-labelledby="t-frage">
+  <div class="kopfzeile"><span class="leise klein">{{ kopf }}</span><span class="leise klein">{{ k.thema_name }}</span></div>
+  <h2 id="t-frage">{{ k.frage }}</h2>
+  <details class="antwort"><summary class="knopf knopf-haupt">Antwort zeigen</summary>
+    <p class="loesung">{{ k.antwort }}</p>
+    <form method="post" action="/lernen/karte/{{ k.id }}/note">
+      <button class="knopf" name="note" value="nochmal">Nochmal</button><button class="knopf" name="note" value="ging">Ging so</button><button class="knopf" name="note" value="gewusst">Gewusst</button>
+    </form>
+    <p><a class="klein tippen" href="/lernen/karte/{{ k.id }}">Karte ändern oder löschen</a></p>
+  </details>
+</section>{% endmacro %}
+{% macro plaene(liste, haupt=true) %}{% for k, p in liste.items() %}<li class="umbruch"><span class="zeichen">{{ symbol("buch") }}</span><span class="text"><span>{{ p.name }}</span><span class="leise klein">{{ p.text }}</span></span><form method="post" action="/lernen/plan"><input type="hidden" name="plan" value="{{ k }}"><button class="knopf" type="submit" aria-label="Mit {{ p.name }} anfangen">Anfangen</button></form></li>{% endfor %}{% endmacro %}
+{% macro loeschen(ziel, frage, knopf, titel="Löschen") %}<details class="loeschen"><summary>{{ titel }}</summary><p>{{ frage }}</p><form class="abstand" method="post" action="{{ ziel }}"><button class="knopf" type="submit">{{ knopf }}</button></form></details>{% endmacro %}

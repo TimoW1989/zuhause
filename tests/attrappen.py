@@ -1,14 +1,17 @@
-"""Nachgebaute Gegenstellen: Home Assistant, Immich und Open-Meteo antworten wie in echt."""
+"""Nachgebaute Gegenstellen: Home Assistant, Immich, Open-Meteo und ein Sprachmodell."""
 
 from __future__ import annotations
 
 import base64
+import json
+import time as uhr
 from datetime import UTC, date, datetime, time, timedelta
 
 import httpx
 
 HA = "http://ha.example:8123"
 IMMICH = "http://immich.example:2283"
+MODELL = "https://modell.example/api/v1"
 TOKEN = "attrappen-schluessel"  # noqa: S105
 FOTO = "11111111-2222-4333-8444-555555555555"
 # 1×1 Pixel
@@ -29,6 +32,20 @@ MESSWERTE = {
     "temperature": ("21", "°C"),
 }
 
+LERNPLAN = {
+    "etappen": [
+        {"name": "Der Anfang", "lektionen": ["Mehl und Wasser", "Den Teig führen"]},
+        {"name": "Das Backen", "lektionen": ["Hitze und Dampf"]},
+    ]
+}
+LEKTION = {
+    "inhalt": "Ein Teig braucht **Zeit**. <b>Kein HTML</b>\n\n- Mehl\n- Wasser\n\n" + "Wort " * 60,
+    "fragen": [
+        {"frage": "Was braucht ein Teig?", "antwort": "Zeit."},
+        {"frage": "Was kommt hinein?", "antwort": "Mehl und Wasser."},
+    ],
+}
+
 
 class Attrappen(httpx.MockTransport):
     """`aus` nennt Rechner, die nicht antworten; `antworten` ersetzt einzelne Pfade."""
@@ -41,6 +58,9 @@ class Attrappen(httpx.MockTransport):
         self.antworten: dict[str, httpx.Response] = {}
         self.erinnerungen = True
         self.wolken = 5
+        self.modell_dauer = 0.0
+        # Ersetzt der Reihe nach, was das Sprachmodell sagt: Text oder fertige Antwort
+        self.modell_antworten: list[str | httpx.Response] = []
 
     def _antwort(self, r: httpx.Request) -> httpx.Response:
         self.aufrufe.append(r)
@@ -52,6 +72,7 @@ class Attrappen(httpx.MockTransport):
             "ha.example": self._ha,
             "immich.example": self._immich,
             "api.open-meteo.com": self._wetter,
+            "modell.example": self._modell,
         }
         return teil[r.url.host](r)
 
@@ -100,6 +121,20 @@ class Attrappen(httpx.MockTransport):
                 },
             ],
         )
+
+    def _modell(self, r: httpx.Request) -> httpx.Response:
+        if r.headers.get("authorization") != f"Bearer {TOKEN}":
+            return httpx.Response(401)
+        if r.url.path != "/api/v1/chat/completions":
+            return httpx.Response(404)
+        uhr.sleep(self.modell_dauer)
+        frage = json.loads(r.content)["messages"][-1]["content"]
+        text = json.dumps(LERNPLAN if '"etappen"' in frage else LEKTION)
+        if self.modell_antworten:
+            text = self.modell_antworten.pop(0)
+        if isinstance(text, httpx.Response):
+            return text
+        return httpx.Response(200, json={"choices": [{"message": {"content": text}}]})
 
     def _wetter(self, r: httpx.Request) -> httpx.Response:
         start = datetime.combine(self.heute - timedelta(days=1), time(), UTC)

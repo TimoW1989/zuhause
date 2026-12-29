@@ -24,7 +24,7 @@ Eine Startseite für den Haushalt, nutzbar auf Handy, iPad und PC, auch als Star
 1. **Grundgerüst (gebaut):** Einrichtung, Anmeldung, Startseite, Links, Foto des Tages, Müllabfuhr, Steckstelle für Bausteine
 2. **Astro und Energie (gebaut):** Bewertung der Nacht, beste Stunden, Mond, Objekte passend zum Teleskop, Wochenblick, Nachricht aufs Handy; Kachel mit Sonne, Haus, Akku und Netz
 3. **Haushalt:** Putzplan, Wartung, Auto, Geräte, Erinnerungen, Einkaufsliste, Kalender
-4. **Lernen:** zehn Minuten am Tag, Themen frei wählbar
+4. **Lernen (gebaut):** zehn Minuten am Tag, Themen frei wählbar, zwei Startpläne, auf Wunsch Inhalte vom Sprachmodell
 5. **Dokumente:** Zuordnung des Bestands, Unterlagen je Bereich, Steuermappe
 6. **Finanzen:** Jahresplan mit Rücklage, Verträge und Fristen, Sparziele, Kredit, Vermögen
 7. **Hausprojekte:** Ideen, Kosten, Schritte
@@ -39,6 +39,10 @@ Sie passen nur zu einem bestimmten Haus und liegen deshalb in einem eigenen, pri
 „Zuhause“ gibt dem Baustein nur Name und Menü der angemeldeten Person, nie die Sitzung. Wer nur die Nebenkosten ansehen darf, hat keinen Zugang in „Zuhause“, sondern einen Link in den Baustein. Dessen Cookie gilt nur unter `/nebenkosten`.
 
 `app/symbole.py`, `tokens.css`, `rahmen.css` und die Schrift liegen in beiden Repos gleich. Wer eine davon ändert, ändert beide.
+
+## Lernen
+
+Themen und Lernstand gehören einer Person. „Steht an“ und die Suche kennen die angemeldete Person nicht, deshalb hat Lernen eine eigene Kachel und liefert dort nichts. Bekommt die Suche die Person mit, gehören Themen, Lektionen und Karten hinein.
 
 ## Aus Stufe 1 noch offen
 

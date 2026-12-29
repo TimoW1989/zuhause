@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% import "lernen/makros.html" as l with context %}
+{% block titel %}{{ x.titel }}{% endblock %}
+{% block stil %}<link rel="stylesheet" href="/static/css/lernen.css">{% endblock %}
+{% block inhalt %}
+<div><a class="tippen" href="/lernen/themen/{{ x.thema }}">{{ x.thema_name }}</a>
+<h1>{{ x.titel }}</h1>
+<p class="leise">{{ x.etappe }}{% if x.inhalt %}, etwa {{ minuten }} Minuten{% endif %}</p></div>
+{% if fertig %}
+<article class="karte">
+  {% if x.inhalt %}<div class="lesetext">{{ text }}</div>{% endif %}
+  {% if x.link %}<p class="{{ 'abstand' if x.inhalt }}"><a class="tippen adresse" href="{{ x.link }}" target="_blank" rel="noreferrer noopener">{{ x.link }}</a><br><span class="leise klein">öffnet in einem neuen Fenster</span></p>{% endif %}
+  {% if x.modell %}<p class="leise klein abstand">Von einem Sprachmodell geschrieben. Es kann sich irren, prüfe Wichtiges nach.</p>{% endif %}
+</article>
+{% if x.gelernt %}<p><a class="knopf knopf-haupt breit" href="/lernen">Zurück zu heute</a></p>
+{% else %}<form method="post" action="/lernen/lektion/{{ x.id }}/gelesen"><button class="knopf knopf-haupt breit" type="submit">Gelesen, weiter</button></form>{% endif %}
+<div class="knopfleiste"><a class="knopf" href="/lernen/themen/{{ x.thema }}/karte?lektion={{ x.id }}">{{ symbol("plus") }}{{ "Karte" if x.gelernt else "Frage" }} dazu</a><a class="knopf" href="/lernen/lektion/{{ x.id }}/bearbeiten">Bearbeiten</a></div>
+{% else %}
+{% if dran and auftrag and auftrag.art == "lektion" %}{% with pfad_zurueck = "/lernen/lektion/" ~ x.id %}{% include "teile/lernauftrag.html" %}{% endwith %}{% endif %}
+<section class="karte">
+  <h2>Noch nicht geschrieben</h2>
+  <p class="leise">{{ "Diese Lektion ist als Nächstes dran." if dran else "Geschrieben wird sie, sobald sie als Nächstes dran ist." }}</p>
+  <div class="knopfleiste abstand">{% if dran and modell and not auftrag %}<form method="post" action="/lernen/themen/{{ x.thema }}/erzeugen"><input type="hidden" name="art" value="lektion"><input type="hidden" name="zurueck" value="/lernen/lektion/{{ x.id }}"><button class="knopf knopf-haupt" type="submit">Schreiben lassen</button></form>{% endif %}<a class="knopf" href="/lernen/lektion/{{ x.id }}/bearbeiten">Selbst schreiben</a></div>
+  {{ l.loeschen("/lernen/lektion/" ~ x.id ~ "/entfernen", "Kennst du das schon? Dann fällt die Lektion aus dem Plan.", "Lektion streichen", "Streichen") }}
+</section>
+{% endif %}
+{% endblock %}

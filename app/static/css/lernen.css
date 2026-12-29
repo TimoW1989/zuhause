@@ -1,0 +1,49 @@
+/* Lernen */
+textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--farbe-eingabe-rahmen);
+  border-radius: 10px;
+  background: var(--farbe-flaeche);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+.tippen { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.kopfzeile > .tippen { margin-block: -0.75rem; }
+/* Die ganze Zeile ist zum Tippen da */
+.punkte > li:has(.text > a:first-child) { padding: 0.15rem 0; }
+.punkte .text > a:first-child { padding: 0.65rem 0; }
+.punkte .text > a:first-child + .klein { display: block; margin: -0.5rem 0 0.6rem; }
+h1, .lernkarte h2, .gross { overflow-wrap: anywhere; }
+.breit { width: 100%; max-width: 34rem; min-height: 3.125rem; }
+.gross, .lernkarte h2 { font-size: 1.5rem; line-height: 1.25; }
+.geschafft { background: var(--farbe-ok-leise); }
+
+.lernkarte > .kopfzeile { margin-bottom: 1.25rem; }
+.antwort { margin-top: 1.5rem; }
+.antwort > summary { display: flex; max-width: 34rem; min-height: 3.125rem; padding: 0 1.1rem; color: var(--farbe-akzent-text); list-style: none; }
+.antwort > summary::-webkit-details-marker { display: none; }
+.antwort[open] > summary { display: none; }
+.loesung { max-width: var(--lesebreite); padding-top: 1rem; border-top: 1px solid var(--farbe-rahmen); font-size: 1.125rem; white-space: pre-line; overflow-wrap: anywhere; }
+.antwort form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; max-width: 34rem; margin: 1.5rem 0 0.5rem; }
+.antwort form .knopf { min-height: 3.125rem; padding: 0 0.25rem; }
+
+.lesetext { display: grid; gap: 0.875rem; max-width: var(--lesebreite); font-size: 1.0625rem; line-height: 1.6; overflow-wrap: anywhere; }
+.lesetext > * { min-width: 0; margin: 0; }
+.lesetext ul, .lesetext ol { display: grid; gap: 0.4rem; padding-left: 1.4em; }
+.lesetext code { padding: 0.1em 0.35em; border-radius: 6px; background: var(--farbe-flaeche-2); font: 0.9em var(--font-mono); }
+.lesetext pre { overflow-x: auto; padding: 0.875rem 1rem; border-radius: 10px; background: var(--farbe-flaeche-2); line-height: 1.5; }
+.lesetext pre code { padding: 0; background: none; overflow-wrap: normal; }
+
+.bestand { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; max-width: 34rem; margin: 0.75rem 0; }
+.bestand div { padding: 0.75rem 0.875rem; border-radius: 10px; background: var(--farbe-flaeche-2); }
+.bestand dt { color: var(--farbe-text-leise); font-size: 0.875rem; }
+.bestand dd { margin: 0; font-size: 1.375rem; font-weight: 600; }
+.marke-wackelt { background: var(--farbe-warnung-leise); color: var(--farbe-warnung); }
+.themen progress { display: block; margin: 0 0 0.35rem; }
+.themen progress + .klein { display: block; margin-bottom: 0.6rem; }
+.wartet { border-left: 4px solid var(--farbe-akzent); }
+.loeschen { max-width: 34rem; }
+@media (max-width: 40rem) { .umbruch form { flex: 1 0 100%; } .umbruch form .knopf { width: 100%; } }

@@ -1,0 +1,10 @@
+{% set was = "Der Lernplan" if auftrag.art == "plan" else "Die nächste Lektion" %}
+{% if auftrag.laeuft %}<section class="karte wartet" role="status" hx-get="/teile/lernen/auftrag/{{ auftrag.thema }}" hx-trigger="every 3s" hx-swap="outerHTML">
+  <h2>{{ was }} entsteht gerade</h2>
+  <p class="leise">Das dauert meist unter einer Minute. Du kannst die Seite verlassen, es läuft weiter.</p>
+</section>
+{% else %}<section class="karte">
+  <h2>{{ was }} fehlt noch</h2>
+  <p>{{ auftrag.fehler }}</p>
+  <form class="abstand" method="post" action="/lernen/themen/{{ auftrag.thema }}/erzeugen"><input type="hidden" name="art" value="{{ auftrag.art }}"><input type="hidden" name="zurueck" value="{{ pfad_zurueck or '' }}"><button class="knopf" type="submit">Noch einmal versuchen</button></form>
+</section>{% endif %}

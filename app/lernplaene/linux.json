@@ -1,0 +1,188 @@
+{
+  "name": "Linux und Heimserver",
+  "ziel": "Einen kleinen Heimserver selbst betreiben, aktualisieren und wiederherstellen können.",
+  "vorwissen": "neu",
+  "text": "6 Lektionen: Kommandozeile, Rechte, Dienste, Container, Updates und Sicherungen.",
+  "etappen": [
+    {
+      "name": "Sicher auf der Kommandozeile",
+      "lektionen": [
+        {
+          "titel": "Pfade: wo du bist und wo etwas liegt",
+          "inhalt": [
+            "Unter Linux gibt es keine Laufwerksbuchstaben. Alles hängt an einem einzigen Baum, der bei `/` beginnt. Auch eine zweite Festplatte erscheint darin als normaler Ordner, zum Beispiel unter `/mnt/daten`.",
+            "Drei Befehle reichen für den Anfang:",
+            "- `pwd` zeigt, in welchem Ordner du gerade bist.\n- `ls -l` listet den Inhalt mit Größe, Datum und Rechten auf. Mit `ls -la` siehst du auch versteckte Dateien, deren Name mit einem Punkt beginnt.\n- `cd ordner` wechselt den Ordner, `cd ..` geht eine Ebene nach oben, `cd` allein führt nach Hause.",
+            "**Absolut oder relativ?** Ein Pfad, der mit `/` beginnt, ist absolut und gilt überall. Ein Pfad ohne `/` am Anfang gilt ab dem aktuellen Ordner. `~` steht für deinen eigenen Ordner, meist `/home/name`.",
+            "Ein paar Orte triffst du auf jedem Server wieder:",
+            "- `/etc` enthält die Einstellungen des Systems.\n- `/var` enthält, was sich laufend ändert, zum Beispiel Protokolle in `/var/log`.\n- `/home` enthält die Ordner der Benutzer.\n- `/tmp` ist für Kurzlebiges und wird meist beim Neustart geleert.",
+            "Gewöhne dir an, vor einem Befehl, der etwas löscht oder überschreibt, einmal `pwd` und `ls` einzugeben. `rm` kennt keinen Papierkorb. Mit der Tabulatortaste ergänzt die Kommandozeile Namen. Das spart Tipparbeit und verhindert Vertipper.",
+            "**Zum Ausprobieren:** Wechsle nach `/var/log`, sieh dir mit `ls -lh` die Größen an und geh mit `cd -` wieder dorthin zurück, wo du vorher warst."
+          ],
+          "karten": [
+            {
+              "frage": "Woran erkennst du einen absoluten Pfad?",
+              "antwort": "Er beginnt mit einem Schrägstrich und gilt unabhängig davon, in welchem Ordner du gerade bist."
+            },
+            {
+              "frage": "In welchem Ordner liegen die Einstellungen des Systems?",
+              "antwort": "In /etc."
+            },
+            {
+              "frage": "Was solltest du vor einem Befehl mit rm kurz prüfen, und warum?",
+              "antwort": "Mit pwd und ls, wo du bist und was dort liegt. rm löscht ohne Papierkorb."
+            }
+          ]
+        },
+        {
+          "titel": "Rechte: wer darf was",
+          "inhalt": [
+            "Jede Datei gehört einem Benutzer und einer Gruppe. Dazu gibt es drei Rechte: lesen (`r`), schreiben (`w`) und ausführen (`x`). `ls -l` zeigt sie so:",
+            "```\n-rw-r----- 1 anna technik 812 notizen.txt\n```",
+            "Das erste Zeichen nennt die Art, `-` für eine Datei und `d` für einen Ordner. Danach kommen drei Dreiergruppen: Eigentümer, Gruppe, alle anderen. Hier darf Anna lesen und schreiben, die Gruppe `technik` nur lesen, alle anderen nichts.",
+            "**Als Zahl** werden die Rechte addiert: lesen 4, schreiben 2, ausführen 1. Aus `rw-r-----` wird so 640. Üblich sind 644 für normale Dateien, 600 für Dateien mit Zugangsdaten und 755 für Ordner und Programme.",
+            "- `chmod 600 datei` setzt die Rechte.\n- `chown anna:technik datei` ändert Eigentümer und Gruppe. Dafür brauchst du Verwalterrechte.",
+            "Bei einem **Ordner** bedeutet `x`, dass man ihn betreten darf. Fehlt es, hilft auch das Leserecht auf eine Datei darin nicht.",
+            "`sudo` führt einen einzelnen Befehl als Verwalter `root` aus. Arbeite sonst als normaler Benutzer, dann bleibt ein Vertipper klein.",
+            "Meldet ein Programm „Permission denied“, ist `chmod 777` fast nie die richtige Antwort, denn damit darf jeder alles. Frag lieber: Unter welchem Benutzer läuft das Programm, und wem gehört die Datei?",
+            "**Zum Ausprobieren:** Leg mit `touch probe.txt` eine Datei an, setze sie auf 600 und vergleiche die Ausgabe von `ls -l` vorher und nachher."
+          ],
+          "karten": [
+            {
+              "frage": "Welche Rechte bedeutet die Zahl 640?",
+              "antwort": "Eigentümer lesen und schreiben, Gruppe nur lesen, alle anderen nichts."
+            },
+            {
+              "frage": "Was erlaubt das Recht x bei einem Ordner?",
+              "antwort": "Den Ordner zu betreten und auf das zuzugreifen, was darin liegt."
+            },
+            {
+              "frage": "Warum ist chmod 777 bei „Permission denied“ keine gute Lösung?",
+              "antwort": "Damit darf jeder alles. Besser klären, unter welchem Benutzer das Programm läuft und wem die Datei gehört."
+            }
+          ]
+        },
+        {
+          "titel": "Dienste starten und Protokolle lesen",
+          "inhalt": [
+            "Ein Dienst ist ein Programm, das im Hintergrund läuft, etwa der Webserver oder der Zugang per SSH. Auf den meisten Systemen verwaltet sie `systemd`. Du sprichst mit ihm über `systemctl`:",
+            "- `systemctl status ssh` zeigt, ob der Dienst läuft, und die letzten Meldungen.\n- `sudo systemctl restart ssh` startet ihn neu.\n- `sudo systemctl enable --now name` startet ihn sofort und künftig bei jedem Hochfahren.",
+            "**Gestartet und aktiviert ist nicht dasselbe.** `start` gilt nur bis zum nächsten Neustart. Erst `enable` sorgt dafür, dass der Dienst danach von selbst wiederkommt. Genau daran liegt es oft, wenn nach einem Stromausfall etwas fehlt.",
+            "Wenn etwas nicht läuft, rate nicht, sondern lies das Protokoll:",
+            "```\njournalctl -u ssh --since \"1 hour ago\"\njournalctl -u ssh -f\n```",
+            "Die erste Zeile zeigt die letzte Stunde, die zweite läuft live mit. Mit `Strg` und `C` beendest du sie. Die nützlichste Meldung ist meist die **erste** Fehlermeldung nach dem Start. Was danach kommt, ist oft nur die Folge.",
+            "Ein bewährter Ablauf bei Störungen:",
+            "1. Status ansehen: läuft der Dienst überhaupt?\n2. Protokoll lesen und die erste Fehlermeldung suchen.\n3. Eine Sache ändern, neu starten, wieder prüfen.",
+            "Wer drei Dinge auf einmal ändert, weiß hinterher nicht, was geholfen hat.",
+            "**Zum Ausprobieren:** `systemctl --failed` listet alle Dienste, die gescheitert sind. Im besten Fall ist die Liste leer."
+          ],
+          "karten": [
+            {
+              "frage": "Was ist der Unterschied zwischen systemctl start und systemctl enable?",
+              "antwort": "start startet den Dienst jetzt, enable sorgt dafür, dass er bei jedem Hochfahren startet."
+            },
+            {
+              "frage": "Mit welchem Befehl liest du das Protokoll eines einzelnen Dienstes?",
+              "antwort": "journalctl -u name, mit -f läuft es live mit."
+            },
+            {
+              "frage": "Welche Fehlermeldung im Protokoll ist meist die wichtigste?",
+              "antwort": "Die erste nach dem Start. Die folgenden sind oft nur Folgen davon."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Dienste zuverlässig betreiben",
+      "lektionen": [
+        {
+          "titel": "Container: Abbild, Container und Volume",
+          "inhalt": [
+            "Ein Container packt ein Programm mit allem zusammen, was es braucht. So stören sich zwei Programme auf demselben Server nicht. Anders als eine virtuelle Maschine bringt er keinen eigenen Kern mit, sondern nutzt den Linux-Kern des Rechners. Deshalb startet er in Sekunden und braucht wenig Platz.",
+            "Drei Begriffe solltest du auseinanderhalten:",
+            "- Das **Abbild** (Image) ist die unveränderliche Vorlage.\n- Der **Container** ist eine laufende Kopie davon. Du kannst ihn jederzeit wegwerfen und neu erstellen.\n- Das **Volume** ist der Ort für Daten, die das überleben sollen.",
+            "Der wichtigste Satz dazu: Was ein Programm in den Container schreibt und nicht in ein Volume oder einen eingebundenen Ordner, ist beim nächsten Erstellen weg.",
+            "Mit Docker Compose beschreibst du alles in einer Datei:",
+            "```\nservices:\n  notizen:\n    image: beispiel/notizen:2.4\n    restart: unless-stopped\n    ports:\n      - \"8080:80\"\n    volumes:\n      - ./daten:/app/data\n```",
+            "Bei `ports` und `volumes` steht links immer der Server, rechts der Container. Hier erreichst du das Programm über Port 8080, und seine Daten liegen im Ordner `daten` neben der Datei.",
+            "- `docker compose up -d` erstellt und startet alles.\n- `docker compose logs -f` zeigt die Meldungen.\n- `docker compose down` hält an und entfernt die Container. Volumes bleiben erhalten, solange du nicht `-v` anhängst.",
+            "**Zum Ausprobieren:** Such dir einen deiner Container und finde heraus, in welchem Ordner auf dem Server seine Daten liegen."
+          ],
+          "karten": [
+            {
+              "frage": "Was ist der Unterschied zwischen Abbild und Container?",
+              "antwort": "Das Abbild ist die unveränderliche Vorlage, der Container eine laufende Kopie davon."
+            },
+            {
+              "frage": "Was passiert mit Daten, die ein Container nicht in ein Volume oder einen eingebundenen Ordner schreibt?",
+              "antwort": "Sie sind weg, sobald der Container neu erstellt wird."
+            },
+            {
+              "frage": "Was bedeutet 8080:80 bei ports?",
+              "antwort": "Port 8080 auf dem Server führt zu Port 80 im Container. Links steht immer der Server."
+            }
+          ]
+        },
+        {
+          "titel": "Updates ohne böse Überraschung",
+          "inhalt": [
+            "Updates schließen Sicherheitslücken, können aber auch etwas kaputtmachen. Beides bekommst du in den Griff, wenn du immer gleich vorgehst.",
+            "**Das System selbst** aktualisierst du unter Debian und Ubuntu so:",
+            "```\nsudo apt update\nsudo apt upgrade\n```",
+            "`apt update` lädt nur die Liste der verfügbaren Pakete neu. Erst `apt upgrade` installiert etwas. Sicherheitsupdates kannst du dem Paket `unattended-upgrades` überlassen. Ein neuer Kern gilt erst nach einem Neustart. Liegt die Datei `/var/run/reboot-required` vor, ist einer fällig.",
+            "**Container** aktualisierst du mit neuen Abbildern:",
+            "```\ndocker compose pull\ndocker compose up -d\n```",
+            "Achte dabei auf die Marke hinter dem Doppelpunkt. `latest` heißt nicht „stabil“, sondern ist nur ein Name, hinter dem morgen eine andere große Version stecken kann. Mit einer festen Marke wie `2.4` entscheidest du selbst, wann der Sprung kommt.",
+            "Ein Ablauf, der Ärger spart:",
+            "1. Hinweise zur neuen Version lesen, vor allem bei einem Sprung der ersten Zahl.\n2. Sicherung machen und die bisherige Version notieren.\n3. Einen Dienst aktualisieren, nicht alle auf einmal.\n4. Kurz prüfen, ob er läuft und deine Daten da sind.",
+            "Warum die Sicherung **vorher**? Viele Programme bauen beim ersten Start der neuen Version ihre Datenbank um. Die alte Version kann damit oft nicht mehr umgehen. Ein Weg zurück braucht dann alte Version und alte Daten.",
+            "**Zum Ausprobieren:** Sieh nach, welche deiner Container `latest` verwenden."
+          ],
+          "karten": [
+            {
+              "frage": "Was macht apt update, und was macht es nicht?",
+              "antwort": "Es lädt die Liste der Pakete neu. Installiert wird erst mit apt upgrade."
+            },
+            {
+              "frage": "Warum ist die Marke latest bei einem Abbild heikel?",
+              "antwort": "Sie ist nur ein Name. Dahinter kann beim nächsten Laden eine andere große Version stecken."
+            },
+            {
+              "frage": "Warum reicht es nach einem misslungenen Update oft nicht, die alte Version zu starten?",
+              "antwort": "Die neue Version hat die Datenbank vielleicht schon umgebaut. Man braucht auch die Daten von vorher."
+            }
+          ]
+        },
+        {
+          "titel": "Sicherungen, die im Ernstfall helfen",
+          "inhalt": [
+            "Festplatten fallen aus, Befehle treffen den falschen Ordner, Schadsoftware verschlüsselt Dateien. Gegen all das hilft nur eine Kopie an einem anderen Ort.",
+            "Eine bewährte Faustregel heißt **3-2-1**: drei Kopien der Daten, auf zwei verschiedenen Speichern, eine davon außer Haus. Das Original zählt dabei als eine der drei.",
+            "Zwei Dinge werden gern verwechselt:",
+            "- **RAID ist keine Sicherung.** Es hält den Betrieb am Laufen, wenn eine Platte ausfällt. Löschst du eine Datei, ist sie auf allen Platten sofort weg.\n- **Ein Abgleich ist keine Sicherung.** Er überträgt auch Fehler. Du brauchst ältere Stände, zu denen du zurückkannst.",
+            "Programme wie Restic oder Borg legen solche Stände platzsparend an und verschlüsseln sie. Bewahre das Passwort dafür **außerhalb** des Servers auf. Ohne es ist die Sicherung wertlos.",
+            "Vorsicht bei **Datenbanken**: Kopierst du ihre Dateien, während sie laufen, kann die Kopie unbrauchbar sein. Halte den Dienst kurz an oder nutze das Werkzeug der Datenbank, etwa `pg_dump` bei PostgreSQL.",
+            "Sichere nicht nur Daten, sondern auch, was du zum Wiederaufbau brauchst: Compose-Dateien, Einstellungen und Zugangsdaten.",
+            "Und das Wichtigste: Eine Sicherung ist erst dann eine, wenn du sie **zurückgespielt** hast. Nimm dir zweimal im Jahr eine Datei und eine ganze Anwendung vor und stelle sie an anderer Stelle wieder her. Dabei merkst du, was fehlt, und wie lange es dauert.",
+            "**Zum Ausprobieren:** Hol heute eine einzelne Datei aus deiner letzten Sicherung zurück und vergleiche sie mit dem Original."
+          ],
+          "karten": [
+            {
+              "frage": "Was besagt die Regel 3-2-1?",
+              "antwort": "Drei Kopien, auf zwei verschiedenen Speichern, eine davon außer Haus. Das Original zählt mit."
+            },
+            {
+              "frage": "Warum ersetzt RAID keine Sicherung?",
+              "antwort": "Es schützt nur vor dem Ausfall einer Platte. Gelöschtes und Beschädigtes ist auf allen Platten sofort gleich."
+            },
+            {
+              "frage": "Wann kannst du dich auf eine Sicherung verlassen?",
+              "antwort": "Erst wenn du sie probeweise zurückgespielt hast."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

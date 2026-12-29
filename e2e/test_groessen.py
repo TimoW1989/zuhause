@@ -11,7 +11,7 @@ import urllib.request
 import pytest
 from playwright.sync_api import expect, sync_playwright
 
-from tests.attrappen import HA, IMMICH, TOKEN
+from tests.attrappen import HA, IMMICH, MODELL, TOKEN
 
 GROESSEN = {
     "handy": (390, 844),
@@ -23,6 +23,17 @@ SEITEN = [
     "/",
     "/mehr",
     "/astro",
+    "/lernen",
+    "/lernen/themen/neu",
+    "/lernen/themen/1",
+    "/lernen/themen/1/bearbeiten",
+    "/lernen/themen/1/karte",
+    "/lernen/lektion/1",
+    "/lernen/lektion/4",
+    "/lernen/lektion/4/bearbeiten",
+    "/lernen/lektion/9",
+    "/lernen/karte/1",
+    "/lernen/einstellungen",
     "/einstellungen/astro",
     "/einstellungen/personen",
     "/einstellungen/bereiche",
@@ -105,6 +116,36 @@ def pruefen(seite, groesse, schema, name):
     assert not zu_klein, "zu klein zum Tippen"
 
 
+def lernen(s):
+    """Eine ganze Einheit: Startplan, Lektion, Fragen. Danach ein Thema vom Sprachmodell."""
+    s.goto("/lernen")
+    pruefen(s, "handy", "light", "lernen-anfang")
+    s.get_by_role("button", name="Mit Linux").click()
+    pruefen(s, "handy", "light", "lernen-lektion-dran")
+    s.get_by_role("link", name="Lektion lesen").click()
+    s.get_by_role("button", name="Gelesen, weiter").click()
+    for i, note in enumerate(("Gewusst", "Ging so", "Gewusst")):
+        s.get_by_text("Antwort zeigen").click()
+        if i == 0:
+            pruefen(s, "handy", "light", "lernen-antwort")
+        s.get_by_role("button", name=note).click()
+    expect(s.get_by_text("Für heute geschafft")).to_be_visible()
+    pruefen(s, "handy", "light", "lernen-geschafft")
+    s.goto("/lernen/themen/1/karte")
+    s.get_by_label("Frage").fill("Mit welchem Befehl siehst du, wie voll die Platten sind?")
+    s.get_by_label("Antwort").fill("df -h")
+    s.get_by_role("button", name="Speichern").click()
+    s.goto("/lernen/themen/neu")
+    s.get_by_label("Thema", exact=True).fill("Brot mit Sauerteig")
+    s.get_by_label("Was willst du danach können?").fill("Ein gutes Brot ohne Rezept backen.")
+    s.get_by_role("button", name="Thema anlegen").click()
+    expect(s.get_by_text("Der Lernplan entsteht gerade")).to_be_visible()
+    pruefen(s, "handy", "light", "lernen-entsteht")
+    # Die Seite lädt von selbst neu, erst mit dem Plan, dann mit der ersten Lektion
+    expect(s.get_by_text("Mehl und Wasser")).to_be_visible(timeout=15000)
+    expect(s.get_by_text("entsteht gerade")).to_have_count(0, timeout=15000)
+
+
 @pytest.fixture(scope="session")
 def zustand(browser, server):
     """Klickt sich einmal durch die ganze Einrichtung, am Handy."""
@@ -126,16 +167,19 @@ def zustand(browser, server):
     s.get_by_label("Passwort wiederholen").fill(PASSWORT)
     s.get_by_role("button", name="Person anlegen").click()
     s.get_by_role("link", name="Weiter").click()
-    for bereich in ("Beispiel", "Müllabfuhr", "Astro", "Energie", "Foto des Tages"):
+    for bereich in ("Beispiel", "Müllabfuhr", "Lernen", "Astro", "Energie", "Foto des Tages"):
         s.get_by_label(bereich).first.check()
     s.get_by_role("button", name="Weiter").click()
     for titel, adresse, schluessel in (
         ("Home Assistant", HA, TOKEN),
         ("Immich", IMMICH, TOKEN),
+        ("Sprachmodell", MODELL, TOKEN),
     ):
         karte = s.get_by_role("region", name=titel)
         karte.get_by_label("Adresse").fill(adresse)
         karte.locator("input[type=password]").fill(schluessel)
+        if titel == "Sprachmodell":
+            karte.get_by_label("Modellname").fill("beispiel/klein")
         karte.get_by_role("button", name="Prüfen und speichern").click()
         expect(s.get_by_role("status")).to_contain_text(f"{titel} ist verbunden")
     pruefen(s, "handy", "light", "schritt-verbindungen")
@@ -158,6 +202,7 @@ def zustand(browser, server):
     s.goto("/einstellungen/astro")
     s.get_by_role("button", name="Aus Home Assistant übernehmen").click()
     expect(s.get_by_role("status")).to_contain_text("Standort aus Home Assistant")
+    lernen(s)
     stand = kontext.storage_state()
     kontext.close()
     return stand
@@ -190,7 +235,10 @@ def test_passt_auf_den_bildschirm(browser, server, zustand, pfad, groesse, schem
             expect(seite.get_by_alt_text("Foto des Tages")).to_have_js_property("naturalWidth", 1)
             expect(seite.get_by_text("lädt den Akku")).to_be_visible()
             expect(seite.get_by_text("Astro heute Nacht")).to_be_visible()
-            assert len(teile) == 5, "jeder Teil wird genau einmal geladen"
+            expect(seite.get_by_role("link", name="Weiterlernen")).to_be_visible()
+            assert len(teile) == 6, "jeder Teil wird genau einmal geladen"
+        if pfad == "/lernen":
+            expect(seite.get_by_text("wie voll die Platten sind")).to_be_visible()
         if pfad == "/astro":
             expect(seite.get_by_text("Klarer Himmel in Prozent")).to_be_visible()
         pruefen(seite, groesse, schema, pfad.strip("/").replace("/", "-") or "start")

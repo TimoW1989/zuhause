@@ -10,4 +10,6 @@ sys.path.append(str(Path(__file__).parent.parent / "tests"))  # für den Baustei
 
 
 def create_app():
-    return _create_app(transport=Attrappen())
+    attrappen = Attrappen()
+    attrappen.modell_dauer = 1.5  # damit der Zustand „entsteht gerade“ zu sehen ist
+    return _create_app(transport=attrappen)

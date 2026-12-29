@@ -20,12 +20,20 @@ NICHT_ERREICHBAR_S = 30.0
 class DienstFehler(RuntimeError):
     """Meldung für die Oberfläche, ohne Zugangsdaten."""
 
+    def __init__(self, text: str, status: int = 0):
+        super().__init__(text)
+        self.status = status
+
 
 class Abruf:
-    def __init__(self, name: str, v: Verbindung, kopf: dict[str, str], transport=None):
+    def __init__(self, name: str, v: Verbindung, kopf: dict[str, str], transport=None, zeit=8.0):
         self.name = name
         self._http = httpx.Client(
-            base_url=v.adresse, headers=kopf, timeout=8.0, transport=transport, trust_env=False
+            base_url=v.adresse,
+            headers=kopf,
+            timeout=httpx.Timeout(zeit, connect=8.0),
+            transport=transport,
+            trust_env=False,
         )
 
     def __enter__(self) -> Abruf:
@@ -42,12 +50,14 @@ class Abruf:
         except (httpx.HTTPError, httpx.InvalidURL):
             raise DienstFehler(f"{self.name} ist unter dieser Adresse nicht erreichbar.") from None
         if r.status_code == 401:
-            raise DienstFehler(f"{self.name} lehnt den Schlüssel ab.")
+            raise DienstFehler(f"{self.name} lehnt den Schlüssel ab.", 401)
         if r.status_code == 403:
             zusatz = f" Es fehlt: {recht}." if recht else ""
-            raise DienstFehler(f"Der Schlüssel für {self.name} hat zu wenig Rechte.{zusatz}")
+            raise DienstFehler(f"Der Schlüssel für {self.name} hat zu wenig Rechte.{zusatz}", 403)
         if r.status_code != 200:
-            raise DienstFehler(f"{self.name} antwortet unerwartet (HTTP {r.status_code}).")
+            raise DienstFehler(
+                f"{self.name} antwortet unerwartet (HTTP {r.status_code}).", r.status_code
+            )
         return r
 
     def json(self, methode: str, pfad: str, art: type, recht: str = "", **kw):
