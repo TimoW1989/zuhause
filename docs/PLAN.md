@@ -27,7 +27,7 @@ Eine Startseite für den Haushalt, nutzbar auf Handy, iPad und PC, auch als Star
 4. **Lernen (gebaut):** zehn Minuten am Tag, Themen frei wählbar, zwei Startpläne, auf Wunsch Inhalte vom Sprachmodell
 5. **Dokumente:** Zuordnung des Bestands, Unterlagen je Bereich, Steuermappe
 6. **Finanzen:** Jahresplan mit Rücklage, Verträge und Fristen, Sparziele, Kredit, Vermögen
-7. **Hausprojekte:** Ideen, Kosten, Schritte
+7. **Hausprojekte (gebaut):** Ideen, Schritte mit Vorlagen, Angebote, Kosten, Lohnanteil für die Steuer, Gewährleistung
 8. **Suche** über alle Bereiche
 
 Jede Stufe ist für sich nutzbar. Die nächste beginnt, wenn die vorige im Alltag benutzt wird.

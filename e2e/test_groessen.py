@@ -34,6 +34,16 @@ SEITEN = [
     "/haushalt/geraete/1",
     "/haushalt/geraete/2",
     "/haushalt/nachricht",
+    "/projekte",
+    "/projekte/steuer",
+    "/projekte/1",
+    "/projekte/1/bearbeiten",
+    "/projekte/1/fertig",
+    "/projekte/1/angebote/neu",
+    "/projekte/angebote/1",
+    "/projekte/rechnungen/1",
+    "/projekte/2",
+    "/projekte/3",
     "/astro",
     "/lernen",
     "/lernen/themen/neu",
@@ -214,6 +224,78 @@ def haushalt_fuellen(s):
     expect(s.get_by_role("button", name="Abhaken: Milch")).to_be_visible()
 
 
+def projekte_fuellen(s):
+    """Ein laufendes Bad mit Angeboten und Rechnungen, eine Idee, ein fertiges Zimmer."""
+
+    def tag(plus):
+        return (date.today() + timedelta(days=plus)).isoformat()
+
+    s.goto("/projekte")
+    pruefen(s, "handy", "light", "projekte-anfang")
+    s.get_by_role("button", name="Bad renovieren").click()
+    expect(s.get_by_role("status")).to_contain_text("Schritten zum Anpassen")
+    s.get_by_role("button", name="Los geht es").click()
+    s.get_by_role("button", name="Wünsche sammeln").click()
+    haken = s.get_by_role("button", name="Wünsche sammeln und Maße aufschreiben wieder öffnen")
+    expect(haken).to_be_focused()
+    s.get_by_role("button", name="Budget festlegen erledigt").click()
+    expect(s.get_by_text("2 von 11 erledigt")).to_be_visible()
+    zeile = s.get_by_role("listitem").filter(has_text="Angebote für Sanitär")
+    zeile.get_by_text("Ändern", exact=True).click()
+    s.screenshot(path=f"{BILDER}/projekte-schritt.png") if BILDER else None
+    s.locator("#faellig-3").fill(tag(0))
+    zeile.get_by_role("button", name="Speichern").click()
+    for firma, preis, wofuer, plus in (
+        ("Badwerk Beispiel", "11.900", "Sanitär", 40),
+        ("Rohr und Wanne", "13.250", "Sanitär", 5),
+        ("Fliesen Muster", "4.800", "Fliesen", 3),
+    ):
+        s.goto("/projekte/1/angebote/neu")
+        s.get_by_label("Firma").fill(firma)
+        s.get_by_label("Preis").fill(preis)
+        s.get_by_label("Wofür?").fill(wofuer)
+        s.get_by_label("Gültig bis").fill(tag(plus))
+        s.get_by_label("Link").fill("https://dokumente.example/angebot")
+        s.get_by_label("Notiz").fill("Mit Entsorgung, ohne Armaturen")
+        s.get_by_role("button", name="Speichern").click()
+    s.get_by_role("button", name="Badwerk Beispiel annehmen").click()
+    s.goto("/projekte/1/bearbeiten")
+    s.get_by_label("Wann?").fill("Frühjahr")
+    s.get_by_label("Budget").fill("18.000")
+    s.get_by_label("Notiz").fill("Dusche ohne Stufe, Handtuchheizung.")
+    s.get_by_role("button", name="Speichern").click()
+    for firma, preis, lohn, bezahlt in (
+        ("Badwerk Beispiel", "5.000", "2.400", ""),
+        ("Badwerk Beispiel", "3.200,40", "1.850", tag(0)),
+        ("Baumarkt", "84,90", "", tag(0)),
+    ):
+        s.goto("/projekte/1/rechnungen/neu")
+        s.get_by_label("Firma oder Laden").fill(firma)
+        s.get_by_label("Betrag").fill(preis)
+        s.get_by_label("Davon Lohn").fill(lohn)
+        s.get_by_label("Bezahlt am").fill(bezahlt)
+        s.get_by_role("button", name="Speichern").click()
+    for idee in ("Hochbeet bauen", "Zimmer oben", "Markise für die Terrasse"):
+        s.goto("/projekte")
+        s.get_by_label("Was habt ihr vor?").fill(idee)
+        s.get_by_label("Was habt ihr vor?").press("Enter")
+        expect(s.get_by_role("status")).to_contain_text("Idee gemerkt")
+    s.goto("/projekte/3/fertig")
+    s.get_by_label("Gewährleistung").select_option("5")
+    s.get_by_label("Was verbaut wurde").fill(
+        "Wandfarbe Salbei, seidenmatt\nSockelleiste Eiche 58 mm"
+    )
+    s.get_by_role("button", name="Fertig").click()
+    s.goto("/projekte")
+    s.get_by_text("Mit fertigen Schritten beginnen").click()
+    s.get_by_role("button", name="Garten oder Terrasse").click()
+    s.goto("/")
+    name = "Angebote für Sanitär, Fliesen und Elektro einholen"
+    s.get_by_role("button", name=f"{name} erledigt").click()
+    s.get_by_role("button", name=f"Rückgängig: {name}").click()
+    expect(s.get_by_role("button", name=f"{name} erledigt")).to_be_visible()
+
+
 @pytest.fixture(scope="session")
 def zustand(browser, server):
     """Klickt sich einmal durch die ganze Einrichtung, am Handy."""
@@ -239,6 +321,7 @@ def zustand(browser, server):
         "Beispiel",
         "Müllabfuhr",
         "Haushalt",
+        "Projekte",
         "Lernen",
         "Astro",
         "Energie",
@@ -280,6 +363,7 @@ def zustand(browser, server):
     expect(s.get_by_role("status")).to_contain_text("Standort aus Home Assistant")
     lernen(s)
     haushalt_fuellen(s)
+    projekte_fuellen(s)
     stand = kontext.storage_state()
     kontext.close()
     return stand

@@ -130,6 +130,57 @@ MIGRATIONEN = (
     );
     CREATE TABLE lernen_anfragen (monat TEXT PRIMARY KEY, anzahl INTEGER NOT NULL);
     """,
+    # Hausprojekte, Beträge in Cent
+    """
+    CREATE TABLE projekte_projekt (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        stand TEXT NOT NULL CHECK (stand IN ('idee', 'geplant', 'laeuft', 'fertig')),
+        wunsch TEXT NOT NULL DEFAULT '',  -- wann, in eigenen Worten
+        notiz TEXT NOT NULL DEFAULT '',
+        budget INTEGER,
+        gefoerdert INTEGER NOT NULL DEFAULT 0 CHECK (gefoerdert IN (0, 1)),
+        verbaut TEXT NOT NULL DEFAULT '',
+        abschluss TEXT,
+        gewaehr TEXT,
+        gewaehr_gesehen INTEGER NOT NULL DEFAULT 0 CHECK (gewaehr_gesehen IN (0, 1))
+    );
+    CREATE TABLE projekte_schritt (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        projekt_id INTEGER NOT NULL REFERENCES projekte_projekt (id) ON DELETE CASCADE,
+        nr INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        faellig TEXT,
+        erledigt TEXT,
+        zeit TEXT NOT NULL DEFAULT ''  -- wann abgehakt, UTC
+    );
+    CREATE INDEX projekte_schritt_projekt ON projekte_schritt (projekt_id);
+    CREATE TABLE projekte_angebot (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        projekt_id INTEGER NOT NULL REFERENCES projekte_projekt (id) ON DELETE CASCADE,
+        firma TEXT NOT NULL,
+        wofuer TEXT NOT NULL,
+        betrag INTEGER NOT NULL,
+        gueltig TEXT,
+        link TEXT NOT NULL,
+        notiz TEXT NOT NULL,
+        angenommen INTEGER NOT NULL DEFAULT 0 CHECK (angenommen IN (0, 1))
+    );
+    CREATE INDEX projekte_angebot_projekt ON projekte_angebot (projekt_id);
+    CREATE TABLE projekte_rechnung (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        projekt_id INTEGER NOT NULL REFERENCES projekte_projekt (id) ON DELETE CASCADE,
+        firma TEXT NOT NULL,
+        datum TEXT NOT NULL,
+        betrag INTEGER NOT NULL,
+        lohn INTEGER NOT NULL,  -- im Betrag enthalten
+        ueberweisung INTEGER NOT NULL CHECK (ueberweisung IN (0, 1)),
+        bezahlt TEXT,  -- Tag der Zahlung
+        link TEXT NOT NULL,
+        notiz TEXT NOT NULL
+    );
+    CREATE INDEX projekte_rechnung_projekt ON projekte_rechnung (projekt_id);
+    """,
 )
 
 

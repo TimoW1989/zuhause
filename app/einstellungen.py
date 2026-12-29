@@ -52,6 +52,12 @@ BEREICHE = (
         kachel="rechts",
     ),
     Bereich(
+        "projekte",
+        "Projekte",
+        "Vorhaben am Haus mit Schritten, Angeboten, Kosten und Gewährleistung",
+        symbol="werkzeug",
+    ),
+    Bereich(
         "lernen",
         "Lernen",
         "zehn Minuten am Tag, Themen frei wählbar; ein Sprachmodell ist möglich, aber nicht nötig",

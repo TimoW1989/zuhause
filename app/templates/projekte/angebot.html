@@ -1,0 +1,18 @@
+{% extends "projekte/rahmen.html" %}
+{% set titel = "Angebot von " ~ x.firma if x else "Neues Angebot" %}
+{% block titel %}{{ titel }}{% endblock %}
+{% block zurueck %}{{ g.zurueck(p) }}{% endblock %}
+{% block ueberschrift %}{{ titel }}{% endblock %}
+{% block reiter %}{% endblock %}
+{% block seite %}
+<section class="karte"><form class="formular" method="post" action="/projekte/{{ 'angebote/' ~ x.id if x else p.id ~ '/angebote/neu' }}">
+  {{ m.fehlermeldung(fehler) }}
+  {{ f.text("firma", "Firma", werte.firma or "", pflicht=true) }}
+  {{ g.geld("betrag", "Preis", werte.betrag or "", "Mit Mehrwertsteuer, damit der Vergleich stimmt") }}
+  {{ f.text("gueltig", "Gültig bis", werte.gueltig or "", art="date", hilfe="Eine Woche vorher kommt eine Erinnerung") }}
+  {{ f.text("wofuer", "Wofür?", werte.wofuer or "", laenge=40, hilfe="Nur nötig, wenn mehrere Firmen beteiligt sind, zum Beispiel Fliesen. Verglichen wird, was hier gleich heißt.") }}
+  {{ f.text("link", "Link", werte.link or "", laenge=500, hilfe="Zum Beispiel zum Dokument") }}
+  {{ g.notiz("notiz", "Notiz", werte.notiz or "", "Was ist dabei, was fehlt?") }}
+  <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button><a class="knopf" href="/projekte/{{ p.id }}">Abbrechen</a></div>
+</form>{% if x %}{{ f.loeschen("/projekte/angebote/" ~ x.id ~ "/entfernen", "Das Angebot verschwindet.") }}{% endif %}</section>
+{% endblock %}

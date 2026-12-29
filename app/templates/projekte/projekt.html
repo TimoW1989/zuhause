@@ -1,0 +1,74 @@
+{% extends "projekte/rahmen.html" %}
+{% block titel %}{{ p.name }}{% endblock %}
+{% block zurueck %}{{ g.zurueck(none) }}{% endblock %}
+{% block ueberschrift %}{{ p.name }}{% endblock %}
+{% block neben %}<span class="knopfleiste"><a class="knopf" href="/projekte/{{ p.id }}/bearbeiten">Ändern</a>
+  {% if p.stand == "laeuft" %}<a class="knopf{{ ' knopf-haupt' if schritte and not offen }}" href="/projekte/{{ p.id }}/fertig">Projekt abschließen</a>
+  {% else %}<form method="post" action="/projekte/{{ p.id }}/stand"><button class="knopf{{ ' knopf-haupt' if p.stand != 'fertig' }}" type="submit" name="stand" value="{{ 'geplant' if p.stand == 'idee' else 'laeuft' }}">{{ {"idee": "Jetzt planen", "geplant": "Los geht es", "fertig": "Wieder öffnen"}[p.stand] }}</button></form>{% endif %}</span>{% endblock %}
+{% block reiter %}{% endblock %}
+{% macro verbaut() %}<section class="karte" aria-labelledby="t-verbaut"><h2 id="t-verbaut">Was verbaut wurde</h2>
+  {% if p.verbaut %}<p class="notiz">{{ p.verbaut }}</p>{% else %}<p class="leise">Farbton, Produkt, Maße: In fünf Jahren sucht ihr genau das.</p>{% endif %}
+  <p class="abstand"><a class="knopf" href="/projekte/{{ p.id }}/bearbeiten#verbaut">{{ "Ergänzen" if p.verbaut else "Eintragen" }}</a></p></section>{% endmacro %}
+{% block seite %}
+<div class="lage"><span class="marke{{ ' marke-gut' if p.stand in ('laeuft', 'fertig') }}">{{ p.stand_name }}{% if p.stand == "fertig" %} seit {{ datum(p.abschluss) }}{% endif %}</span>{% if p.wunsch and p.stand != "fertig" %}<span>{{ p.wunsch }}</span>{% endif %}{% if p.gefoerdert %}<span class="leise">öffentlich gefördert</span>{% endif %}</div>
+{% if p.notiz %}<p class="notiz lesen">{{ p.notiz }}</p>{% endif %}
+<div class="zwei">
+<div class="stapel">
+{% if p.stand == "fertig" %}{{ verbaut() }}
+<section class="karte" aria-labelledby="t-gewaehr"><h2 id="t-gewaehr">Gewährleistung</h2>
+  {% if not p.gewaehr %}<p class="leise">Keine eingetragen.</p>
+  {% elif p.gewaehr < heute %}<p>Endete am {{ datum(p.gewaehr) }}.</p>
+  {% else %}<p class="satz">bis {{ datum(p.gewaehr) }}</p><p class="leise">{% if p.gewaehr_gesehen %}Die Erinnerung ist abgehakt.{% else %}Drei Monate vorher erinnert „Zuhause“ daran, alles auf Mängel zu prüfen.{% endif %}</p>
+  {% if p.gewaehr_gesehen %}<form class="abstand" method="post" action="/projekte/{{ p.id }}/gewaehrleistung"><input type="hidden" name="wieder" value="1"><button class="knopf" type="submit">Wieder erinnern</button></form>{% endif %}{% endif %}
+</section>{% endif %}
+{% if schritte or p.stand != "fertig" %}<section class="karte" id="schritte" aria-labelledby="t-schritte">
+  <div class="kopfzeile"><h2 id="t-schritte">Schritte</h2>{% if schritte %}<span class="leise klein">{{ schritte | length - offen | length }} von {{ schritte | length }} erledigt</span>{% endif %}</div>
+  {% if schritte %}<ul class="punkte">{% for s in schritte %}{% set f5 = fehler if fehler.wo == s.id else {} %}<li class="aufgabe{{ ' aufgabe-fertig' if s.erledigt }}">
+    <form method="post" action="/projekte/schritte/{{ s.id }}/{{ 'offen' if s.erledigt else 'erledigt' }}" hx-post="/projekte/schritte/{{ s.id }}/{{ 'offen' if s.erledigt else 'erledigt' }}" hx-target="#schritte" hx-select="#schritte" hx-swap="outerHTML"><button class="abhaken" id="haken-{{ s.id }}" type="submit" aria-label="{{ s.name }}{{ ' wieder öffnen' if s.erledigt else ' erledigt' }}">{{ symbol("haken") }}</button></form>
+    <span class="text"><span>{{ s.name }}</span>{% if s.erledigt %}<span class="leise klein">am {{ datum(s.erledigt) }}</span>{% elif s.faellig %}<span class="klein {{ 'ueberfaellig' if s.faellig < heute else 'leise' }}">{{ wann(s.faellig) }}</span>{% endif %}</span>
+    <details{% if f5 %} open{% endif %}><summary><span aria-hidden="true">Ändern</span><span class="nur-sr">{{ s.name }} ändern</span></summary>
+      <form class="formular" method="post" action="/projekte/schritte/{{ s.id }}">{{ m.fehlermeldung(f5.text) }}
+        {{ f.text("name", "Schritt", f5.werte.name if f5 else s.name, pflicht=true, laenge=120, id="name-" ~ s.id) }}{{ f.text("faellig", "Datum", f5.werte.faellig if f5 else s.faellig or "", art="date", id="faellig-" ~ s.id) }}
+        <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button>
+        {% if not loop.first %}<button class="knopf" type="submit" formaction="/projekte/schritte/{{ s.id }}/hoch" formnovalidate>Nach oben</button>{% endif %}{% if not loop.last %}<button class="knopf" type="submit" formaction="/projekte/schritte/{{ s.id }}/runter" formnovalidate>Nach unten</button>{% endif %}</div></form>
+      {{ f.loeschen("/projekte/schritte/" ~ s.id ~ "/entfernen", "Der Schritt verschwindet.") }}
+    </details></li>{% endfor %}</ul>
+  {% if not offen and p.stand == "laeuft" %}<p class="meldung abstand">Alles abgehakt. <a href="/projekte/{{ p.id }}/fertig">Projekt abschließen</a></p>{% endif %}
+  {% elif p.stand != "fertig" %}<p class="leise">Noch keine Schritte. Selbst eintragen oder eine Vorlage nehmen:</p>{{ g.vorlagen_knoepfe(vorlagen, "/projekte/" ~ p.id ~ "/vorlage") }}{% endif %}
+  {% set neu = fehler if fehler.wo == "neu" else {} %}
+  {% if p.stand != "fertig" %}<form class="schritt-neu abstand" method="post" action="/projekte/{{ p.id }}/schritte">{{ m.fehlermeldung(neu.text) }}
+    {{ f.text("name", "Neuer Schritt", neu.werte.name if neu else "", pflicht=true, laenge=120, id="name-neu") }}{{ f.text("faellig", "Datum, wenn es eins gibt", neu.werte.faellig if neu else "", art="date", id="faellig-neu") }}<button class="knopf" type="submit">{{ symbol("plus") }}Hinzufügen</button></form>
+  {% if p.stand in ("idee", "geplant") and offen | selectattr("faellig") | list %}<p class="leise klein abstand">Auf der Startseite erscheinen Termine, sobald das Projekt läuft.</p>{% endif %}{% endif %}
+</section>{% endif %}
+</div>
+<div class="stapel">
+<section class="karte" id="kosten" aria-labelledby="t-kosten">
+  <h2 id="t-kosten">Kosten</h2>
+  {% if kosten.budget or kosten.beauftragt or rechnungen %}<dl class="fluss">{% if kosten.budget %}<div><dt>Budget</dt><dd>{{ euro_rund(kosten.budget) }}</dd></div>{% endif %}{% if kosten.beauftragt %}<div><dt>Beauftragt</dt><dd>{{ euro_rund(kosten.beauftragt) }}</dd></div>{% endif %}<div><dt>Rechnungen</dt><dd>{{ euro_rund(kosten.ausgegeben) }}</dd></div></dl>
+  {% if kosten.budget %}<div class="fortschritt"><progress value="{{ [kosten.ausgegeben, kosten.budget] | min }}" max="{{ kosten.budget }}" aria-label="Vom Budget ausgegeben"></progress>
+    <p class="{{ 'ueberfaellig' if kosten.rest < 0 else 'leise' }} klein">{% if kosten.rest < 0 %}{{ euro_rund(-kosten.rest) }} über dem Budget{% else %}noch {{ euro_rund(kosten.rest) }} übrig{% endif %}{% if kosten.offen %} · {{ euro_rund(kosten.offen) }} noch zu bezahlen{% endif %}</p></div>
+    {% if kosten.rest >= 0 and kosten.beauftragt > kosten.budget %}<p class="ueberfaellig klein">Die angenommenen Angebote liegen {{ euro_rund(kosten.beauftragt - kosten.budget) }} über dem Budget.</p>{% endif %}
+  {% elif kosten.offen %}<p class="leise klein abstand-klein">{{ euro_rund(kosten.offen) }} noch zu bezahlen</p>{% endif %}
+  {% else %}<p class="leise">Noch nichts ausgegeben. Ein Budget lässt sich unter „Ändern“ eintragen.</p>{% endif %}
+  {% if rechnungen %}<ul class="punkte abstand">{% for r in rechnungen %}<li class="rechnung"><span class="text"><a href="/projekte/rechnungen/{{ r.id }}">{{ r.firma }}</a><span class="leise klein">{{ datum(r.datum) }}{% if r.lohn %} · davon Lohn {{ euro(r.lohn) }}{% endif %}</span></span>
+    <span class="summe">{{ euro(r.betrag) }}{% if r.bezahlt %}<span class="leise klein">bezahlt</span>{% endif %}</span>
+    {% if not r.bezahlt %}<form method="post" action="/projekte/rechnungen/{{ r.id }}/bezahlt"><button class="knopf" type="submit" aria-label="{{ r.firma }} bezahlt">Bezahlt</button></form>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  <p class="abstand"><a class="knopf" href="/projekte/{{ p.id }}/rechnungen/neu">{{ symbol("plus") }}Rechnung oder Beleg</a></p>
+</section>
+{% if gewerke or p.stand != "fertig" %}<section class="karte" id="angebote" aria-labelledby="t-angebote">
+  <h2 id="t-angebote">Angebote</h2>
+  {% for wofuer, liste in gewerke %}{% set vergeben = liste[0].angenommen %}{% set billigstes = liste | map(attribute="betrag") | min %}
+  {% if wofuer or gewerke | length > 1 %}<h3 class="gewerk">{{ wofuer or "Allgemein" }}</h3>{% endif %}
+  <ul class="punkte">{% for a in liste %}<li class="umbruch{{ ' abgesagt' if vergeben and not a.angenommen }}"><span class="text"><a href="/projekte/angebote/{{ a.id }}">{{ a.firma }}</a>
+      <span class="leise klein">{% if a.angenommen %}<span class="marke marke-gut">angenommen</span>{% elif a.gueltig and a.gueltig < heute %}abgelaufen am {{ datum(a.gueltig) }}{% elif a.gueltig %}gilt bis {{ datum(a.gueltig) }}{% else %}ohne Frist{% endif %}</span>
+      {% if a.notiz %}<span class="notiz klein">{{ a.notiz }}</span>{% endif %}</span>
+    <span class="summe">{{ euro(a.betrag) }}{% if liste | length > 1 %}<span class="leise klein">{% if a.betrag == billigstes %}am günstigsten{% else %}{{ euro_rund(a.betrag - billigstes) }} mehr{% endif %}</span>{% endif %}</span>
+    {% if a.link or a.angenommen or not vergeben %}<span class="knopfleiste angebot-knoepfe">{% if a.link %}<a class="knopf" href="{{ a.link }}" rel="noreferrer" aria-label="Angebot von {{ a.firma }} öffnen">Öffnen</a>{% endif %}
+    {% if a.angenommen %}<form method="post" action="/projekte/angebote/{{ a.id }}/zuruecknehmen"><button class="knopf" type="submit" aria-label="Zusage an {{ a.firma }} zurücknehmen">Doch nicht</button></form>{% elif not vergeben %}<form method="post" action="/projekte/angebote/{{ a.id }}/annehmen"><button class="knopf" type="submit" aria-label="{{ a.firma }} annehmen">Annehmen</button></form>{% endif %}</span>{% endif %}</li>{% endfor %}</ul>
+  {% else %}<p class="leise">Noch keine. Mit zwei oder drei Angeboten seht ihr hier den Unterschied im Preis, und bevor eines abläuft, kommt eine Erinnerung.</p>{% endfor %}
+  <p class="abstand"><a class="knopf" href="/projekte/{{ p.id }}/angebote/neu">{{ symbol("plus") }}Angebot</a></p>
+</section>{% endif %}
+{% if p.stand != "fertig" %}{{ verbaut() }}{% endif %}
+</div>
+</div>
+{% endblock %}
