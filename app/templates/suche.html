@@ -13,6 +13,6 @@
   <ul class="punkte">{% for t in treffer %}<li><span class="text"><a href="{{ t.ziel }}"{% if "://" in t.ziel %} rel="noreferrer"{% endif %}>{{ t.titel }}</a><span class="leise klein">{{ t.text }}</span></span></li>{% endfor %}</ul>
 </section>
 {% endfor %}
-{% for adresse in langsam %}<div class="stapel" hx-get="{{ adresse }}?{{ {'q': q} | urlencode }}" hx-trigger="load"><p class="leise">Sucht weiter …</p></div>{% endfor %}
-{% if q | length > 1 and not gruppen and not langsam %}<p class="leise">Nichts gefunden zu „{{ q }}“. Versuch es mit einem kürzeren Wort.</p>{% endif %}
+{% if q | length > 1 and not gruppen %}<p class="leise">Nichts gefunden zu „{{ q }}“. Versuch es mit einem kürzeren Wort.</p>{% endif %}
+{% if weiter %}<div class="knopfleiste">{% for text, adresse in weiter %}<a class="knopf" href="{{ adresse }}?{{ {'q': q} | urlencode }}">{{ symbol("lupe") }}{{ text }}</a>{% endfor %}</div>{% endif %}
 {% endblock %}

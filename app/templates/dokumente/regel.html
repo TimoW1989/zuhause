@@ -1,0 +1,15 @@
+{% extends "dokumente/rahmen.html" %}
+{% block ueberschrift %}Regel{% endblock %}
+{% block unter %}<p>{{ r.text }}: <strong>{{ bereiche[r.bereich][0] }}</strong>{% if r.thema %}, Steuer: {{ themen[r.thema] }}{% endif %}</p>{% endblock %}
+{% block seite %}
+{{ m.fehlermeldung(fehler) }}
+{% if liste %}<form class="karte" method="post" action="/dokumente/regeln/{{ r.id }}/anwenden">
+  <h2>{{ "Ein Dokument passt" if gesamt == 1 else gesamt ~ " Dokumente passen" }}</h2>
+  <p class="leise">{% if gesamt > liste | length %}Hier stehen die neuesten {{ liste | length }}, danach kommen die nächsten. {% endif %}Nimm den Haken weg, wo es nicht stimmt. Schon Eingeordnetes bleibt unverändert.</p>
+  {% for x in liste %}<label class="wahl"><input type="checkbox" name="nr" value="{{ x.id }}" checked><span>{{ x.titel }}<span class="leise klein zeile">{% if x.absender %}{{ x.absender }}, {% endif %}{{ tag(x.datum) }}</span></span></label>
+  {% endfor %}
+  <div class="knopfleiste abstand"><button class="knopf knopf-haupt" type="submit">Einordnen</button><a class="knopf" href="/dokumente/regeln">Nicht jetzt</a></div>
+</form>
+{% elif not fehler %}<section class="karte"><h2>Nichts offen</h2><p class="leise">Im Bestand passt nichts mehr, was nicht schon eingeordnet ist. Für neue Post gilt die Regel weiter.</p><p class="abstand-klein"><a class="knopf" href="/dokumente/regeln">Zu den Regeln</a></p></section>{% endif %}
+<details class="loeschen"><summary>Regel löschen</summary><p>Schon Eingeordnetes bleibt, wo es ist.</p><form class="abstand-klein" method="post" action="/dokumente/regeln/{{ r.id }}/entfernen"><button class="knopf" type="submit">Regel löschen</button></form></details>
+{% endblock %}

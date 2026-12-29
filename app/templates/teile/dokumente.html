@@ -1,0 +1,5 @@
+<section class="karte" aria-labelledby="t-dokumente">
+  <div class="kopfzeile"><h2 id="t-dokumente">Neue Post</h2><span class="leise klein">{{ offen }} {{ "Dokument" if offen == 1 else "Dokumente" }}</span></div>
+  <ul class="punkte">{% for k in karten[:3] %}<li><span class="text"><a href="/dokumente/{{ k.dok.id }}">{{ k.dok.titel }}</a><span class="leise klein">{{ k.dok.absender or tag(k.dok.datum) }}</span></span></li>{% endfor %}</ul>
+  <p class="abstand"><a class="knopf" href="/dokumente">Ansehen</a></p>
+</section>

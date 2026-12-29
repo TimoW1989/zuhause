@@ -53,6 +53,14 @@ BEREICHE = (
     ),
     Bereich("finanzen", "Finanzen", "was frei bleibt, Verträge, Budget und Kredit", symbol="euro"),
     Bereich(
+        "dokumente",
+        "Dokumente",
+        "neue Post aus Paperless einordnen, Fristen und die Steuermappe",
+        "paperless",
+        symbol="dokument",
+        kachel="rechts",
+    ),
+    Bereich(
         "projekte",
         "Projekte",
         "Vorhaben am Haus mit Schritten, Angeboten, Kosten und Gewährleistung",

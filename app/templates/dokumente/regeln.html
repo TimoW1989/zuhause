@@ -1,0 +1,17 @@
+{% extends "dokumente/rahmen.html" %}
+{% block ueberschrift %}Regeln{% endblock %}
+{% block unter %}<p class="leise">Eine Regel schlägt bei neuer Post Bereich und Steuerthema vor. Übernehmen müsst ihr es selbst. Passen mehrere, gilt die oberste.</p>{% endblock %}
+{% block seite %}
+{% if regeln %}<section class="karte" aria-labelledby="t-liste"><h2 id="t-liste">Eure Regeln</h2>
+  <ul class="punkte">{% for r in regeln %}<li><span class="text"><a href="/dokumente/regeln/{{ r.id }}">{{ r.text }}</a><span class="leise klein">{{ bereiche[r.bereich][0] }}{% if r.thema %}, Steuer: {{ themen[r.thema] }}{% endif %}</span></span></li>{% endfor %}</ul>
+  <p class="leise klein">Antippen, um eine Regel auf den Bestand anzuwenden oder zu löschen.</p>
+</section>{% endif %}
+<form class="karte" method="post" action="/dokumente/regeln"><h2>Neue Regel</h2><div class="formular">
+  {{ m.fehlermeldung(fehler) }}
+  <div class="paar"><div class="feld"><label for="feld">Wo</label><select id="feld" name="feld">{% for k, n in felder.items() %}<option value="{{ k }}"{% if k == w.feld %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+  <div class="feld"><label for="enthaelt">enthält</label><input id="enthaelt" name="enthaelt" value="{{ w.enthaelt }}" autocomplete="off" minlength="3" maxlength="100" placeholder="Stadtwerke" required></div></div>
+  {{ f.bereich_wahl(bereiche, w.bereich) }}
+  {{ f.thema_wahl(themen, w.thema) }}
+  <div><button class="knopf knopf-haupt" type="submit">Speichern und Vorschau zeigen</button></div>
+</div></form>
+{% endblock %}

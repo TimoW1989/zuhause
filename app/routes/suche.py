@@ -15,7 +15,7 @@ router = APIRouter(dependencies=[Depends(angemeldet)])
 @router.get("/suche")
 def seite(request: Request, q: str = "", person: Person = Depends(angemeldet)):
     text, state = " ".join(q.split())[:100], request.app.state
-    gruppen, langsam = {}, []
+    gruppen, weiter = {}, []
     if len(text) >= 2:
         klein = text.casefold()
         with state.db.lesen() as con:
@@ -32,5 +32,5 @@ def seite(request: Request, q: str = "", person: Person = Depends(angemeldet)):
             if klein in m["name"].casefold() and m["klasse"] != "nur-klein"
         ]
         gruppen |= {k: v for k, v in (("Links", links), ("Bereiche", bereiche)) if v}
-        langsam = [adresse for k, adresse in suche.LANGSAM.items() if k in aktive]
-    return render(request, "suche.html", q=text, gruppen=gruppen, langsam=langsam, pfad="/suche")
+        weiter = [x for k, x in suche.WEITER.items() if k in aktive]
+    return render(request, "suche.html", q=text, gruppen=gruppen, weiter=weiter, pfad="/suche")

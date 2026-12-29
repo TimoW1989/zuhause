@@ -11,11 +11,11 @@ from fastapi.responses import RedirectResponse
 from starlette.background import BackgroundTasks
 from starlette.concurrency import run_in_threadpool
 
+from app import dokumente, lernauftrag, personen
 from app import einstellungen as e
-from app import lernauftrag, personen
 from app.astro import TELESKOPE, Ort
 from app.bausteine import Baustein
-from app.dienste import homeassistant, immich, sprachmodell
+from app.dienste import homeassistant, immich, paperless, sprachmodell
 from app.dienste.abruf import DienstFehler
 from app.personen import Person, PersonenFehler
 from app.web import angemeldet, heute, hinweis, render, sitzung_beginnen, verwalter
@@ -43,6 +43,11 @@ DIENSTE = {
         "API-Schlüssel",
         "In Immich: Kontoeinstellungen, API-Schlüssel. Es reichen memory.read, asset.read "
         "und asset.view.",
+    ),
+    "paperless": (
+        "Paperless",
+        "API-Token",
+        "In Paperless oben rechts: Mein Profil, API-Authentifizierungstoken.",
     ),
     "sprachmodell": (
         "Sprachmodell",
@@ -307,12 +312,20 @@ def _pruefen(v: e.Verbindung, transport, modell: str) -> None:
         homeassistant.kalender(v, transport)
     elif v.dienst == "sprachmodell":
         sprachmodell.pruefen(v, modell, transport)
+    elif v.dienst == "paperless":
+        paperless.pruefen(v, transport)
     else:
         immich.bild(v, immich.foto_des_tages(v, heute(), transport).kennung, transport)
 
 
 def _verbindungen(
-    request: Request, status: int = 200, dienst: str = "", adresse="", fehler=None, modell=None
+    request: Request,
+    status: int = 200,
+    dienst: str = "",
+    adresse="",
+    fehler=None,
+    modell=None,
+    link=None,
 ):
     state = request.app.state
     with state.db.lesen() as con:
@@ -324,6 +337,8 @@ def _verbindungen(
         energie = e.lesen(con, "energie", None)
         if modell is None:
             modell = e.lesen(con, "sprachmodell_modell", "")
+        if link is None:
+            link = dokumente.link(con)
     kalender, sensoren, kalender_fehler = {}, {}, None
     if ha := stand.get("homeassistant"):
         try:
@@ -350,6 +365,7 @@ def _verbindungen(
         betroffen=dienst,
         eingabe=adresse,
         modell=modell,
+        link=link,
         fehler=fehler,
     )
 
@@ -417,6 +433,7 @@ def verbindung_speichern(
     adresse: str = Form(""),
     schluessel: str = Form(""),
     modell: str = Form(""),
+    link: str = Form(""),
 ):
     if dienst not in DIENSTE:
         raise HTTPException(404)
@@ -429,15 +446,20 @@ def verbindung_speichern(
             modell = sprachmodell.modell_pruefen(modell)
             with state.db.schreiben() as con:
                 lernauftrag.zaehlen(con)
+        if dienst == "paperless":
+            link = dokumente.link_pruefen(link)
         _pruefen(v, state.transport, modell)
     except (e.EingabeFehler, DienstFehler) as f:
-        return _verbindungen(request, 422, dienst, adresse[:500], str(f), modell[:120] or None)
+        eingaben = (adresse[:500], str(f), modell[:120] or None)
+        return _verbindungen(request, 422, dienst, *eingaben, link[:500] or None)
     with state.db.schreiben() as con:
         e.verbindung_speichern(con, v, state.settings.secret_key)
         if dienst == "immich":
             e.setzen(con, "foto", None)
         if dienst == "sprachmodell":
             e.setzen(con, "sprachmodell_modell", modell)
+        if dienst == "paperless":
+            dokumente.verbunden(con, link, heute())
     hinweis(request, f"{DIENSTE[dienst][0]} ist verbunden.")
     return _verbindung_geaendert(request, dienst)
 

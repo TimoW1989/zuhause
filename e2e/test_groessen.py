@@ -12,6 +12,7 @@ from datetime import date, timedelta
 import pytest
 from playwright.sync_api import expect, sync_playwright
 
+from tests.attrappe_paperless import PAPERLESS, PDF
 from tests.attrappen import HA, IMMICH, MODELL, TOKEN
 
 GROESSEN = {
@@ -57,6 +58,16 @@ SEITEN = [
     "/projekte/2",
     "/projekte/3",
     "/astro",
+    "/dokumente",
+    "/dokumente/neu",
+    "/dokumente/1",
+    "/dokumente/3",
+    "/dokumente/bereich/versicherung",
+    "/dokumente/suche?q=hausrat",
+    "/dokumente/hochladen",
+    "/dokumente/regeln",
+    "/dokumente/regeln/4",
+    "/dokumente/steuer",
     "/lernen",
     "/lernen/themen/neu",
     "/lernen/themen/1",
@@ -356,6 +367,55 @@ def projekte_fuellen(s):
     expect(s.get_by_role("button", name=f"{name} erledigt")).to_be_visible()
 
 
+def dokumente(s):
+    """Neue Post: ein Tipp, „immer so“, Frist bestätigen, Regel auf den Bestand, hochladen."""
+    s.goto("/dokumente")
+    expect(s.get_by_text("4 Dokumente")).to_be_visible()
+    pruefen(s, "handy", "light", "dokumente-anfang")
+    s.locator(".post > li", has_text="Beitragsrechnung").get_by_text("Bereich wählen").click()
+    pruefen(s, "handy", "light", "dokumente-bereich-offen")
+    s.get_by_role("button", name="Versicherung", exact=True).click()
+    expect(s.get_by_text("liegt unter Versicherung")).to_be_visible()
+    pruefen(s, "handy", "light", "dokumente-immer-so")
+    s.get_by_role("button", name="Immer so für Musterschutz").click()
+    expect(s.get_by_text("schlägt ab jetzt Versicherung vor")).to_be_visible()
+    s.get_by_role("link", name="Frist prüfen").first.click()
+    pruefen(s, "handy", "light", "dokumente-pruefen")
+    s.get_by_label("Haus", exact=True).check()
+    s.get_by_label("Zahlen bis").check()
+    s.get_by_role("radio", name=re.compile("^84,50")).check()
+    s.get_by_role("button", name="Speichern", exact=True).click()
+    expect(s.get_by_role("heading", name="Fristen")).to_be_visible()
+    for feld, wort, bereich, thema in (
+        ("Titel", "Versicherungsschein", "Versicherung", "Versicherungen"),
+        ("Titel", "Jahresabrechnung", "Haus", "Photovoltaik"),
+        ("Titel", "Sommerfest", "Sonstiges", "nicht für die Steuer"),
+    ):
+        s.goto("/dokumente/regeln")
+        s.get_by_label("Wo").select_option(feld)
+        s.get_by_label("enthält").fill(wort)
+        s.get_by_label(bereich, exact=True).check()
+        s.get_by_label("Für die Steuer").select_option(thema)
+        s.get_by_role("button", name="Speichern und Vorschau zeigen").click()
+        if wort == "Sommerfest":
+            pruefen(s, "handy", "light", "dokumente-regel-vorschau")
+        else:
+            s.get_by_role("button", name="Einordnen").click()
+            expect(s.get_by_role("status")).to_contain_text("Ein Dokument unter")
+    s.goto("/dokumente/3")
+    s.get_by_label("Für die Steuer").select_option("Handwerker und haushaltsnahe Leistungen")
+    s.get_by_label("Haus", exact=True).check()
+    s.get_by_text("Anderer Betrag").click()
+    s.get_by_label("Betrag in Euro").fill("700")
+    s.get_by_role("button", name="Speichern", exact=True).click()
+    pdf = {"name": "brief.pdf", "mimeType": "application/pdf", "buffer": PDF}
+    s.goto("/dokumente/hochladen")
+    s.get_by_label("Foto oder PDF").set_input_files(pdf)
+    s.get_by_role("button", name="An Paperless schicken").click()
+    expect(s.get_by_text("Angekommen")).to_be_visible()
+    pruefen(s, "handy", "light", "dokumente-hochgeladen")
+
+
 @pytest.fixture(scope="session")
 def zustand(browser, server):
     """Klickt sich einmal durch die ganze Einrichtung, am Handy."""
@@ -383,6 +443,7 @@ def zustand(browser, server):
         "Haushalt",
         "Finanzen",
         "Projekte",
+        "Dokumente",
         "Lernen",
         "Astro",
         "Energie",
@@ -393,10 +454,11 @@ def zustand(browser, server):
     for titel, adresse, schluessel in (
         ("Home Assistant", HA, TOKEN),
         ("Immich", IMMICH, TOKEN),
+        ("Paperless", PAPERLESS, TOKEN),
         ("Sprachmodell", MODELL, TOKEN),
     ):
         karte = s.get_by_role("region", name=titel)
-        karte.get_by_label("Adresse").fill(adresse)
+        karte.get_by_label("Adresse", exact=True).fill(adresse)
         karte.locator("input[type=password]").fill(schluessel)
         if titel == "Sprachmodell":
             karte.get_by_label("Modellname").fill("beispiel/klein")
@@ -426,6 +488,7 @@ def zustand(browser, server):
     haushalt_fuellen(s)
     finanzen_fuellen(s)
     projekte_fuellen(s)
+    dokumente(s)
     stand = kontext.storage_state()
     kontext.close()
     return stand
@@ -464,9 +527,12 @@ def test_passt_auf_den_bildschirm(browser, server, zustand, pfad, groesse, schem
             expect(seite.get_by_text("Altglas wegbringen")).to_be_visible()
             expect(seite.get_by_role("button", name="Abhaken: Milch")).to_be_visible()
             einzeln = [t for t in teile if not t.endswith("/anstehend")]
-            assert len(einzeln) == 7, "jeder Teil wird genau einmal geladen"
+            assert len(einzeln) == 8, "jeder Teil wird genau einmal geladen"
+            expect(seite.get_by_role("heading", name="Neue Post")).to_be_visible()
         if pfad == "/lernen":
             expect(seite.get_by_text("wie voll die Platten sind")).to_be_visible()
+        if pfad.startswith("/dokumente/neu") or pfad == "/dokumente":
+            expect(seite.get_by_text("Einladung zum Sommerfest")).to_be_visible()
         if pfad == "/astro":
             expect(seite.get_by_text("Klarer Himmel in Prozent")).to_be_visible()
         pruefen(seite, groesse, schema, re.sub(r"\W+", "-", pfad.strip("/")) or "start")

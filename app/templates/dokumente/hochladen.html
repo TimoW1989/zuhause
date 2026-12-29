@@ -1,0 +1,13 @@
+{% extends "dokumente/rahmen.html" %}
+{% block ueberschrift %}Hochladen{% endblock %}
+{% block seite %}
+{% if auftraege %}{% include "teile/dokumente_hochgeladen.html" %}{% endif %}
+{% if ohne_verbindung %}<section class="karte"><p>Dafür muss Paperless verbunden sein.{% if person.verwalter %} <a href="/einstellungen/verbindungen">Verbinden</a>{% endif %}</p></section>{% else %}
+<form class="karte" method="post" action="/dokumente/hochladen" enctype="multipart/form-data"><div class="formular">
+  {{ m.fehlermeldung(fehler) }}
+  <div class="feld"><label for="datei">Foto oder PDF</label><input id="datei" name="datei" type="file" accept="image/jpeg,image/png,application/pdf" multiple required aria-describedby="datei-hilfe">
+  <p class="leise klein" id="datei-hilfe">Jede Datei wird ein eigenes Dokument, höchstens 25 MB. Einen Brief mit mehreren Seiten vorher mit dem Handy als ein PDF scannen.</p></div>
+  {{ m.feld("titel", "Titel (freiwillig)", titel, pflicht=false, hilfe="Gilt nur bei einer einzelnen Datei. Ohne Titel gilt der Dateiname.") }}
+  <div><button class="knopf knopf-haupt" type="submit">An Paperless schicken</button></div>
+</div></form>{% endif %}
+{% endblock %}

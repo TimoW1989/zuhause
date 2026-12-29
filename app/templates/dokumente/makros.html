@@ -1,0 +1,12 @@
+{% macro bereich_wahl(bereiche, gewaehlt, ohne=false) %}<fieldset><legend>Bereich</legend><div class="chips">
+  {% for k, (name, zeichen) in bereiche.items() %}<label class="chip"><input type="radio" name="bereich" value="{{ k }}"{% if k == gewaehlt %} checked{% endif %} required><span>{{ name }}</span></label>
+  {% endfor %}{% if ohne %}<label class="chip"><input type="radio" name="bereich" value="ohne"{% if gewaehlt == "ohne" %} checked{% endif %}><span>Kein Bereich</span></label>{% endif %}
+</div></fieldset>{% endmacro %}
+{% macro thema_wahl(themen, gewaehlt) %}<div class="feld"><label for="thema">Für die Steuer</label>
+  <select id="thema" name="thema"><option value="">nicht für die Steuer</option>{% for k, n in themen.items() %}<option value="{{ k }}"{% if k == gewaehlt %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+</div>{% endmacro %}
+{% macro stelle(s) %}<span class="stelle">{{ s.vor }}<mark>{{ s.treffer }}</mark>{{ s.nach }}</span>{% endmacro %}
+{% macro suchfeld(q="") %}<form class="suchfeld" action="/dokumente/suche" role="search">
+  <input type="search" name="q" value="{{ q }}" aria-label="In allen Dokumenten suchen" placeholder="In allen Dokumenten suchen" autocomplete="off" minlength="2" required>
+  <button class="knopf" type="submit">{{ symbol("lupe") }}<span class="nur-sr">Suchen</span></button>
+</form>{% endmacro %}

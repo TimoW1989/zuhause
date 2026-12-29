@@ -2,7 +2,7 @@
 
 Persönliches Dashboard für den Haushalt, selbst gehostet: was heute ansteht, Finanzen, Haushalt, Dokumente, Astrofotografie und eigene Links. Oberfläche und Doku sind auf Deutsch.
 
-**Stand:** Das Grundgerüst läuft: Einrichtung, Anmeldung, Startseite mit Wochenleiste, Müllabfuhr aus Home Assistant, Foto des Tages aus Immich, Energie auf einen Blick, Astro-Vorhersage für die Nacht, Haushalt mit Aufgaben, Geräten und Einkaufsliste, Finanzen mit Budget, Verträgen und Sparzielen, Hausprojekte, Lernen in zehn Minuten am Tag, eigene Links und eine Steckstelle für private Bausteine. Was folgt, steht in [docs/PLAN.md](docs/PLAN.md), das Aufspielen in [docs/BETRIEB.md](docs/BETRIEB.md).
+**Stand:** Das Grundgerüst läuft: Einrichtung, Anmeldung, Startseite mit Wochenleiste, Müllabfuhr aus Home Assistant, Foto des Tages aus Immich, Energie auf einen Blick, Astro-Vorhersage für die Nacht, Haushalt mit Aufgaben, Geräten und Einkaufsliste, Finanzen mit Budget, Verträgen und Sparzielen, Dokumente aus Paperless mit Fristen und Steuermappe, Hausprojekte, Lernen in zehn Minuten am Tag, eigene Links und eine Steckstelle für private Bausteine. Was folgt, steht in [docs/PLAN.md](docs/PLAN.md), das Aufspielen in [docs/BETRIEB.md](docs/BETRIEB.md).
 
 Die App ist auf einen bestimmten Haushalt zugeschnitten. Was fest eingebaut und was einstellbar ist, steht in [docs/EINRICHTUNG.md](docs/EINRICHTUNG.md).
 

@@ -1,0 +1,38 @@
+<div id="neu" class="stapel">
+{% if meldung %}<div class="meldung meldung-{{ meldung.art }}" role="{{ 'alert' if meldung.art == 'fehler' else 'status' }}">
+  <p>{{ meldung.text }}{% if meldung.eintrag %} <a href="/dokumente/{{ meldung.eintrag.id }}">Ändern</a>{% endif %}</p>
+  {% if meldung.immer %}<form class="abstand-klein" method="post" action="/dokumente/{{ meldung.eintrag.id }}/immer" hx-post="/dokumente/{{ meldung.eintrag.id }}/immer" hx-target="#neu" hx-swap="outerHTML"><button class="knopf" type="submit">Immer so für {{ meldung.eintrag.absender }}</button></form>{% endif %}
+</div>{% endif %}
+<section class="karte" aria-labelledby="t-neu">
+  <div class="kopfzeile"><h2 id="t-neu">Neu eingegangen</h2>{% if offen %}<span class="leise klein">{{ offen }} {{ "Dokument" if offen == 1 else "Dokumente" }}</span>{% endif %}</div>
+  {% if ohne_verbindung %}<p class="leise">Paperless ist noch nicht verbunden. {% if person.verwalter %}Trage die Adresse und einen API-Token ein, dann erscheint neue Post hier.{% else %}Das richtet ein, wer „Zuhause“ verwaltet.{% endif %}</p>
+  {% if person.verwalter %}<p class="abstand-klein"><a class="knopf knopf-haupt" href="/einstellungen/verbindungen">Paperless verbinden</a></p>{% endif %}
+  {% elif fehler %}<p>{{ fehler }}</p><p class="leise klein">Schon Eingeordnetes und Fristen sind trotzdem da.</p><p class="abstand-klein"><a class="knopf" href="/dokumente">Noch einmal versuchen</a></p>
+  {% else %}
+  {% if nach_regel | length > 1 %}<form method="post" action="/dokumente/nach-regel" hx-post="/dokumente/nach-regel" hx-target="#neu" hx-swap="outerHTML">{% for n in nach_regel %}<input type="hidden" name="nr" value="{{ n }}">{% endfor %}<button class="knopf" type="submit">{{ nach_regel | length }} Vorschläge ohne Frist übernehmen</button></form>{% endif %}
+  <ul class="post">{% for k in karten %}{% set x = k.dok %}
+    <li>
+      <a class="vorschau" href="/dokumente/{{ x.id }}" tabindex="-1" aria-hidden="true"><img src="/dokumente/{{ x.id }}/bild" alt="" loading="lazy" width="84" height="112"></a>
+      <div class="post-text">
+        <p><a class="post-titel" href="/dokumente/{{ x.id }}">{{ x.titel }}</a><span class="leise klein">{% if x.absender %}{{ x.absender }}, {% endif %}{{ tag(x.datum) }}</span></p>
+        {% if k.frist or k.betrag %}<p class="fund"><span>Gefunden: {% if k.frist %}{{ arten[k.frist.art] }} {{ wann(k.frist.tag) }}{% endif %}{% if k.frist and k.betrag %}, {% endif %}{% if k.betrag %}{{ euro(k.betrag.cent) }}{% endif %}</span></p>{% endif %}
+      </div>
+      <div class="griffe">
+        {% if k.frist or k.betrag %}<a class="knopf{{ ' knopf-haupt' if k.frist }}" href="/dokumente/{{ x.id }}">{{ "Frist prüfen" if k.frist else "Betrag prüfen" }}</a>{% endif %}
+        {% if k.regel %}<form method="post" action="/dokumente/{{ x.id }}/ablegen" hx-post="/dokumente/{{ x.id }}/ablegen" hx-target="#neu" hx-swap="outerHTML"><input type="hidden" name="regel" value="{{ k.regel.id }}"><button class="knopf" type="submit" title="{{ k.regel.text }}">{{ symbol("haken") }}{{ bereiche[k.regel.bereich][0] }}</button></form>{% endif %}
+        <form method="post" action="/dokumente/{{ x.id }}/ablegen" hx-post="/dokumente/{{ x.id }}/ablegen" hx-target="#neu" hx-swap="outerHTML"><button class="knopf" type="submit" name="bereich" value="ohne">Nichts zu tun</button></form>
+        <details><summary>{{ "Anderer Bereich" if k.regel else "Bereich wählen" }}</summary>
+          <form class="chips" method="post" action="/dokumente/{{ x.id }}/ablegen" hx-post="/dokumente/{{ x.id }}/ablegen" hx-target="#neu" hx-swap="outerHTML">{% for b, (name, zeichen) in bereiche.items() %}<button class="knopf" type="submit" name="bereich" value="{{ b }}">{{ name }}</button>{% endfor %}</form>
+        </details>
+      </div>
+    </li>{% endfor %}
+  </ul>
+  {% if not karten %}<p class="leise">{{ "Auf dieser Seite ist nichts mehr." if offen else "Alles angesehen." }}</p>{% endif %}
+  {% if weitere %}<p class="abstand-klein"><a class="knopf" href="/dokumente/neu?seite={{ seite + 1 }}">Weitere ansehen</a></p>{% endif %}
+  <details class="zeitraum"><summary>Älteres durchsehen</summary>
+    <p class="leise">Hier steht, was seit dem {{ tag(ab) }} in Paperless angekommen ist. Viel auf einmal sortieren <a href="/dokumente/regeln">Regeln</a> schneller.</p>
+    <form class="knopfleiste abstand-klein" method="post" action="/dokumente/ab">{% for wert, name in seit %}<button class="knopf" type="submit" name="ab" value="{{ wert }}">{{ name }}</button>{% endfor %}</form>
+  </details>
+  {% endif %}
+</section>
+</div>

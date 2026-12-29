@@ -2,8 +2,8 @@
 
 Eine Quelle ist `(con, text) -> list[Treffer]`. `text` ist getrimmt und mindestens zwei Zeichen
 lang. Was nur einer Person gehört, steht in `PERSOENLICH` und bekommt deren Nummer dazu. Quellen
-fragen nur die eigene Datenbank; wer das Netz braucht, steht in `LANGSAM` mit der Adresse eines
-Teils, der die Treffer nachlädt (`?q=…`).
+fragen nur die eigene Datenbank. Wer darüber hinaus eine eigene, langsamere Suche hat, steht in
+`WEITER` mit Aufschrift und Adresse (`?q=…`).
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ JE_BEREICH = 20
 # Kennung des Bereichs → Quelle
 QUELLEN: dict[str, Callable[[sqlite3.Connection, str], list[Treffer]]] = {}
 PERSOENLICH: dict[str, Callable[[sqlite3.Connection, str, int], list[Treffer]]] = {}
-LANGSAM: dict[str, str] = {}
+WEITER: dict[str, tuple[str, str]] = {}
 
 
 def muster(text: str) -> str:

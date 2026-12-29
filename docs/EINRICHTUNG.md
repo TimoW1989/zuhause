@@ -14,6 +14,7 @@ Vor dem ersten Start steht nur `SECRET_KEY` fest, alles andere fragt der Assiste
 |---|---|
 | Home Assistant | langlebiger Zugriffstoken, am besten von einem eigenen Benutzer ohne Verwalterrechte |
 | Immich | API-Schlüssel mit den Rechten `memory.read`, `asset.read` und `asset.view` |
+| Paperless (nur für Dokumente) | API-Token aus „Mein Profil“, ab Version 2.16. Das Konto braucht Rechte zum Ansehen und Hinzufügen von Dokumenten und zum Ansehen von Korrespondenten und Aufgaben. Öffnen eure Geräte Paperless unter einer anderen Adresse als der Server, trägst du diese als „Adresse für Links“ ein |
 | Sprachmodell (nur für Lernen, freiwillig) | API-Schlüssel eines Anbieters mit OpenAI-kompatibler Schnittstelle, am besten mit Ausgabenlimit. Ein eigener Dienst ohne Anmeldung nimmt irgendein Wort als Schlüssel |
 
 Die Schlüssel liegen verschlüsselt in der Datenbank und werden nach dem Speichern nicht wieder angezeigt.
@@ -37,6 +38,10 @@ Weitere Startpläne sind Dateien in `app/lernplaene`.
 Am schnellsten geht es mit einem Kontoauszug als CSV: „Verträge → Aus Kontoauszug“ schlägt vor, was regelmäßig kommt und geht. Die Umsätze selbst werden nicht gespeichert.
 
 Nach 15 Minuten ohne Aktivität fragt der Bereich noch einmal nach dem eigenen Passwort (`app/schutz.py`). Startseite und Suche liegen davor und zeigen deshalb nur Namen und Tage, nie Beträge. In der Datenbank und ihren Sicherungen stehen die Beträge unverschlüsselt.
+
+## Dokumente
+
+Als neu gilt, was seit dem Tag der ersten Verbindung in Paperless angekommen ist. Älteres holst du auf der Seite unter „Älteres durchsehen“ dazu, schneller geht es mit Regeln auf den Bestand. Die Steuermappe lädt als ZIP höchstens 300 Dokumente oder 300 MB.
 
 ## Bewusst fest
 

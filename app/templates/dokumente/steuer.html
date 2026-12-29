@@ -1,0 +1,29 @@
+{% extends "dokumente/rahmen.html" %}
+{% block ueberschrift %}Steuermappe {{ jahr }}{% endblock %}
+{% block neben %}{% if themen_liste %}<a class="knopf" href="/dokumente/steuer/{{ jahr }}/mappe.zip">Als ZIP laden</a>{% endif %}{% endblock %}
+{% block unter %}<nav class="jahre" aria-label="Steuerjahr">{% for j in jahre %}<a href="/dokumente/steuer?jahr={{ j }}"{% if j == jahr %} aria-current="page"{% endif %}>{{ j }}</a>{% endfor %}</nav>{% endblock %}
+{% block seite %}
+<div class="zwei">
+<div class="stapel">
+{% for t in themen_liste %}<section class="karte" aria-labelledby="t-{{ t.kennung }}">
+  <div class="kopfzeile"><h2 id="t-{{ t.kennung }}">{{ t.name }}</h2><strong class="zahl">{{ euro(t.summe) }}</strong></div>
+  {% if t.offen %}<p class="leise klein">{{ "Ein Betrag ist" if t.offen == 1 else t.offen ~ " Beträge sind" }} noch nicht bestätigt und {{ "fehlt" if t.offen == 1 else "fehlen" }} in der Summe.</p>{% endif %}
+  <ul class="punkte">{% for e in t.liste %}<li><span class="text"><a href="/dokumente/{{ e.id }}">{{ e.titel }}</a><span class="leise klein">{% if e.absender %}{{ e.absender }}, {% endif %}{{ tag(e.datum) }}</span></span>{% if e.betrag %}<span class="zahl">{{ euro(e.betrag) }}</span>{% else %}<span class="marke marke-offen">Betrag offen</span>{% endif %}</li>{% endfor %}</ul>
+</section>
+{% else %}<section class="karte"><h2>Noch keine Belege für {{ jahr }}</h2><p class="leise">Wähle beim Einordnen ein Thema unter „Für die Steuer“. Eine Regel holt auf einmal nach, was schon in Paperless liegt.</p>
+  <div class="knopfleiste"><a class="knopf" href="/dokumente">Neue Post</a><a class="knopf" href="/dokumente/regeln">Regel anlegen</a></div></section>{% endfor %}
+<p class="leise klein">Die Mappe sammelt nur. Was sich absetzen lässt, sagt sie nicht.</p>
+</div>
+<div class="stapel">
+<section class="karte" id="fehlt" aria-labelledby="t-fehlt">
+  <h2 id="t-fehlt">Fehlt noch</h2>
+  {% set offen = erwartet | selectattr("stand", "eq", "fehlt") | list %}{% set fertig = erwartet | rejectattr("stand", "eq", "fehlt") | list %}
+  {% if not erwartet %}<p class="leise">Der Vergleich beginnt, sobald für {{ jahr - 1 }} etwas in der Mappe liegt.</p>
+  {% elif not offen %}<p>Alles da, was es {{ jahr - 1 }} gab.</p>
+  {% else %}<p class="leise">Gab es {{ jahr - 1 }}, für {{ jahr }} noch nicht. Hake ab, was dieses Mal nicht kommt.</p>
+  <ul class="punkte">{% for x in offen %}<li><span class="text"><span>{{ x.absender }}</span><span class="leise klein">{{ x.thema_name }}</span></span><form method="post" action="/dokumente/steuer/{{ jahr }}/abhaken"><input type="hidden" name="thema" value="{{ x.thema }}"><input type="hidden" name="absender" value="{{ x.absender }}"><button class="knopf" type="submit" aria-label="{{ x.absender }} abhaken">Abhaken</button></form></li>{% endfor %}</ul>{% endif %}
+  {% if fertig %}<details><summary>{{ fertig | length }} von {{ erwartet | length }} geklärt</summary><ul class="punkte">{% for x in fertig %}<li><span class="text"><span>{{ x.absender }}</span><span class="leise klein">{{ x.thema_name }}</span></span>{% if x.stand == "da" %}<span class="marke marke-gut">da</span>{% else %}<form method="post" action="/dokumente/steuer/{{ jahr }}/abhaken"><input type="hidden" name="thema" value="{{ x.thema }}"><input type="hidden" name="absender" value="{{ x.absender }}"><input type="hidden" name="zurueck" value="1"><button class="knopf" type="submit" aria-label="{{ x.absender }} fehlt doch">Fehlt doch</button></form>{% endif %}</li>{% endfor %}</ul></details>{% endif %}
+</section>
+</div>
+</div>
+{% endblock %}

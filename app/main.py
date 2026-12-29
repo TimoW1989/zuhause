@@ -117,6 +117,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
     from app.routes import (
         anmeldung,
         astro,
+        dokumente,
         einstellungen,
         finanzen,
         haushalt,
@@ -131,6 +132,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
         start,
         haushalt,
         finanzen,
+        dokumente,
         projekte,
         lernen,
         astro,
