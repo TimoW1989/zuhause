@@ -4,8 +4,10 @@
 <section class="karte" aria-labelledby="t-alle">
   <h2 id="t-alle">Personen</h2>
   <ul class="punkte">
-    {% for p in alle %}<li><div class="text"><span>{{ p.name }}{% if p.id == person.id %} (du){% endif %}</span><span class="leise klein">{{ "sieht alles und verwaltet Zuhause" if p.verwalter else "sieht und bearbeitet alles" }}</span>
-      {% if p.id != person.id %}<details class="loeschen"><summary>Entfernen<span class="nur-sr"> ({{ p.name }})</span></summary><p>{{ p.name }} kann sich dann nicht mehr anmelden. Themen und Karten unter „Lernen“ werden gelöscht, das lässt sich nicht rückgängig machen. Alles Gemeinsame bleibt.</p><form class="abstand" method="post" action="/einstellungen/personen/{{ p.id }}/entfernen"><button class="knopf" type="submit" aria-label="Zugang von {{ p.name }} entfernen">Zugang entfernen</button></form></details>{% endif %}</div></li>
+    {% for p in alle %}<li class="umbruch"><span class="text"><span>{{ p.name }}{% if p.id == person.id %} (du){% endif %}</span><span class="leise klein">{{ "sieht alles und verwaltet Zuhause" if p.verwalter else "sieht und bearbeitet alles" }}</span></span>
+      {% if p.id != person.id %}<details><summary>Zugang löschen<span class="nur-sr"> ({{ p.name }})</span></summary>
+        <p class="leise">{{ p.name }} kann sich dann nicht mehr anmelden. Eigene Lernthemen und Einstellungen von {{ p.name }} werden gelöscht, das lässt sich nicht rückgängig machen. Alles Gemeinsame bleibt.</p>
+        <form class="abstand" method="post" action="/einstellungen/personen/{{ p.id }}/entfernen"><button class="knopf" type="submit" aria-label="Zugang von {{ p.name }} endgültig löschen">Endgültig löschen</button></form></details>{% endif %}</li>
     {% endfor %}
   </ul>
 </section>

@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
-from app import einstellungen
+from app import dokumente, einstellungen
 from app import projekte as pr
 from app.einstellungen import EingabeFehler
 from app.geld import eingabe, euro, euro_rund
@@ -325,7 +325,7 @@ def schritt_tun(request: Request, sid: int, tun: str):
 # --- Angebote und Rechnungen -------------------------------------------------------------------
 
 
-def _formular(request: Request, con, art, pid: int, x=None, werte=None, fehler=""):
+def _formular(request: Request, con, art, pid: int, x=None, werte=None, fehler="", aus=None):
     p = _holen(con, Projekt, pid)
     if werte is None and x:
         werte = {
@@ -342,6 +342,9 @@ def _formular(request: Request, con, art, pid: int, x=None, werte=None, fehler="
         zusagen = [a.firma for a in pr.alle(con, Angebot, pid) if a.angenommen]
         firma = zusagen[0] if len(zusagen) == 1 else ""
         werte = {"datum": heute().isoformat(), "ueberweisung": "1", "firma": firma}
+    if x is None and aus:  # aus einem Dokument übernommen
+        werte = {**(werte or {}), "firma": aus["absender"] or aus["titel"], "link": aus["link"]}
+        werte |= {"betrag": aus["betrag"]} | ({"datum": aus["datum"]} if art is Rechnung else {})
     vorlage = "angebot" if art is Angebot else "rechnung"
     return _seite(
         request, vorlage, 422 if fehler else 200, p=p, x=x, werte=werte or {}, fehler=fehler
@@ -374,9 +377,10 @@ def _art(name: str):
 
 
 @router.get("/projekte/{pid}/{name}/neu")
-def neu(request: Request, pid: int, name: str):
+def neu(request: Request, pid: int, name: str, dokument: int = 0):
     with request.app.state.db.lesen() as con:
-        return _formular(request, con, _art(name), pid)
+        aus = dokumente.uebernahme(con, dokument)
+        return _formular(request, con, _art(name), pid, aus=aus)
 
 
 @router.post("/projekte/{pid}/{name}/neu")

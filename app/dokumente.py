@@ -15,6 +15,7 @@ from app import anstehend, einstellungen, suche
 from app.dienste.paperless import Dok
 from app.einstellungen import EingabeFehler
 from app.fundstellen import ARTEN
+from app.geld import eingabe
 
 # Kennung → Name und Symbol
 BEREICHE = {
@@ -197,6 +198,20 @@ def _suchen(con: sqlite3.Connection, bedingung: str, *werte) -> list[Eintrag]:
 
 def eintrag(con: sqlite3.Connection, nr: int) -> Eintrag | None:
     return next(iter(_suchen(con, "id = ?", nr)), None)
+
+
+def uebernahme(con: sqlite3.Connection, nr: int) -> dict[str, str]:
+    """Was ein Formular in einem anderen Bereich aus einem eingeordneten Dokument vorausfüllt."""
+    e = eintrag(con, nr) if 0 < nr < 2**31 else None
+    if e is None:
+        return {}
+    return {
+        "titel": e.titel,
+        "absender": e.absender,
+        "datum": e.datum.isoformat(),
+        "betrag": eingabe(e.betrag) if e.betrag else "",
+        "link": f"/dokumente/{nr}",
+    }
 
 
 def bekannte(con: sqlite3.Connection) -> set[int]:

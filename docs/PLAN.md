@@ -50,6 +50,10 @@ Alles bleibt in Paperless, „Zuhause“ merkt sich nur Nummer, Titel, Absender,
 
 `suche.QUELLEN` durchsucht nur Titel und Absender des Eingeordneten, ohne Netz. Der Volltext läuft über Paperless und steht unter `/dokumente/suche?q=…`.
 
+## Zwischen den Bereichen
+
+Nichts wird doppelt eingetippt: Ein eingeordnetes Dokument lässt sich als Rechnung oder Angebot in ein Projekt, als Gerät mit Garantie oder als Vertrag übernehmen (`?dokument=<Nummer>` an den Formularen, gefüllt aus `dokumente.uebernahme`). Im Menü stehen die eigenen Bereiche vor den Bausteinen, weil unten am Handy nur vier Platz haben.
+
 ## Aus Stufe 1 noch offen
 
 - Passkey als Anmeldung (braucht HTTPS im Betrieb)

@@ -20,7 +20,7 @@
       <details{% if offen == l.id %} open{% endif %}><summary>Bearbeiten<span class="nur-sr"> ({{ l.name }})</span></summary>
         {{ formular(l.id, werte if offen == l.id else l, fehler if offen == l.id) }}<br>
         <div class="knopfleiste">{% if not loop.first %}<form method="post" action="/einstellungen/links/{{ l.id }}/vor"><button class="knopf" type="submit">Weiter nach vorn</button></form>{% endif %}
-        <form method="post" action="/einstellungen/links/{{ l.id }}/entfernen"><button class="knopf" type="submit">Entfernen</button></form></div>
+        <form method="post" action="/einstellungen/links/{{ l.id }}/entfernen"><button class="knopf" type="submit">Löschen</button></form></div>
       </details></li>
     {% endfor %}
   </ul>

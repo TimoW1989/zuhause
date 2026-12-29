@@ -7,8 +7,8 @@
 </section>
 {% if fehler %}<p class="meldung meldung-warnung">{{ fehler }}{% if person.verwalter %} <a href="/einstellungen/verbindungen">Verbindungen öffnen</a>{% endif %}</p>{% endif %}
 {% if liste %}
-<section class="karte nur-handy" aria-labelledby="t-termine">
-  <h2 id="t-termine">Diese Woche</h2>
+<details class="karte nur-handy">
+  <summary>Diese Woche: {{ liste | length }} {{ "Termin" if liste | length == 1 else "Termine" }}</summary>
   <ul class="punkte">{% for x in liste %}<li><span class="text"><span>{{ x.t.titel }}</span><span class="leise klein">{{ x.tag }}{% if x.t.uhrzeit %}, {{ x.t.uhrzeit }} Uhr{% endif %}</span></span></li>{% endfor %}</ul>
-</section>
+</details>
 {% endif %}

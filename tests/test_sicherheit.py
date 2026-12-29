@@ -317,7 +317,7 @@ def test_person_entfernen_laesst_gemeinsames_stehen(voll):
             w = {"name": art, "art": "putzen", "faellig": heute().isoformat(), "einheit": "wochen"}
             haushalt.aufgabe_speichern(con, None, w | {"zustaendig": f"{art}-2"})
     seite = voll.get("/einstellungen/personen").text
-    assert "Themen und Karten" in seite  # Rückfrage, was verloren geht
+    assert "nicht rückgängig" in seite  # Rückfrage, was verloren geht
     assert voll.post("/einstellungen/personen/2/entfernen").status_code == 303
     with voll.app.state.db.lesen() as con:
         assert not con.execute("PRAGMA foreign_key_check").fetchall()

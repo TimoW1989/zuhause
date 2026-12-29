@@ -428,13 +428,24 @@ def test_suche(con):
 # --- Einkaufsliste -----------------------------------------------------------------------------
 
 
+LISTEN = ["todo.einkauf", "todo.drogerie", "todo.baumarkt"]
+HTMX = {"HX-Request": "true"}
+
+
 @pytest.fixture
 def einkauf(ha):
     seite = ha.get("/haushalt/einkauf").text
-    assert 'value="todo.einkauf" checked' in seite  # nur eine Liste, also vorgeschlagen
-    r = ha.post("/haushalt/einkauf/liste", data={"liste": "todo.einkauf"})
-    assert r.status_code == 303
+    assert all(f'value="{k}" checked' in seite for k in LISTEN)  # Vorgabe: alle
+    assert ha.post("/haushalt/einkauf/liste", data={"liste": LISTEN}).status_code == 303
     return ha
+
+
+def _abfragen(attrappen):
+    return [json.loads(r.content) for r in attrappen.aufrufe if r.url.path.endswith("get_items")]
+
+
+def _stand(attrappen, liste="todo.einkauf"):
+    return {x["summary"]: x["status"] for x in attrappen.listen[liste]}
 
 
 def test_einkauf_ohne_home_assistant(an):
@@ -445,33 +456,138 @@ def test_einkauf_ohne_home_assistant(an):
 
 def test_einkauf(einkauf, attrappen):
     seite = einkauf.get("/haushalt/einkauf").text
-    assert "Milch" in seite and "2 Liter" in seite and "Zuletzt abgehakt" in seite
+    assert "Milch" in seite and "2 Liter" in seite and "Zahnpasta" in seite
+    assert seite.index("Supermarkt</a>") < seite.index("Drogerie</a>") < seite.index("Gerade leer")
+    assert 'aria-labelledby="t-leer"' in seite and "Baumarkt</a></h2>" not in seite
+    assert len(_abfragen(attrappen)) == 1, "alle Listen kommen aus einer Abfrage"
+    assert _abfragen(attrappen)[0]["entity_id"] == LISTEN
     assert "Butter" not in einkauf.get("/teile/haushalt").text
-    einkauf.post("/haushalt/einkauf", data={"artikel": "  Eier "})
-    einkauf.post("/haushalt/einkauf/setzen", data={"kennung": "a1"})
+    einkauf.post("/haushalt/einkauf", data={"artikel": "  Eier ", "liste": "todo.einkauf"})
+    einkauf.post("/haushalt/einkauf/setzen", data={"kennung": "a1", "liste": "todo.einkauf"})
     r = einkauf.post(
         "/haushalt/einkauf/setzen",
-        data={"kennung": "a3", "offen": "1"},
-        headers={"HX-Request": "true"},
+        data={"kennung": "a3", "offen": "1", "liste": "todo.einkauf"},
+        headers=HTMX,
     )
-    assert "Eier" in r.text and "<html" not in r.text
-    stand = {x["summary"]: x["status"] for x in attrappen.listen["todo.einkauf"]}
-    assert stand == {
+    assert "Eier" in r.text and "<html" not in r.text and 'abgehakt" open' in r.text
+    assert _stand(attrappen) == {
         "Milch": "completed",
         "Brot": "needs_action",
         "Butter": "needs_action",
         "Eier": "needs_action",
     }
+    assert _stand(attrappen, "todo.drogerie") == {
+        "Zahnpasta": "needs_action",
+        "Duschgel": "completed",
+    }
+
+
+def test_einkauf_zuletzt_benutzte_liste_zuerst(einkauf, attrappen):
+    einkauf.post("/haushalt/einkauf", data={"artikel": "Eier"})  # ohne Liste: die erste
+    assert "Eier" in _stand(attrappen)
+    r = einkauf.post("/haushalt/einkauf", data={"artikel": "Seife", "liste": "todo.drogerie"})
+    assert r.headers["location"] == "/haushalt/einkauf"
+    einkauf.post("/haushalt/einkauf", data={"artikel": "Brot"})  # Enter nimmt die zuletzt benutzte
+    assert _stand(attrappen, "todo.drogerie")["Seife"] == "needs_action"
+    assert len(attrappen.listen["todo.drogerie"]) == 4, "doppelt zählt nur in derselben Liste"
+    seite = einkauf.get("/haushalt/einkauf").text
+    assert seite.index('name="liste" value="todo.drogerie"') < seite.index(
+        'name="liste" value="todo.einkauf"'
+    )
+    assert '<option value="todo.drogerie"' in einkauf.get("/teile/haushalt").text
+
+
+def test_einkauf_eine_liste_allein(einkauf, attrappen):
+    seite = einkauf.get("/haushalt/einkauf?liste=todo.drogerie").text
+    assert "Zahnpasta" in seite and "Milch" not in seite and "Alle Listen" in seite
+    assert "Zuletzt abgehakt" in seite and "/teile/haushalt/einkauf?liste=todo.drogerie" in seite
+    daten = {"artikel": "Seife", "liste": "todo.drogerie", "nur": "todo.drogerie"}
+    r = einkauf.post("/haushalt/einkauf", data=daten)
+    assert r.headers["location"] == "/haushalt/einkauf?liste=todo.drogerie"
+    r = einkauf.post("/haushalt/einkauf", data=daten | {"artikel": "Kamm"}, headers=HTMX)
+    assert "Kamm" in r.text and "Milch" not in r.text
+    r = einkauf.post("/haushalt/einkauf", data=daten)
+    assert r.status_code == 422 and 'value="Seife"' in r.text and "Milch" not in r.text
+    teil = einkauf.get("/teile/haushalt/einkauf?liste=todo.drogerie").text
+    assert "Seife" in teil and "Milch" not in teil
+    assert "Milch" in einkauf.get("/haushalt/einkauf?liste=todo.fremd").text
+
+
+def test_einkauf_alte_einzelauswahl(ha, attrappen):
+    with ha.app.state.db.schreiben() as con:
+        einstellungen.setzen(con, "haushalt_einkauf", {"kennung": "todo.einkauf", "name": "Laden"})
+    seite = ha.get("/haushalt/einkauf").text
+    assert "Milch" in seite and "Laden" in seite and "Zuletzt abgehakt" in seite
+    assert "Zahnpasta" not in seite and "Alle Listen" not in seite
+    assert _abfragen(attrappen)[0]["entity_id"] == ["todo.einkauf"]
+    ha.post("/haushalt/einkauf", data={"artikel": "Eier"})
+    ha.post("/haushalt/einkauf/setzen", data={"kennung": "a1"})
+    assert _stand(attrappen)["Eier"] == "needs_action" and _stand(attrappen)["Milch"] == "completed"
+    kachel = ha.get("/teile/haushalt").text
+    assert "Brot" in kachel and "<select" not in kachel
+    auswahl = ha.get("/haushalt/einkauf?auswahl=1").text
+    assert 'value="todo.einkauf" checked' in auswahl and 'value="todo.drogerie">' in auswahl
+
+
+def test_einkauf_eine_liste_fehlt(einkauf, attrappen):
+    del attrappen.listen["todo.drogerie"]
+    seite = einkauf.get("/haushalt/einkauf").text
+    assert "Milch" in seite and "liefert gerade nicht: Drogerie." in seite
+    kachel = einkauf.get("/teile/haushalt").text
+    assert "Milch" in kachel and "Drogerie" not in kachel.split("</form>", 1)[1]
+    assert (
+        "liefert Home Assistant gerade nicht"
+        in einkauf.get("/haushalt/einkauf?liste=todo.drogerie").text
+    )
+
+
+def test_einkauf_kachel_nur_gefuellte_listen(einkauf, attrappen):
+    kachel = einkauf.get("/teile/haushalt").text.split("</form>", 1)[1]
+    assert kachel.index("Supermarkt") < kachel.index("Milch") < kachel.index("Drogerie")
+    assert "Zahnpasta" in kachel and "Baumarkt" not in kachel and "weitere" not in kachel
+    for name in ("Eier", "Mehl", "Salz", "Reis", "Nudeln"):
+        einkauf.post("/haushalt/einkauf", data={"artikel": name, "liste": "todo.einkauf"})
+    kachel = einkauf.get("/teile/haushalt").text.split("</form>", 1)[1]
+    assert "und 2 weitere" in kachel and "Zahnpasta" not in kachel and "Drogerie" not in kachel
+    r = einkauf.post(
+        "/haushalt/einkauf/setzen",
+        data={"kennung": "a1", "liste": "todo.einkauf", "kurz": "1"},
+        headers=HTMX,
+    )
+    assert "und 1 weitere" in r.text and "Öffnen" in r.text and "Milch" not in r.text
+    for x in attrappen.listen["todo.einkauf"] + attrappen.listen["todo.drogerie"]:
+        x["status"] = "completed"
+    einkauf.app.state.speicher.leeren()
+    assert "Es fehlt gerade nichts." in einkauf.get("/teile/haushalt").text
+    assert "Es fehlt gerade nichts." in einkauf.get("/haushalt/einkauf").text
 
 
 def test_einkauf_falsche_eingaben(einkauf, attrappen):
     for artikel in ("", "x" * 101, "brot"):
-        r = einkauf.post("/haushalt/einkauf", data={"artikel": artikel})
+        r = einkauf.post("/haushalt/einkauf", data={"artikel": artikel, "liste": "todo.einkauf"})
         assert r.status_code == 422 and 'role="alert"' in r.text
-    assert "steht schon auf der Liste" in r.text and 'value="brot"' in r.text
+    assert "steht dort schon auf der Liste" in r.text and 'value="brot"' in r.text
     assert len(attrappen.listen["todo.einkauf"]) == 3
-    r = einkauf.post("/haushalt/einkauf/liste", data={"liste": "todo.fremd"})
-    assert r.status_code == 422
+    for liste in (["todo.fremd"], [], ["todo.einkauf", "todo.fremd"]):
+        assert einkauf.post("/haushalt/einkauf/liste", data={"liste": liste}).status_code == 422
+
+
+def test_einkauf_falsche_liste(einkauf, attrappen):
+    einkauf.post("/haushalt/einkauf/liste", data={"liste": LISTEN[:2]})
+    vorher = json.dumps(attrappen.listen)
+    for daten in (
+        {"kennung": "a1", "liste": "todo.fremd"},
+        {"kennung": "a1", "liste": "todo.baumarkt"},  # gibt es, ist aber nicht ausgewählt
+        {"kennung": "a1"},  # bei mehreren Listen muss sie dabeistehen
+        {"kennung": "", "liste": "todo.einkauf"},
+    ):
+        r = einkauf.post("/haushalt/einkauf/setzen", data=daten)
+        assert r.status_code == 422 and 'role="alert"' in r.text
+    r = einkauf.post("/haushalt/einkauf", data={"artikel": "Dübel", "liste": "todo.baumarkt"})
+    assert r.status_code == 422 and 'value="Dübel"' in r.text and "nicht ausgewählt" in r.text
+    assert json.dumps(attrappen.listen) == vorher
+    r = einkauf.post("/haushalt/einkauf/setzen", data={"kennung": "a1", "liste": "todo.drogerie"})
+    assert r.status_code == 422 and _stand(attrappen)["Milch"] == "needs_action"
 
 
 def test_home_assistant_aus_stoert_den_rest_nicht(einkauf, attrappen):
@@ -480,18 +596,20 @@ def test_home_assistant_aus_stoert_den_rest_nicht(einkauf, attrappen):
     einkauf.app.state.speicher.leeren()
     assert "nicht erreichbar" in einkauf.get("/haushalt/einkauf").text
     assert "nicht erreichbar" in einkauf.get("/teile/haushalt").text
-    r = einkauf.post("/haushalt/einkauf", data={"artikel": "Eier"}, headers={"HX-Request": "true"})
-    assert r.status_code == 200 and 'value="Eier"' in r.text and "nicht erreichbar" in r.text
+    r = einkauf.post("/haushalt/einkauf", data={"artikel": "Eier"}, headers=HTMX)
+    assert r.status_code == 200 and 'value="Eier"' in r.text
+    assert r.text.count("nicht erreichbar") == 1
     vorher = len(attrappen.aufrufe)
     assert "Bad putzen" in einkauf.get("/haushalt").text
     assert "Bad putzen" in einkauf.get("/teile/anstehend").text
     assert len(attrappen.aufrufe) == vorher
 
 
-def test_geloeschte_liste(einkauf, attrappen):
+def test_geloeschte_listen(einkauf, attrappen):
     attrappen.listen.clear()
     einkauf.app.state.speicher.leeren()
-    assert "antwortet unerwartet" in einkauf.get("/haushalt/einkauf").text
+    seite = einkauf.get("/haushalt/einkauf").text
+    assert "liefert gerade nicht: Supermarkt, Drogerie, Baumarkt." in seite
     assert "noch keine Liste" in einkauf.get("/haushalt/einkauf?auswahl=1").text
 
 

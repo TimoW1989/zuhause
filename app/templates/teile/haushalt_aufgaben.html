@@ -12,7 +12,10 @@
 <div class="zwei" id="aufgaben">
   <div class="stapel">
   {% for name, liste in gruppen[:2] %}{% if liste or loop.first %}<section class="karte" aria-labelledby="t-g{{ loop.index }}"><h2 id="t-g{{ loop.index }}">{{ name }}</h2>
-    {% if liste %}<ul class="punkte">{% for z in liste %}{{ zeile(z) }}{% endfor %}</ul>{% else %}<p class="leise">Heute ist nichts mehr zu tun.</p>{% endif %}</section>{% endif %}
+    {% if liste %}<ul class="punkte">{% for z in liste %}{{ zeile(z) }}{% endfor %}</ul>{% else %}<p class="leise">Heute ist nichts mehr zu tun.</p>{% endif %}
+    {% if loop.first and liegen >= verteilen_ab %}<details class="verteilen"><summary>{{ liegen }} sind liegen geblieben</summary>
+      <p class="leise">Verteilt alles Überfällige auf die nächsten sieben Tage, das Älteste zuerst. Niemand muss alles heute schaffen.</p>
+      <form class="abstand" method="post" action="/haushalt/verteilen"><button class="knopf" type="submit">Auf sieben Tage verteilen</button></form></details>{% endif %}</section>{% endif %}
   {% endfor %}
   </div>
   {% if gruppen[2][1] %}<div class="stapel"><section class="karte" aria-labelledby="t-g3"><h2 id="t-g3">{{ gruppen[2][0] }}</h2><ul class="punkte">{% for z in gruppen[2][1] %}{{ zeile(z) }}{% endfor %}</ul></section></div>{% endif %}

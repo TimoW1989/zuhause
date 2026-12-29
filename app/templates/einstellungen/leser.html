@@ -23,7 +23,9 @@
   <p class="leise">Mit einem neuen Link gilt der alte sofort nicht mehr. Jedes Gerät von {{ leser.name }} braucht dann den neuen.</p>
   <form method="post" action="/einstellungen/ansehen/{{ baustein.kennung }}/{{ leser.id }}/erneuern" class="knopfleiste">
     <button class="knopf" type="submit">Neuen Link erzeugen</button>
-    <button class="knopf" type="submit" formaction="/einstellungen/ansehen/{{ baustein.kennung }}/{{ leser.id }}/entfernen">Zugang entfernen</button>
   </form>
+  <details><summary>Zugang löschen</summary>
+    <p class="leise">{{ leser.name }} kann dann nichts mehr ansehen. Das lässt sich nicht rückgängig machen.</p>
+    <form class="abstand" method="post" action="/einstellungen/ansehen/{{ baustein.kennung }}/{{ leser.id }}/entfernen"><button class="knopf" type="submit">Endgültig löschen</button></form></details>
 </section>
 {% endblock %}

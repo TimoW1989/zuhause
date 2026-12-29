@@ -120,14 +120,15 @@ def menue(aktive: list[str], bausteine) -> list[dict]:
     """
     punkte = [{"name": "Start", "ziel": "/", "symbol": "haus"}]
     punkte += [
-        {"name": b.name, "ziel": f"{b.basis}/", "symbol": b.symbol}
-        for b in bausteine
-        if b.kennung in aktive
-    ]
-    punkte += [
         {"name": b.name, "ziel": f"/{b.kennung}", "symbol": b.symbol}
         for b in einstellungen.BEREICHE
         if b.symbol and b.kennung in aktive
+    ]
+    # Bausteine dahinter: Unten am Handy stehen die Bereiche für jeden Tag
+    punkte += [
+        {"name": b.name, "ziel": f"{b.basis}/", "symbol": b.symbol}
+        for b in bausteine
+        if b.kennung in aktive
     ]
     punkte.append({"name": "Einstellungen", "ziel": "/einstellungen", "symbol": "regler"})
     if len(punkte) <= MENUE_KLEIN:

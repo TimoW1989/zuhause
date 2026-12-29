@@ -31,6 +31,7 @@ SEITEN = [
     "/haushalt/aufgaben/1",
     "/haushalt/verlauf",
     "/haushalt/einkauf",
+    "/haushalt/einkauf?liste=todo.einkauf",
     "/haushalt/geraete",
     "/haushalt/geraete/neu",
     "/haushalt/geraete/1",
@@ -55,6 +56,8 @@ SEITEN = [
     "/projekte/1/angebote/neu",
     "/projekte/angebote/1",
     "/projekte/rechnungen/1",
+    "/projekte/1/rechnungen/neu?dokument=1",
+    "/haushalt/geraete/neu?dokument=1",
     "/projekte/2",
     "/projekte/3",
     "/astro",
@@ -228,12 +231,25 @@ def haushalt_fuellen(s):
     s.get_by_role("button", name="Speichern").click()
     expect(s.get_by_role("term").filter(has_text="Garantie")).to_be_visible()
     s.goto("/haushalt/einkauf")
-    s.get_by_role("button", name="Diese Liste nehmen").click()
+    expect(s.get_by_label("Baumarkt")).to_be_checked()
+    s.get_by_role("button", name="Diese Listen nehmen").click()
     s.get_by_label("Was fehlt?").fill("Spülmaschinentabs")
-    s.get_by_label("Was fehlt?").press("Enter")
+    s.get_by_role("button", name="Auf die Liste Drogerie").click()
     expect(s.get_by_role("button", name="Abhaken: Spülmaschinentabs")).to_be_visible()
     expect(s.get_by_label("Was fehlt?")).to_be_focused()
+    s.get_by_label("Was fehlt?").fill("Schwamm")
+    s.get_by_label("Was fehlt?").press("Enter")  # nimmt die zuletzt benutzte Liste
+    expect(s.get_by_label("Was fehlt?")).to_have_value("")
+    s.get_by_role("link", name="Drogerie", exact=True).click()
+    expect(s.get_by_role("link", name="Alle Listen")).to_be_visible()
+    expect(s.get_by_role("button", name="Abhaken: Schwamm")).to_be_visible()
+    expect(s.get_by_role("button", name="Abhaken: Milch")).to_have_count(0)
+    s.get_by_role("button", name="Abhaken: Schwamm").click()
+    expect(s.get_by_role("button", name="Wieder auf die Liste: Schwamm")).to_be_visible()
+    s.get_by_role("link", name="Alle Listen").click()
     s.get_by_role("button", name="Abhaken: Brot").click()
+    expect(s.get_by_role("button", name="Abhaken: Brot")).to_have_count(0)
+    s.get_by_text("Zuletzt abgehakt").click()
     expect(s.get_by_role("button", name="Wieder auf die Liste: Brot")).to_be_visible()
     # dasselbe von der Startseite aus
     s.goto("/")
@@ -243,7 +259,9 @@ def haushalt_fuellen(s):
     s.get_by_role("button", name="Abhaken: Milch").click()
     expect(s.get_by_text("Milch")).to_have_count(0)
     s.goto("/haushalt/einkauf")
+    s.get_by_text("Zuletzt abgehakt").click()
     s.get_by_role("button", name="Wieder auf die Liste: Milch").click()
+    expect(s.get_by_role("button", name="Wieder auf die Liste: Brot")).to_be_visible()  # bleibt auf
     expect(s.get_by_role("button", name="Abhaken: Milch")).to_be_visible()
 
 
@@ -414,6 +432,15 @@ def dokumente(s):
     s.get_by_role("button", name="An Paperless schicken").click()
     expect(s.get_by_text("Angekommen")).to_be_visible()
     pruefen(s, "handy", "light", "dokumente-hochgeladen")
+    # die Rechnung nicht noch einmal eintippen: aus dem Dokument ins Projekt
+    s.goto("/dokumente/1")
+    s.get_by_text("Übernehmen in einen anderen Bereich").click()
+    pruefen(s, "handy", "light", "dokumente-uebernehmen")
+    s.get_by_role("listitem").filter(has_text="Bad renovieren").get_by_role(
+        "link", name="Rechnung"
+    ).click()
+    expect(s.get_by_label("Firma oder Laden")).to_have_value("Stadtwerke Beispiel")
+    expect(s.get_by_label("Betrag")).to_have_value("84,50")
 
 
 @pytest.fixture(scope="session")
@@ -517,6 +544,8 @@ def test_passt_auf_den_bildschirm(browser, server, zustand, pfad, groesse, schem
             entsperren(seite)
         if pfad == "/":
             expect(seite.get_by_text("Biotonne rausstellen")).to_be_visible()
+            if groesse == "handy":
+                seite.get_by_text("Diese Woche:").click()
             sichtbar = seite.get_by_text("Elternabend").filter(visible=True)
             expect(sichtbar.last).to_be_visible()
             expect(seite.get_by_text("120 €")).to_be_visible()
