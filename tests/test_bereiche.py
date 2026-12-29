@@ -152,7 +152,7 @@ def test_kalenderauswahl(verbunden, attrappen):
 def test_wochenleiste(verbunden, attrappen):
     seite = verbunden.get("/teile/woche").text
     assert seite.count('class="tag') >= 7
-    assert "Biotonne rausstellen" in seite
+    assert "Biotonne rausstellen" in verbunden.get("/teile/anstehend").text
     assert "19:30 Elternabend" in seite and seite.count("Ferien") == 4  # drei Tage und die Liste
     liste = seite[seite.index("Diese Woche") :]
     assert liste.index("Biotonne") < liste.index("Ferien") < liste.index("Elternabend")

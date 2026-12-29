@@ -28,7 +28,7 @@ Eine Startseite für den Haushalt, nutzbar auf Handy, iPad und PC, auch als Star
 5. **Dokumente:** Zuordnung des Bestands, Unterlagen je Bereich, Steuermappe
 6. **Finanzen (gebaut):** was im Monat frei bleibt, Vorschau mit Rücklage, Budget, Verträge und Fristen, Sparziele, Kredit, Vermögen, Vorschläge aus dem Kontoauszug
 7. **Hausprojekte:** Ideen, Kosten, Schritte
-8. **Suche** über alle Bereiche
+8. **Suche (gebaut)** über alle Bereiche, dazu eine gemeinsame Liste „Steht an“ auf der Startseite
 
 Jede Stufe ist für sich nutzbar. Die nächste beginnt, wenn die vorige im Alltag benutzt wird.
 
@@ -47,4 +47,3 @@ Themen und Lernstand gehören einer Person. „Steht an“ und die Suche kennen 
 ## Aus Stufe 1 noch offen
 
 - Passkey als Anmeldung (braucht HTTPS im Betrieb)
-- „Alles durchsuchen“ und Spalte je Person, sobald es Aufgaben und Dokumente gibt

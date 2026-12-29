@@ -2,5 +2,9 @@
 {% block titel %}Mehr{% endblock %}
 {% block inhalt %}
 <h1>Mehr</h1>
+<form class="suchfeld" action="/suche" role="search">
+  <input type="search" name="q" aria-label="Wonach suchst du?" placeholder="Alles durchsuchen" autocomplete="off" maxlength="100">
+  <button class="knopf knopf-haupt" type="submit">Suchen</button>
+</form>
 <ul class="kacheln">{% for m in menue if m.klasse != "nur-klein" and m.ziel != "/" %}<li><a href="{{ m.ziel }}"><span class="zeichen">{{ symbol(m.symbol) }}</span>{{ m.name }}</a></li>{% endfor %}</ul>
 {% endblock %}

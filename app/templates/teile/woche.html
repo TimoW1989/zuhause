@@ -6,12 +6,6 @@
   </ol>
 </section>
 {% if fehler %}<p class="meldung meldung-warnung">{{ fehler }}{% if person.verwalter %} <a href="/einstellungen/verbindungen">Verbindungen öffnen</a>{% endif %}</p>{% endif %}
-{% if muell %}
-<section class="karte" aria-labelledby="t-muell">
-  <h2 id="t-muell">Heute</h2>
-  <ul class="punkte">{% for x in muell %}<li><span class="zeichen zeichen-tonne">{{ symbol("tonne") }}</span><span class="text"><span>{{ x.titel }}</span><span class="leise klein">{{ x.text }}</span></span></li>{% endfor %}</ul>
-</section>
-{% endif %}
 {% if liste %}
 <section class="karte nur-handy" aria-labelledby="t-termine">
   <h2 id="t-termine">Diese Woche</h2>

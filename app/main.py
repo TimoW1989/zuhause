@@ -114,9 +114,9 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
             con.execute("SELECT 1 FROM person LIMIT 1")
         return {"status": "ok"}
 
-    from app.routes import anmeldung, astro, einstellungen, finanzen, haushalt, lernen, start
+    from app.routes import anmeldung, astro, einstellungen, finanzen, haushalt, lernen, start, suche
 
-    for modul in (anmeldung, start, haushalt, finanzen, lernen, astro, einstellungen):
+    for modul in (anmeldung, start, haushalt, finanzen, lernen, astro, suche, einstellungen):
         app.include_router(modul.router)
     app.include_router(schutz.router)
     for b in app.state.bausteine:

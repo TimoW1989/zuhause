@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titel %}Suche{% endblock %}
+{% block inhalt %}
+<h1>Suche</h1>
+<form class="suchfeld" action="/suche" role="search">
+  <input type="search" name="q" value="{{ q }}" aria-label="Wonach suchst du?" placeholder="Wonach suchst du?" autocomplete="off" maxlength="100"{% if not q %} autofocus{% endif %}>
+  <button class="knopf knopf-haupt" type="submit">Suchen</button>
+</form>
+{% if q | length == 1 %}<p class="leise">Bitte mindestens zwei Zeichen eingeben.</p>{% endif %}
+{% for name, treffer in gruppen.items() %}
+<section class="karte" aria-labelledby="g-{{ loop.index }}">
+  <h2 id="g-{{ loop.index }}">{{ name }}</h2>
+  <ul class="punkte">{% for t in treffer %}<li><span class="text"><a href="{{ t.ziel }}"{% if "://" in t.ziel %} rel="noreferrer"{% endif %}>{{ t.titel }}</a><span class="leise klein">{{ t.text }}</span></span></li>{% endfor %}</ul>
+</section>
+{% endfor %}
+{% for adresse in langsam %}<div class="stapel" hx-get="{{ adresse }}?{{ {'q': q} | urlencode }}" hx-trigger="load"><p class="leise">Sucht weiter …</p></div>{% endfor %}
+{% if q | length > 1 and not gruppen and not langsam %}<p class="leise">Nichts gefunden zu „{{ q }}“. Versuch es mit einem kürzeren Wort.</p>{% endif %}
+{% endblock %}

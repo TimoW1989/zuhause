@@ -104,6 +104,12 @@ class Speicher:
         with self._lock:
             self._werte.pop(schluessel, None)
 
+    def vorhanden(self, schluessel: object):
+        """Was schon da ist, ohne zu fragen und zu warten. `None`, wenn es fehlt."""
+        with self._lock:
+            bis, wert = self._werte.get(schluessel, (0.0, None))
+        return None if self._uhr() >= bis or isinstance(wert, DienstFehler) else wert
+
     def leeren(self) -> None:
         with self._lock:
             self._werte.clear()

@@ -51,7 +51,7 @@ def _gruss(stunde: int) -> str:
 
 @router.get("/")
 def start(request: Request):
-    jetzt = datetime.now(TZ)
+    jetzt, state = datetime.now(TZ), request.app.state
     with request.app.state.db.lesen() as con:
         aktive = einstellungen.aktive_bereiche(con, request.app.state.bereiche)
         links = einstellungen.links(con)
@@ -61,7 +61,10 @@ def start(request: Request):
         gruss=_gruss(jetzt.hour),
         datum=f"{WOCHENTAGE[jetzt.weekday()]}, {jetzt.day}. {MONATE[jetzt.month - 1]} {jetzt.year}",
         aktive=aktive,
-        steht_an=any(k in aktive for k in anstehend.QUELLEN),
+        steht_an=any(
+            k in aktive
+            for k in (*anstehend.QUELLEN, "termine", *(b.kennung for b in state.bausteine))
+        ),
         kacheln=[b for b in einstellungen.BEREICHE if b.kachel and b.kennung in aktive],
         bausteine=[b for b in request.app.state.bausteine if b.kennung in aktive],
         links=links,
@@ -74,36 +77,68 @@ def mehr(request: Request):
     return render(request, "mehr.html", pfad="/mehr")
 
 
-@router.get("/teile/anstehend")
-def anstehend_teil(request: Request):
-    tag = heute()
-    with request.app.state.db.lesen() as con:
-        aktive = einstellungen.aktive_bereiche(con, request.app.state.bereiche)
-        punkte = anstehend.alle(con, tag, aktive)
-    return render(request, "teile/anstehend.html", punkte=punkte, heute=tag)
-
-
-def muellhinweise(termine, kalender: str, tag) -> list[dict]:
+def muellhinweise(termine, kalender: str, tag) -> list[anstehend.Punkt]:
     """Heute abgeholt, morgen abgeholt: das Zweite heißt heute rausstellen."""
     morgen = tag + timedelta(days=1)
     muell = [t for t in termine if t.kalender == kalender]
     return [
-        {"titel": f"{t.titel} rausstellen", "text": "wird morgen geholt", "wann": "heute"}
+        anstehend.Punkt(tag, f"{t.titel} rausstellen", "wird morgen geholt", "", "tonne")
         for t in muell
         if t.tag == morgen
     ] + [
-        {"titel": f"{t.titel} wird geholt", "text": "Müllabfuhr", "wann": "heute"}
+        anstehend.Punkt(tag, f"{t.titel} wird geholt", "Müllabfuhr", "", "tonne")
         for t in muell
         if t.tag == tag
     ]
 
 
-@router.get("/teile/woche")
-def woche(request: Request):
-    v, tag = _verbindung(request, "termine"), heute()
+def _kalender(request: Request) -> tuple[einstellungen.Verbindung | None, list[str], str]:
+    v = _verbindung(request, "termine")
     with request.app.state.db.lesen() as con:
         muell = einstellungen.lesen(con, "kalender_muell", "")
         kennungen = sorted({*einstellungen.lesen(con, "kalender", []), muell} - {""})
+    return v, kennungen, muell
+
+
+def _stand(request: Request, b) -> dict | None:
+    def laden() -> dict | None:
+        try:
+            return b.stand()
+        except Exception:
+            log.exception("Kennzahlen von %s nicht lesbar", b.kennung)
+            return None
+
+    # Kachel und „Steht an“ brauchen dasselbe zur gleichen Zeit
+    return request.app.state.speicher.holen(("stand", b.kennung), 10, laden)
+
+
+def _von_bausteinen(request: Request, aktive: list[str], tag) -> list[anstehend.Punkt]:
+    out = []
+    for b in request.app.state.bausteine:
+        if b.kennung in aktive and (stand := _stand(request, b)):
+            out += [
+                anstehend.Punkt(tag, p["titel"], p["text"], b.basis + p["ziel"], b.symbol)
+                for p in stand["punkte"]
+            ]
+    return out
+
+
+@router.get("/teile/anstehend")
+def anstehend_teil(request: Request):
+    """Wartet auf nichts: Die Müllabfuhr kommt dazu, sobald die Wochenleiste sie geladen hat."""
+    tag, state = heute(), request.app.state
+    v, kennungen, muell = _kalender(request)
+    termine = v and state.speicher.vorhanden(("termine", v.adresse, *kennungen, tag))
+    with state.db.lesen() as con:
+        aktive = einstellungen.aktive_bereiche(con, state.bereiche)
+        punkte = muellhinweise(termine or [], muell, tag) + anstehend.alle(con, tag, aktive)
+    punkte += _von_bausteinen(request, aktive, tag)
+    return render(request, "teile/anstehend.html", punkte=punkte, heute=tag, zeigen=6)
+
+
+@router.get("/teile/woche")
+def woche(request: Request):
+    (v, kennungen, muell), tag = _kalender(request), heute()
     termine, fehler = [], None
     if v is None or not kennungen:
         fehler = "Noch kein Kalender ausgewählt."
@@ -117,7 +152,7 @@ def woche(request: Request):
         except DienstFehler as e:
             fehler = str(e)
     tage = [tag + timedelta(days=i) for i in range(TAGE)]
-    return render(
+    antwort = render(
         request,
         "teile/woche.html",
         tage=[
@@ -129,7 +164,6 @@ def woche(request: Request):
             }
             for t in tage
         ],
-        muell=muellhinweise(termine, muell, tag),
         # am Handy als Liste, Mehrtägiges nur einmal
         liste=[
             {
@@ -140,6 +174,9 @@ def woche(request: Request):
         ],
         fehler=fehler,
     )
+    if muellhinweise(termine, muell, tag):
+        antwort.headers["HX-Trigger"] = "anstehend"
+    return antwort
 
 
 @router.get("/teile/energie")
@@ -181,12 +218,7 @@ def baustein_teil(request: Request, kennung: str):
     b = next((b for b in state.bausteine if b.kennung == kennung and kennung in aktive), None)
     if b is None:
         raise HTTPException(404)
-    try:
-        stand = b.stand()
-    except Exception:
-        log.exception("Kennzahlen von %s nicht lesbar", kennung)
-        stand = None
-    return render(request, "teile/baustein.html", b=b, stand=stand)
+    return render(request, "teile/baustein.html", b=b, stand=_stand(request, b))
 
 
 def _foto(request: Request, v: einstellungen.Verbindung) -> immich.Foto:

@@ -15,6 +15,7 @@ from pathlib import Path
 
 from markupsafe import Markup, escape
 
+from app import suche
 from app.einstellungen import EingabeFehler, adresse_pruefen
 
 VORWISSEN = {"neu": "Ich fange neu an", "grundlagen": "Grundlagen", "fortgeschritten": "Geübt"}
@@ -472,3 +473,27 @@ def heute(con: sqlite3.Connection, person: int, tag: date) -> Heute:
         gelesen=gelesen_heute,
         bestand=bestand(con, person),
     )
+
+
+def suchen(con: sqlite3.Connection, text: str, person: int) -> list[suche.Treffer]:
+    """Eigene Themen und gelesene Lektionen. Ungelesenes nimmt sonst etwas vorweg."""
+    m = suche.muster(text)
+    themen_ = con.execute(
+        "SELECT id, name FROM lernen_thema WHERE person = ? AND name LIKE ? ESCAPE '!'", (person, m)
+    )
+    out = [
+        suche.Treffer(z["name"], "Thema", f"/lernen/themen/{z['id']}", "Lernen") for z in themen_
+    ]
+    lektionen_ = con.execute(
+        "SELECT l.id, l.titel, t.name FROM lernen_lektion l JOIN lernen_thema t ON t.id = l.thema"
+        " WHERE t.person = ? AND l.gelernt IS NOT NULL"
+        " AND (l.titel LIKE ? ESCAPE '!' OR l.inhalt LIKE ? ESCAPE '!') ORDER BY l.id",
+        (person, m, m),
+    )
+    return out + [
+        suche.Treffer(z["titel"], z["name"], f"/lernen/lektion/{z['id']}", "Lernen")
+        for z in lektionen_
+    ]
+
+
+suche.PERSOENLICH["lernen"] = suchen

@@ -23,6 +23,7 @@ GROESSEN = {
 SEITEN = [
     "/",
     "/mehr",
+    "/suche?q=staub",
     "/haushalt",
     "/haushalt/vorschlaege",
     "/haushalt/neu",
@@ -378,12 +379,13 @@ def test_passt_auf_den_bildschirm(browser, server, zustand, pfad, groesse, schem
             expect(seite.get_by_role("link", name="Weiterlernen")).to_be_visible()
             expect(seite.get_by_text("Altglas wegbringen")).to_be_visible()
             expect(seite.get_by_role("button", name="Abhaken: Milch")).to_be_visible()
-            assert len(teile) == 8, "jeder Teil wird genau einmal geladen"
+            einzeln = [t for t in teile if not t.endswith("/anstehend")]
+            assert len(einzeln) == 7, "jeder Teil wird genau einmal geladen"
         if pfad == "/lernen":
             expect(seite.get_by_text("wie voll die Platten sind")).to_be_visible()
         if pfad == "/astro":
             expect(seite.get_by_text("Klarer Himmel in Prozent")).to_be_visible()
-        pruefen(seite, groesse, schema, pfad.strip("/").replace("/", "-") or "start")
+        pruefen(seite, groesse, schema, re.sub(r"\W+", "-", pfad.strip("/")) or "start")
         assert not fehler
     finally:
         kontext.close()

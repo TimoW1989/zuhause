@@ -42,9 +42,12 @@ def test_kurze_adresse(verbunden):
 
 def test_kachel(verbunden):
     seite = verbunden.get("/teile/baustein/beispiel").text
-    assert "120 €" in seite and 'href="/beispiel/ablesen"' in seite
+    assert "120 €" in seite
+    assert 'href="/beispiel/ablesen"' in verbunden.get("/teile/anstehend").text
+    verbunden.app.state.speicher.leeren()
     verbunden.app.state.bausteine[0].app.state.kaputt = True
     assert "gerade nicht laden" in verbunden.get("/teile/baustein/beispiel").text
+    assert "ablesen" not in verbunden.get("/teile/anstehend").text
 
 
 def test_baustein_startet_und_endet_mit(app):

@@ -268,3 +268,9 @@ progress::-moz-progress-bar { background: var(--farbe-balken); }
 .kacheln a:hover { background: var(--farbe-flaeche-2); }
 .zeichen-warnung { background: var(--farbe-warnung-leise); color: var(--farbe-warnung); }
 .stapel:empty { display: none; }
+
+/* Suche */
+.gruss { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.nur-symbol { flex: none; min-width: 2.75rem; padding: 0; justify-content: center; }
+.suchfeld { display: flex; gap: 0.75rem; }
+.suchfeld input { flex: 1; min-width: 0; }

@@ -1,16 +1,16 @@
 {% extends "base.html" %}
 {% block inhalt %}
-<div><h1>{{ gruss }}, {{ person.name }}</h1><p class="leise">{{ datum }}</p></div>
+<div class="gruss"><div><h1>{{ gruss }}, {{ person.name }}</h1><p class="leise">{{ datum }}</p></div><a class="knopf nur-symbol" href="/suche" aria-label="Suchen">{{ symbol("lupe") }}</a></div>
 {% if "termine" in aktive %}
 <div class="stapel" hx-get="/teile/woche" hx-trigger="load, every 15m"><section class="karte leise">Termine werden geladen …</section></div>
 {% endif %}
-{% if steht_an %}<div class="stapel" hx-get="/teile/anstehend" hx-trigger="load, every 15m, anstehend from:body"></div>{% endif %}
 {% macro kachel(b) %}<div class="stapel" hx-get="/teile/{{ b.kennung }}" hx-trigger="load, every {{ b.takt }}"><section class="karte leise">{{ b.name }}: wird geladen …</section></div>{% endmacro %}
 {% set links_an = kacheln | selectattr("kachel", "eq", "links") | list %}
 {% set rechts_an = kacheln | selectattr("kachel", "eq", "rechts") | list %}
-{% if "foto" in aktive or kacheln or bausteine %}
+{% if "foto" in aktive or kacheln or steht_an %}
 <div class="zwei">
-  {% if "foto" in aktive or links_an %}<div class="stapel">
+  {% if "foto" in aktive or links_an or steht_an %}<div class="stapel">
+    {% if steht_an %}<div class="stapel" hx-get="/teile/anstehend" hx-trigger="load, every 15m, anstehend from:body"><section class="karte leise">Wird geladen …</section></div>{% endif %}
     {% if "foto" in aktive %}<section class="karte foto" aria-label="Foto des Tages" hx-get="/teile/foto" hx-trigger="load, every 60m"><p class="leise">Foto wird geladen …</p></section>{% endif %}
     {% for b in links_an %}{{ kachel(b) }}{% endfor %}
   </div>{% endif %}
