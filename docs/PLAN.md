@@ -26,7 +26,7 @@ Eine Startseite für den Haushalt, nutzbar auf Handy, iPad und PC, auch als Star
 3. **Haushalt (gebaut):** Putzen, Wartung, Auto, Erinnerungen in einer Liste, Geräte mit Garantie, Einkaufsliste aus Home Assistant, Nachricht am Morgen
 4. **Lernen (gebaut):** zehn Minuten am Tag, Themen frei wählbar, zwei Startpläne, auf Wunsch Inhalte vom Sprachmodell
 5. **Dokumente:** Zuordnung des Bestands, Unterlagen je Bereich, Steuermappe
-6. **Finanzen:** Jahresplan mit Rücklage, Verträge und Fristen, Sparziele, Kredit, Vermögen
+6. **Finanzen (gebaut):** was im Monat frei bleibt, Vorschau mit Rücklage, Budget, Verträge und Fristen, Sparziele, Kredit, Vermögen, Vorschläge aus dem Kontoauszug
 7. **Hausprojekte:** Ideen, Kosten, Schritte
 8. **Suche** über alle Bereiche
 

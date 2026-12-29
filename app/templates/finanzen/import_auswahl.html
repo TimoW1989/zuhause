@@ -1,0 +1,23 @@
+{% extends "finanzen/rahmen.html" %}
+{% import "teile/makros.html" as m %}
+{% import "finanzen/makros.html" as g %}
+{% block teil %}
+{% if not zeilen %}<section class="karte"><h2>Nichts Regelmäßiges gefunden</h2><p>{{ anzahl }} Umsätze vom {{ von | tag }} bis {{ bis | tag }} gelesen. Für monatliche Zahlungen braucht es mindestens drei Monate, für jährliche mehr als ein Jahr.</p>
+  <div class="knopfleiste abstand"><a class="knopf knopf-haupt" href="/finanzen/import">Andere Datei</a><a class="knopf" href="/finanzen/vertraege/neu">Von Hand eintragen</a></div></section>
+{% else %}<form method="post" action="/finanzen/import/uebernehmen" class="stapel">
+  <section class="karte"><h2>Was davon stimmt?</h2>
+    {{ m.fehlermeldung(fehler) }}
+    {% if anzahl %}<p>{{ anzahl }} Umsätze vom {{ von | tag }} bis {{ bis | tag }} gelesen, {{ zeilen | length }} {{ "Vorschlag" if zeilen | length == 1 else "Vorschläge" }}. Gespeichert wird nur, was angekreuzt ist.</p>{% endif %}</section>
+  <div class="spalten">
+  {% for z in zeilen %}{% set i = loop.index0 %}<section class="karte vorschlag">
+    <label class="wahl"><input type="checkbox" name="an-{{ i }}" value="1"{% if z.an %} checked{% endif %}><span><strong>{{ z.name }}</strong><br><span class="leise klein">{{ "Einnahme" if z.art == "einnahme" else "Ausgabe" }}{% if z.anzahl %}, {{ z.anzahl }}-mal gefunden{% endif %}{% if z.schon %}, gibt es schon{% elif z.kredit %}, sieht nach einer Kreditrate aus und gehört dann zu Kredit{% endif %}</span></span><strong class="rechts">{{ z.betrag }}&nbsp;€</strong></label>
+    <input type="hidden" name="art-{{ i }}" value="{{ z.art }}">
+    <details{% if fehler and z.an %} open{% endif %}><summary>{{ rhythmen[z.rhythmus][0] if z.rhythmus in rhythmen else "Rhythmus fehlt" }}{% if z.art != "einnahme" and z.gruppe in gruppen %}, {{ gruppen[z.gruppe] }}{% endif %}<span class="leise"> ändern</span></summary><div class="formular">
+      {{ g.text("name-" ~ i, "Name", z.name) }}
+      <div class="paar">{{ g.geld("betrag-" ~ i, "Betrag", z.betrag, pflicht=false) }}{{ g.wahl("rhythmus-" ~ i, "Wie oft", rhythmuswahl, z.rhythmus) }}</div>
+      <div class="paar">{{ g.text("naechste-" ~ i, "Nächste Zahlung", z.naechste, art="date") }}{% if z.art != "einnahme" %}{{ g.wahl("gruppe-" ~ i, "Gruppe", gruppen.items(), z.gruppe) }}{% endif %}</div>
+    </div></details>
+  </section>{% endfor %}</div>
+  <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Angekreuzte übernehmen</button><a class="knopf" href="/finanzen/vertraege">Abbrechen</a></div>
+</form>{% endif %}
+{% endblock %}

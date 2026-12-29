@@ -1,0 +1,18 @@
+{% extends "finanzen/rahmen.html" %}
+{% import "teile/makros.html" as m %}
+{% import "finanzen/makros.html" as g %}
+{% block teil %}
+<form class="karte" method="post" action="/finanzen/kredit/{{ k.id if k else 'neu' }}">
+  <h2>{{ k.name if k else "Neuer Kredit" }}</h2>
+  <div class="formular">
+  {{ m.fehlermeldung(fehler) }}
+  {{ g.text("name", "Name", f.name, pflicht=true, hilfe="Zum Beispiel „Hauskredit“.") }}
+  <div class="paar">{{ g.geld("rest", "Restschuld", f.rest) }}{{ g.text("stand", "Stand vom", f.stand, art="date", pflicht=true) }}</div>
+  <div class="paar">{{ g.text("zins", "Sollzins in Prozent", f.zins, pflicht=true) }}{{ g.geld("rate", "Rate im Monat", f.rate) }}</div>
+  <div class="paar">{{ g.text("bindung", "Zinsbindung bis", f.bindung, art="date") }}{{ g.geld("sonder", "Sondertilgung im Jahr", f.sonder, pflicht=false) }}</div>
+  <p class="leise klein">Die Restschuld steht im letzten Kontoauszug des Kredits. Sondertilgung nur eintragen, wenn ihr sie jedes Jahr wirklich zahlt. Sie zählt dann zur Rücklage.</p>
+  <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button><a class="knopf" href="/finanzen/kredit">Abbrechen</a></div>
+  </div>
+</form>
+{% if k %}<section class="karte">{{ g.entfernen("/finanzen/kredit/" ~ k.id ~ "/entfernen", "„" ~ k.name ~ "“ verschwindet mit allen Angaben.") }}</section>{% endif %}
+{% endblock %}

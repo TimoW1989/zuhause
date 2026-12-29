@@ -34,6 +34,17 @@ SEITEN = [
     "/haushalt/geraete/1",
     "/haushalt/geraete/2",
     "/haushalt/nachricht",
+    "/finanzen",
+    "/finanzen/budget",
+    "/finanzen/vertraege",
+    "/finanzen/vertraege/3",
+    "/finanzen/vertraege/neu",
+    "/finanzen/ziele",
+    "/finanzen/ziele/1",
+    "/finanzen/kredit",
+    "/finanzen/kredit/1",
+    "/finanzen/vermoegen",
+    "/finanzen/import",
     "/astro",
     "/lernen",
     "/lernen/themen/neu",
@@ -121,8 +132,8 @@ def pruefen(seite, groesse, schema, name):
     dunkel = seite.evaluate("getComputedStyle(document.body).backgroundColor")
     assert (dunkel == "rgb(15, 23, 34)") == (schema == "dark")
     zu_klein = seite.evaluate(
-        """() => [...document.querySelectorAll(
-            '.knopf, .zuhause-punkte a, .seiten a, .links a, .reiter a, .abhaken, .artikel')]
+        """() => [...document.querySelectorAll('.knopf, .zuhause-punkte a, .seiten a, .links a,' +
+            ' .reiter a, .abhaken, .artikel, .rechnung a, .export')]
             .filter(e => e.offsetParent && e.getBoundingClientRect().height < 44)
             .map(e => e.textContent.trim())"""
     )
@@ -214,6 +225,54 @@ def haushalt_fuellen(s):
     expect(s.get_by_role("button", name="Abhaken: Milch")).to_be_visible()
 
 
+def in_tagen(tage):
+    return (date.today() + timedelta(days=tage)).isoformat()
+
+
+def finanzen_fuellen(s):
+    """Frei erfundenes Beispiel, dazu eine Ausgabe von Hand wie am Handy."""
+
+    def senden(pfad, **felder):
+        r = s.request.post(f"/finanzen/{pfad}", form=felder, max_redirects=0)
+        assert r.status == 303, r.text()
+
+    for name, betrag, rhythmus, gruppe, tage, mehr in (
+        ("Gehalt Alex", "2.450", "monatlich", "", 3, {"art": "einnahme"}),
+        ("Miete", "980", "monatlich", "wohnen", 4, {}),
+        ("Hausratversicherung", "148,60", "jahr", "versicherung", 75, {"frist": "1m"}),
+        ("Kfz-Versicherung", "612", "jahr", "versicherung", 160, {}),
+        ("Rundfunkbeitrag", "55,08", "quartal", "wohnen", 40, {}),
+        ("Fitnessstudio", "29,90", "monatlich", "freizeit", 10, {}),
+        ("Neue Waschmaschine", "700", "einmalig", "wohnen", 100, {}),
+    ):
+        felder = {"art": "ausgabe", "naechste": in_tagen(tage), "gruppe": gruppe, **mehr}
+        if "frist" in mehr:
+            felder |= {"ende": in_tagen(70), "anbieter": "Muster AG", "notiz": "Tarif Basis"}
+        senden("vertraege/neu", name=name, betrag=betrag, rhythmus=rhythmus, **felder)
+    senden("budget/festlegen", lebensmittel="450", mobilitaet="120", freizeit="80")
+    for betrag, gruppe, notiz in (("61,40", "lebensmittel", "Wochenmarkt"), ("95", "freizeit", "")):
+        senden("budget/ausgabe", betrag=betrag, gruppe=gruppe, notiz=notiz)
+    senden("ziele/neu", name="Urlaub", betrag="1.200", vorhanden="450", bis=in_tagen(240))
+    dach = {"laufzeit": "60", "zins": "5,2", "foerderung": "2.000"}
+    senden("ziele/neu", name="Neues Dach", betrag="18.000", bis=in_tagen(700), **dach)
+    kredit = {"stand": in_tagen(-40), "zins": "2,15", "rate": "390", "sonder": "1.000"}
+    senden("kredit/neu", name="Wohnkredit", rest="84.000", bindung=in_tagen(300), **kredit)
+    senden("vermoegen/konto", name="Girokonto", betrag="1.830,20")
+    senden("vermoegen/konto", name="Tagesgeld", betrag="7.400")
+    for tage, giro, tagesgeld in ((-270, "900", "5.200"), (-150, "1.400", "4.100")):
+        senden("vermoegen/staende", tag=in_tagen(tage), **{"konto-1": giro, "konto-2": tagesgeld})
+    s.goto("/finanzen/budget")
+    s.get_by_label("Betrag").fill("12,50")
+    s.get_by_role("button", name="Lebensmittel").click()
+    expect(s.get_by_role("status")).to_contain_text("12,50\u00a0€ bei Lebensmittel eingetragen")
+
+
+def entsperren(seite):
+    seite.get_by_label("Passwort").fill(PASSWORT)
+    seite.get_by_role("button", name="Weiter").click()
+    expect(seite.get_by_role("navigation", name="Finanzen")).to_be_visible()
+
+
 @pytest.fixture(scope="session")
 def zustand(browser, server):
     """Klickt sich einmal durch die ganze Einrichtung, am Handy."""
@@ -239,6 +298,7 @@ def zustand(browser, server):
         "Beispiel",
         "Müllabfuhr",
         "Haushalt",
+        "Finanzen",
         "Lernen",
         "Astro",
         "Energie",
@@ -280,6 +340,7 @@ def zustand(browser, server):
     expect(s.get_by_role("status")).to_contain_text("Standort aus Home Assistant")
     lernen(s)
     haushalt_fuellen(s)
+    finanzen_fuellen(s)
     stand = kontext.storage_state()
     kontext.close()
     return stand
@@ -304,6 +365,8 @@ def test_passt_auf_den_bildschirm(browser, server, zustand, pfad, groesse, schem
     seite.on("console", lambda m: fehler.append(m.text) if m.type == "error" else None)
     try:
         assert seite.goto(pfad).status == 200
+        if "/entsperren" in seite.url:  # der Durchlauf dauert länger als die Pause
+            entsperren(seite)
         if pfad == "/":
             expect(seite.get_by_text("Biotonne rausstellen")).to_be_visible()
             sichtbar = seite.get_by_text("Elternabend").filter(visible=True)
@@ -322,6 +385,47 @@ def test_passt_auf_den_bildschirm(browser, server, zustand, pfad, groesse, schem
             expect(seite.get_by_text("Klarer Himmel in Prozent")).to_be_visible()
         pruefen(seite, groesse, schema, pfad.strip("/").replace("/", "-") or "start")
         assert not fehler
+    finally:
+        kontext.close()
+
+
+@pytest.mark.parametrize("schema", ["light", "dark"])
+@pytest.mark.parametrize("groesse", GROESSEN)
+def test_finanzen_unterwegs(browser, server, zustand, groesse, schema, tmp_path):
+    """Was erst nach einer Eingabe erscheint: Vergleich, Vorschläge und die Sperre."""
+    breite, hoehe = GROESSEN[groesse]
+    kontext = browser.new_context(
+        base_url=server[0],
+        viewport={"width": breite, "height": hoehe},
+        color_scheme=schema,
+        storage_state=zustand,
+    )
+    seite = kontext.new_page()
+    try:
+        seite.goto("/finanzen/kredit")
+        if "/entsperren" in seite.url:
+            entsperren(seite)
+        seite.get_by_label("Betrag").fill("5.000")
+        seite.get_by_role("button", name="Ausrechnen").click()
+        expect(seite.get_by_role("status")).to_contain_text("Ihr spart")
+        pruefen(seite, groesse, schema, "finanzen-sondertilgung")
+        zeilen = ["Buchungstag;Auftraggeber/Empfänger;Betrag"]
+        for i in range(7):
+            tag = f"{date.today() - timedelta(days=30 * i):%d.%m.%Y}"
+            zeilen += [f"{tag};Stadtwerke Musterstadt;-84,00", f"{tag};Arbeitgeber;2.450,00"]
+        datei = tmp_path / "auszug.csv"
+        datei.write_text("\n".join(zeilen), encoding="cp1252")
+        seite.goto("/finanzen/import")
+        seite.get_by_label("CSV-Datei").set_input_files(datei)
+        seite.get_by_role("button", name="Vorschläge ansehen").click()
+        expect(seite.get_by_label("Stadtwerke")).to_be_checked()
+        pruefen(seite, groesse, schema, "finanzen-vorschlaege")
+        seite.get_by_role("button", name="Sperren").click()
+        seite.goto("/finanzen/ziele")
+        expect(seite.get_by_label("Passwort")).to_be_visible()
+        pruefen(seite, groesse, schema, "finanzen-gesperrt")
+        entsperren(seite)
+        assert seite.url.endswith("/finanzen/ziele")
     finally:
         kontext.close()
 

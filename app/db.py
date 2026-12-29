@@ -130,6 +130,65 @@ MIGRATIONEN = (
     );
     CREATE TABLE lernen_anfragen (monat TEXT PRIMARY KEY, anzahl INTEGER NOT NULL);
     """,
+    # Finanzen: Beträge in Cent, Zinsen in Tausendstel Prozent, Tage als ISO-Text
+    """
+    CREATE TABLE finanz_posten (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        einnahme INTEGER NOT NULL CHECK (einnahme IN (0, 1)),
+        betrag INTEGER NOT NULL CHECK (betrag > 0),
+        rhythmus TEXT NOT NULL,
+        naechste TEXT NOT NULL,
+        stand TEXT NOT NULL,
+        gruppe TEXT NOT NULL,
+        anbieter TEXT NOT NULL,
+        ende TEXT,
+        frist TEXT NOT NULL,
+        verlaengerung INTEGER NOT NULL,
+        gekuendigt INTEGER NOT NULL DEFAULT 0 CHECK (gekuendigt IN (0, 1)),
+        behalten TEXT,
+        notiz TEXT NOT NULL,
+        dokument TEXT NOT NULL
+    );
+    CREATE TABLE finanz_budget (gruppe TEXT PRIMARY KEY, betrag INTEGER NOT NULL);
+    CREATE TABLE finanz_ausgabe (
+        id INTEGER PRIMARY KEY,
+        tag TEXT NOT NULL,
+        gruppe TEXT NOT NULL,
+        betrag INTEGER NOT NULL CHECK (betrag > 0),
+        notiz TEXT NOT NULL
+    );
+    CREATE INDEX finanz_ausgabe_tag ON finanz_ausgabe (tag);
+    CREATE TABLE finanz_ziel (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        betrag INTEGER NOT NULL CHECK (betrag > 0),
+        vorhanden INTEGER NOT NULL,
+        bis TEXT,
+        foerderung INTEGER NOT NULL,
+        zins INTEGER NOT NULL,
+        laufzeit INTEGER NOT NULL,
+        notiz TEXT NOT NULL
+    );
+    CREATE TABLE finanz_kredit (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        rest INTEGER NOT NULL,
+        stand TEXT NOT NULL,
+        zins INTEGER NOT NULL,
+        rate INTEGER NOT NULL CHECK (rate > 0),
+        bindung TEXT,
+        sonder INTEGER NOT NULL,
+        geregelt INTEGER NOT NULL DEFAULT 0 CHECK (geregelt IN (0, 1))
+    );
+    CREATE TABLE finanz_konto (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+    CREATE TABLE finanz_kontostand (
+        konto INTEGER NOT NULL REFERENCES finanz_konto (id) ON DELETE CASCADE,
+        tag TEXT NOT NULL,
+        betrag INTEGER NOT NULL,
+        PRIMARY KEY (konto, tag)
+    );
+    """,
 )
 
 

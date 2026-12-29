@@ -32,6 +32,12 @@ Funktioniert ohne Sprachmodell: mit den Startplänen, eigenen Lektionen, Links u
 
 Weitere Startpläne sind Dateien in `app/lernplaene`.
 
+## Finanzen
+
+Am schnellsten geht es mit einem Kontoauszug als CSV: „Verträge → Aus Kontoauszug“ schlägt vor, was regelmäßig kommt und geht. Die Umsätze selbst werden nicht gespeichert.
+
+Nach 15 Minuten ohne Aktivität fragt der Bereich noch einmal nach dem eigenen Passwort (`app/schutz.py`). Startseite und Suche liegen davor und zeigen deshalb nur Namen und Tage, nie Beträge. In der Datenbank und ihren Sicherungen stehen die Beträge unverschlüsselt.
+
 ## Bewusst fest
 
 Sprache Deutsch, Euro, Zeitzone Europe/Berlin, Aufbau der Seiten, unterstützte Systeme. Ein allgemeiner Baukasten für Kacheln und Erweiterungen wäre viel Aufwand für einen Haushalt.

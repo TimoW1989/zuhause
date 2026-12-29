@@ -1,0 +1,37 @@
+{% extends "finanzen/rahmen.html" %}
+{% import "teile/makros.html" as m %}
+{% import "finanzen/makros.html" as g %}
+{% block teil %}
+{% if konten %}<div class="zwei">
+<section class="karte" aria-labelledby="t-summe">
+  <h2 id="t-summe">{{ "Nach Abzug der Schulden" if schulden else "Zusammen" }}</h2>
+  <p class="grosse-zahl">{{ (summe - schulden) | euro }}</p>
+  {% if schulden %}<dl class="rechnung"><div><dt>Konten</dt><dd>{{ summe | euro }}</dd></div><div><dt><a href="/finanzen/kredit">Restschuld</a></dt><dd>{{ -schulden | euro }}</dd></div></dl>{% endif %}
+  {% if linie %}<h3>Konten im Verlauf</h3>
+  <div class="verlauf"><svg viewBox="0 0 600 200" preserveAspectRatio="none" role="img" aria-label="Summe der Konten von {{ verlauf[0][1] | euro_rund }} auf {{ verlauf[-1][1] | euro_rund }}"><path class="grund" d="{{ null }}"/><path class="linie-1" d="{{ linie }}"/></svg>
+    <p class="achse"><span>{{ verlauf[0][0] | tag }}<br>{{ verlauf[0][1] | euro_rund }}</span><span>{{ verlauf[-1][0] | tag }}<br>{{ verlauf[-1][1] | euro_rund }}</span></p></div>
+  <details><summary>Alle Stände</summary><table class="zahlen"><thead><tr><th scope="col">Tag</th><th scope="col">Summe</th></tr></thead><tbody>{% for t, w in verlauf | reverse %}<tr><th scope="row">{{ t | tag }}</th><td>{{ w | euro }}</td></tr>{% endfor %}</tbody></table></details>
+  {% else %}<p class="leise">Ab dem zweiten Stand zeigt sich hier der Verlauf.</p>{% endif %}
+</section>
+<form class="karte" method="post" action="/finanzen/vermoegen/staende">
+  <h2>Stände aktualisieren</h2>
+  <p class="leise">{{ "Der letzte Stand ist über drei Monate alt." if alt else "Einmal im Quartal reicht, „Zuhause“ erinnert daran." }}</p>
+  <div class="formular abstand-klein">
+  {{ m.fehlermeldung(fehler) }}
+  {{ g.text("tag", "Stand vom", f.tag or heute.isoformat(), art="date", pflicht=true) }}
+  {% for k in konten %}{{ g.geld("konto-" ~ k.id, k.name, f["konto-" ~ k.id] if fehler else k.betrag | eingabe, hilfe="zuletzt am " ~ (k.tag | tag) if k.tag else "", pflicht=false, minus=true) }}{% endfor %}
+  <div><button class="knopf knopf-haupt" type="submit">Stände speichern</button></div>
+  </div>
+</form>
+</div>{% endif %}
+<section class="karte" aria-labelledby="t-konto">
+  <h2 id="t-konto">{{ "Weiteres Konto" if konten else "Womit fangt ihr an?" }}</h2>
+  <p class="leise">Girokonto, Tagesgeld oder Depot mit dem heutigen Stand. Auch Haus oder Auto lassen sich mit einem geschätzten Wert eintragen.</p>
+  <form method="post" action="/finanzen/vermoegen/konto" class="formular abstand-klein">
+    {{ m.fehlermeldung(fehler_konto) }}
+    <div class="paar">{{ g.text("name", "Name", f.name, pflicht=true) }}{{ g.geld("betrag", "Stand heute", f.betrag, minus=true) }}</div>
+    <div><button class="knopf{{ ' knopf-haupt' if not konten }}" type="submit">Konto anlegen</button></div>
+  </form>
+  {% if konten %}<details><summary>Konto entfernen</summary><ul class="punkte">{% for k in konten %}<li class="umbruch"><span class="text"><span>{{ k.name }}</span></span>{{ g.entfernen("/finanzen/vermoegen/konto/" ~ k.id ~ "/entfernen", "Alle Stände dieses Kontos verschwinden auch aus dem Verlauf.", mehr=" (" ~ k.name ~ ")") }}</li>{% endfor %}</ul></details>{% endif %}
+</section>
+{% endblock %}

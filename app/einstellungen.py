@@ -51,6 +51,7 @@ BEREICHE = (
         symbol="besen",
         kachel="rechts",
     ),
+    Bereich("finanzen", "Finanzen", "was frei bleibt, Verträge, Budget und Kredit", symbol="euro"),
     Bereich(
         "lernen",
         "Lernen",

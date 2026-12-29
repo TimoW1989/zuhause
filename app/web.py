@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hmac
+import time
 from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -76,6 +77,7 @@ def sitzung_beginnen(request: Request, p: Person) -> None:
     request.session.clear()
     request.session["person"] = p.id
     request.session["sitzung"] = p.sitzung
+    request.session["finanzen"] = int(time.time())  # Passwort gerade eingegeben, app/schutz.py
 
 
 def angemeldet(request: Request) -> Person:

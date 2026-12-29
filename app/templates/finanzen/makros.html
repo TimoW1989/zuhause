@@ -1,0 +1,26 @@
+{% macro geld(name, titel, wert="", hilfe="", pflicht=true, kennung=none, minus=false) %}
+{% set id = kennung or name %}
+<div class="feld">
+  <label for="{{ id }}">{{ titel }}</label>
+  <div class="geldfeld"><input id="{{ id }}" name="{{ name }}" type="text"{% if not minus %} inputmode="decimal"{% endif %} value="{{ wert }}" autocomplete="off"{% if pflicht %} required{% endif %}{% if hilfe %} aria-describedby="{{ id }}-hilfe"{% endif %}><span aria-hidden="true">€</span></div>
+  {% if hilfe %}<p class="leise klein" id="{{ id }}-hilfe">{{ hilfe }}</p>{% endif %}
+</div>
+{% endmacro %}
+{% macro text(name, titel, wert="", hilfe="", pflicht=false, art="text", kennung=none) %}
+{% set id = kennung or name %}
+<div class="feld">
+  <label for="{{ id }}">{{ titel }}</label>
+  <input id="{{ id }}" name="{{ name }}" type="{{ art }}" value="{{ wert }}" autocomplete="off"{% if pflicht %} required{% endif %}{% if hilfe %} aria-describedby="{{ id }}-hilfe"{% endif %}>
+  {% if hilfe %}<p class="leise klein" id="{{ id }}-hilfe">{{ hilfe }}</p>{% endif %}
+</div>
+{% endmacro %}
+{% macro wahl(name, titel, liste, wert="", kennung=none) %}
+{% set id = kennung or name %}
+<div class="feld"><label for="{{ id }}">{{ titel }}</label>
+  <select id="{{ id }}" name="{{ name }}">{% for k, t in liste %}<option value="{{ k }}"{% if k == wert %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+{% endmacro %}
+{% macro entfernen(adresse, frage, knopf="Entfernen", mehr="") %}
+<details class="weg"><summary>{{ knopf }}<span class="nur-sr">{{ mehr }}</span></summary>
+  <p class="leise">{{ frage }}</p>
+  <form method="post" action="{{ adresse }}"><button class="knopf" type="submit">Ja, entfernen</button></form></details>
+{% endmacro %}

@@ -1,0 +1,24 @@
+{% extends "finanzen/rahmen.html" %}
+{% block teil %}
+{% macro zeile(z) %}
+<li><span class="text"><a href="/finanzen/vertraege/{{ z.p.id }}">{{ z.p.name }}</a><span class="leise klein">{{ rhythmen[z.p.rhythmus][0] if z.p.monate else "" }}{% if z.naechste %}{{ ", " if z.p.monate }}{{ "nächste am " if z.p.monate }}{{ z.naechste | kurztag(heute) }}{% endif %}{% if z.p.gekuendigt %}, endet am {{ z.ende | kurztag(heute) }}{% elif z.bis and z.bis >= heute %}, kündbar bis {{ z.bis | kurztag(heute) }}{% elif z.ende and not z.p.verlaengerung %}, läuft bis {{ z.ende | kurztag(heute) }}{% endif %}</span>{% if z.faellig %}<span class="marke marke-warnung">entscheiden</span>{% elif z.p.gekuendigt %}<span class="marke">gekündigt</span>{% endif %}</span><strong>{{ z.p.betrag | euro }}</strong></li>
+{% endmacro %}
+<div class="knopfleiste"><a class="knopf knopf-haupt" href="/finanzen/vertraege/neu">Ausgabe</a><a class="knopf" href="/finanzen/vertraege/neu?art=einnahme">Einnahme</a><a class="knopf" href="/finanzen/import">Aus Kontoauszug</a></div>
+{% if not gruppen and not geplant and not vorbei %}<section class="karte"><p>Hier stehen Gehalt, Miete, Versicherungen und alles andere, was regelmäßig kommt oder geht. Fang mit den Einnahmen an, oder lass dir aus einem Kontoauszug Vorschläge machen.</p></section>{% endif %}
+<div class="spalten">
+{% for name, liste, summe in gruppen %}<section class="karte" aria-labelledby="t-{{ loop.index }}">
+  <div class="kopfzeile"><h2 id="t-{{ loop.index }}">{{ name }}</h2><span class="leise">{{ summe | euro }} im Monat</span></div>
+  <ul class="punkte">{% for z in liste %}{{ zeile(z) }}{% endfor %}</ul>
+</section>{% endfor %}
+{% if raten %}<section class="karte" aria-labelledby="t-raten">
+  <h2 id="t-raten">Kreditraten</h2>
+  <ul class="punkte">{% for k, r in raten %}<li><span class="text"><a href="/finanzen/kredit">{{ k.name }}</a><span class="leise klein">monatlich, zählt von selbst zu den Fixkosten</span></span><strong>{{ r | euro }}</strong></li>{% endfor %}</ul>
+</section>{% endif %}
+{% if geplant %}<section class="karte" aria-labelledby="t-geplant">
+  <h2 id="t-geplant">Einmalig geplant</h2>
+  <ul class="punkte">{% for z in geplant %}{{ zeile(z) }}{% endfor %}</ul>
+</section>{% endif %}
+</div>
+{% if vorbei %}<section class="karte"><details><summary>Vorbei ({{ vorbei | length }})</summary><ul class="punkte">{% for z in vorbei %}{{ zeile(z) }}{% endfor %}</ul></details></section>{% endif %}
+<p class="leise">Als Tabelle speichern: <a class="export" href="/finanzen/export/vertraege.csv">Verträge</a> <a class="export" href="/finanzen/export/ausgaben.csv">Ausgaben</a> <a class="export" href="/finanzen/export/konten.csv">Kontostände</a></p>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "finanzen/rahmen.html" %}
+{% import "teile/makros.html" as m %}
+{% import "finanzen/makros.html" as g %}
+{% block teil %}
+<div class="zwei">
+<div class="stapel">
+{% if dieser %}<section class="karte" aria-labelledby="t-neu">
+  <h2 id="t-neu">Ausgabe eintragen</h2>
+  <form method="post" action="/finanzen/budget/ausgabe" class="formular">
+    {{ m.fehlermeldung(fehler) }}
+    {{ g.geld("betrag", "Betrag", f.betrag if not fehler_budget) }}
+    <fieldset><legend>Wofür? Ein Tipp speichert.</legend>
+      <div class="tasten">{% for k, name in gruppen.items() %}<button class="knopf" type="submit" name="gruppe" value="{{ k }}">{{ name }}</button>{% endfor %}</div></fieldset>
+    <details{% if f.tag or f.notiz %} open{% endif %}><summary>Anderer Tag oder Notiz</summary>
+      <div class="paar">{{ g.text("tag", "Tag", f.tag, art="date") }}{{ g.text("notiz", "Notiz", f.notiz) }}</div></details>
+  </form>
+</section>{% endif %}
+<section class="karte" aria-labelledby="t-monat">
+  <div class="kopfzeile"><h2 id="t-monat">{{ monat | monat }}</h2>
+    <span class="blaettern"><a class="knopf" href="/finanzen/budget?monat={{ davor }}" aria-label="Monat davor">‹</a>{% if danach %}<a class="knopf" href="/finanzen/budget?monat={{ danach }}" aria-label="Monat danach">›</a>{% endif %}</span></div>
+  {% if budget %}<p class="grosse-zahl{{ ' minus' if aus > budget }}">{{ (budget - aus) | abs | euro }}<span class="leise klein"> {{ "übrig" if aus <= budget else "zu viel" }} von {{ budget | euro_rund }}</span></p>
+  {% if dieser and budget > aus %}<p class="leise">Das sind {{ ((budget - aus) // tage) | euro }} am Tag bis zum Monatsende.</p>{% endif %}
+  {% elif aus %}<p class="grosse-zahl">{{ aus | euro }}<span class="leise klein"> ausgegeben</span></p>
+  {% else %}<p>Noch nichts eingetragen. Mit einem Budget seht ihr, wie viel im Monat übrig ist.</p>{% endif %}
+  <ul class="toepfe">{% for s in stand if s.budget or s.aus %}<li><span>{{ s.name }}</span><span>{% if s.budget %}{{ s.aus | euro_rund }} von {{ s.budget | euro_rund }}{% else %}{{ s.aus | euro_rund }}, kein Budget{% endif %}</span>
+    {% if s.budget %}<progress max="{{ s.budget }}" value="{{ s.aus }}" aria-label="{{ s.name }} ausgegeben"></progress>{% if s.rest < 0 %}<strong class="zuviel">{{ -s.rest | euro }} zu viel</strong>{% endif %}{% endif %}</li>{% endfor %}</ul>
+  <details{% if not budget or fehler_budget %} open{% endif %}><summary>Budget festlegen</summary>
+    <form method="post" action="/finanzen/budget/festlegen" class="formular">
+      {{ m.fehlermeldung(fehler_budget) }}
+      <p class="leise">So viel wollt ihr im Monat höchstens ausgeben. Leer heißt: kein Budget.</p>
+      <div class="paar">{% for s in stand %}{{ g.geld(s.kennung, s.name, f[s.kennung] if fehler_budget else (s.budget or none) | eingabe, pflicht=false, kennung="b-" ~ s.kennung) }}{% endfor %}</div>
+      <div><button class="knopf" type="submit">Budget speichern</button></div>
+    </form></details>
+</section>
+</div>
+<section class="karte" aria-labelledby="t-liste">
+  <h2 id="t-liste">Eingetragen</h2>
+  <ul class="punkte">{% for a in ausgaben %}<li class="umbruch"><span class="text"><span>{{ a.notiz or gruppen[a.gruppe] }}</span><span class="leise klein">{{ a.tag | tag }}{{ ", " ~ gruppen[a.gruppe] if a.notiz }}</span></span><strong>{{ a.betrag | euro }}</strong>
+    <details class="weg"><summary>Entfernen<span class="nur-sr"> ({{ gruppen[a.gruppe] }}, {{ a.betrag | euro }})</span></summary>
+      <form method="post" action="/finanzen/budget/ausgabe/{{ a.id }}/entfernen"><input type="hidden" name="monat" value="{{ monat.isoformat()[:7] }}"><button class="knopf" type="submit">Ja, entfernen</button></form></details></li>
+    {% else %}<li class="leise">In diesem Monat steht hier noch nichts.</li>{% endfor %}</ul>
+</section>
+</div>
+{% endblock %}
