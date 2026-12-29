@@ -11,7 +11,7 @@ import urllib.request
 import pytest
 from playwright.sync_api import expect, sync_playwright
 
-from tests.attrappen import GEMEINSAM, HA, IMMICH, NK, TOKEN
+from tests.attrappen import HA, IMMICH, TOKEN
 
 GROESSEN = {
     "handy": (390, 844),
@@ -52,6 +52,7 @@ def server(tmp_path_factory):
             **os.environ,
             "SECRET_KEY": "nur-fuer-tests-" + "x" * 32,
             "DATA_DIR": str(ordner),
+            "BAUSTEINE": "beispiel",
             "PYTHONUTF8": "1",
         },
         stdout=protokoll,
@@ -122,13 +123,12 @@ def zustand(browser, server):
     s.get_by_label("Passwort wiederholen").fill(PASSWORT)
     s.get_by_role("button", name="Person anlegen").click()
     s.get_by_role("link", name="Weiter").click()
-    for bereich in ("Nebenkosten", "Müllabfuhr", "Foto"):
+    for bereich in ("Beispiel", "Müllabfuhr", "Foto"):
         s.get_by_label(bereich).first.check()
     s.get_by_role("button", name="Weiter").click()
     for titel, adresse, schluessel in (
         ("Home Assistant", HA, TOKEN),
         ("Immich", IMMICH, TOKEN),
-        ("Nebenkosten-App", NK, GEMEINSAM),
     ):
         karte = s.get_by_role("region", name=titel)
         karte.get_by_label("Adresse").fill(adresse)

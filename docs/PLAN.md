@@ -12,7 +12,7 @@ Eine Startseite für den Haushalt, nutzbar auf Handy, iPad und PC, auch als Star
 | Zugriff | nur im Heimnetz, unterwegs per VPN, HTTPS ohne offene Ports |
 | Anmeldung | eigener Zugang je Person mit Passwort, Passkey folgt; auf eigenen Geräten bleibt man angemeldet |
 | Finanzen | fragen nach 15 Minuten Pause noch einmal nach |
-| Nebenkosten | eigene App mit eigener Datenbank, gleiches Design, gemeinsame Anmeldung |
+| Nebenkosten | privater Baustein mit eigener Datenbank, läuft in derselben App mit derselben Anmeldung |
 | Leser der Nebenkosten | persönlicher Link ohne Passwort, nur lesen, kein Weg ins Dashboard |
 | Home Assistant | Drehscheibe für Energie, Müllabfuhr, Kalender, Einkaufsliste und Benachrichtigungen |
 | Kalender | Google bleibt; Fristen kommen ohne Beträge in einen gemeinsamen Zusatzkalender |
@@ -21,7 +21,7 @@ Eine Startseite für den Haushalt, nutzbar auf Handy, iPad und PC, auch als Star
 
 ## Reihenfolge
 
-1. **Grundgerüst (gebaut):** Einrichtung, Anmeldung, Startseite, Links, Foto des Tages, Müllabfuhr, Nebenkosten mit gemeinsamer Anmeldung
+1. **Grundgerüst (gebaut):** Einrichtung, Anmeldung, Startseite, Links, Foto des Tages, Müllabfuhr, Steckstelle für Bausteine
 2. **Astro:** Bewertung der Nacht, beste Stunden, Mond, Objekte, Wochenblick
 3. **Haushalt:** Putzplan, Wartung, Auto, Geräte, Erinnerungen, Einkaufsliste, Kalender
 4. **Dokumente:** Zuordnung des Bestands, Unterlagen je Bereich, Steuermappe
@@ -29,11 +29,13 @@ Eine Startseite für den Haushalt, nutzbar auf Handy, iPad und PC, auch als Star
 
 Jede Stufe ist für sich nutzbar. Die nächste beginnt, wenn die vorige im Alltag benutzt wird.
 
-## Gemeinsame Anmeldung mit den Nebenkosten
+## Die Nebenkosten als Baustein
 
-„Zuhause“ stellt beim Wechsel einen signierten, nur kurz und nur einmal gültigen Ausweis aus. Die Nebenkosten-App prüft ihn und beginnt ihre eigene Sitzung. Abmelden beendet beide, ein neues Passwort oder ein entfernter Zugang gilt sofort auch dort. Der Link für Leser läuft an „Zuhause“ vorbei und kann hier keine Sitzung erzeugen.
+Sie passen nur zu einem bestimmten Haus und liegen deshalb in einem eigenen, privaten Repo. Beim Bauen kommen sie als Baustein dazu (`app/bausteine.py`). Ohne ihn taucht der Bereich nirgends auf.
 
-`app/verbund.py`, `app/symbole.py`, `tokens.css`, `rahmen.css` und die Schrift liegen in beiden Apps gleich. Wer eine davon ändert, ändert beide.
+„Zuhause“ gibt dem Baustein nur Name und Menü der angemeldeten Person, nie die Sitzung. Wer nur die Nebenkosten ansehen darf, hat keinen Zugang in „Zuhause“, sondern einen Link in den Baustein. Dessen Cookie gilt nur unter `/nebenkosten`.
+
+`app/symbole.py`, `tokens.css`, `rahmen.css` und die Schrift liegen in beiden Repos gleich. Wer eine davon ändert, ändert beide.
 
 ## Aus Stufe 1 noch offen
 

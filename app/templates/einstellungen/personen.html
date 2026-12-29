@@ -9,6 +9,13 @@
     {% endfor %}
   </ul>
 </section>
+{% if bausteine and not einrichtung %}
+<section class="karte" aria-labelledby="t-nur">
+  <h2 id="t-nur">Nur einen Bereich ansehen</h2>
+  <p class="leise">Für alle, die nicht in „Zuhause“ gehören. Sie bekommen einen Link ohne Passwort und sehen nur diesen Bereich.</p>
+  <ul class="punkte">{% for b in bausteine %}<li><span class="text"><span>{{ b.name }}</span></span><a class="knopf" href="{{ b.basis }}{{ b.zugaenge }}">Leselinks verwalten</a></li>{% endfor %}</ul>
+</section>
+{% endif %}
 <section class="karte" aria-labelledby="t-neu">
   <h2 id="t-neu">Weitere Person</h2>
   <form method="post" action="/einstellungen/personen" class="formular">

@@ -1,12 +1,17 @@
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app import personen
 from app.config import Settings
 from app.main import create_app
-from tests.attrappen import GEMEINSAM, HA, IMMICH, NK, TOKEN, Attrappen
+from tests.attrappen import HA, IMMICH, TOKEN, Attrappen
+
+sys.path.append(str(Path(__file__).parent))  # für den Baustein „beispiel“
 
 SCHLUESSEL = "nur-fuer-tests-" + "x" * 32
 PASSWORT = "drei zufällige wörter"
@@ -19,7 +24,9 @@ def attrappen() -> Attrappen:
 
 @pytest.fixture
 def app(tmp_path, attrappen):
-    return create_app(Settings(secret_key=SCHLUESSEL, data_dir=tmp_path), attrappen)
+    return create_app(
+        Settings(secret_key=SCHLUESSEL, data_dir=tmp_path, bausteine=("beispiel",)), attrappen
+    )
 
 
 @pytest.fixture
@@ -49,12 +56,11 @@ def c(leer):
 
 
 def verbinden(c: TestClient) -> None:
-    alle = {"bereich": ["nebenkosten", "termine", "foto"]}
+    alle = {"bereich": ["beispiel", "termine", "foto"]}
     assert c.post("/einstellungen/bereiche", data=alle).status_code == 303
     for dienst, adresse, schluessel in (
         ("homeassistant", HA, TOKEN),
         ("immich", IMMICH, TOKEN),
-        ("nebenkosten", NK, GEMEINSAM),
     ):
         r = c.post(
             f"/einstellungen/verbindungen/{dienst}",

@@ -1,4 +1,4 @@
-"""Liniensymbole als SVG. Dieselbe Datei liegt in der Nebenkosten-App."""
+"""Liniensymbole als SVG.."""
 
 from __future__ import annotations
 

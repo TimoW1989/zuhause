@@ -21,5 +21,6 @@ __pycache__/
 htmlcov/
 test-results/
 https.env
+docker-compose.override.yml
 https.env.*
 !https.env.example

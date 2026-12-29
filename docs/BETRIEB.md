@@ -23,16 +23,15 @@ Ohne offene Ports: Caddy weist die Domain über einen DNS-Eintrag nach. Die Vorl
 
 Alle Namen teilen sich ein Sammelzertifikat, in den öffentlichen Zertifikatslisten steht deshalb nur `*.<Domain>`.
 
-## Mit der Nebenkosten-App verbinden
+## Bausteine
 
-In deren `.env` beide Werte setzen und sie neu starten:
+Ein Baustein ist ein eigenes Python-Paket, das mit in „Zuhause“ läuft, unter eigener Adresse und mit derselben Anmeldung. So kann ein Teil privat bleiben, der nur zu einem Haushalt passt. Was er liefern muss, steht in `app/bausteine.py`, ein kleines Beispiel in `tests/beispiel/`.
 
-```
-ZUHAUSE_URL=https://zuhause.example.org
-ZUHAUSE_SCHLUESSEL=<openssl rand -hex 32>
-```
+1. Ein eigenes Abbild bauen, das auf `zuhause:latest` aufsetzt, das Paket nach `/app` legt und `BAUSTEINE=<Paketname>` setzt.
+2. Es in `docker-compose.override.yml` als `image` des Dienstes `zuhause` eintragen. Diese Datei bleibt auf dem Server.
+3. Den neuen Bereich unter Einstellungen, Bereiche einschalten.
 
-Denselben Schlüssel in „Zuhause“ unter Einstellungen, Verbindungen eintragen. Persönliche Links zum Ansehen gelten unverändert weiter, auch unter der bisherigen Adresse.
+Der Baustein legt seine Daten in `data/<Paketname>/` ab.
 
 ## Aktualisieren
 

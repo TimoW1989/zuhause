@@ -32,6 +32,8 @@ MIGRATIONEN = (
         schluessel TEXT NOT NULL  -- verschlüsselt, siehe app/geheim.py
     );
     """,
+    # Die Nebenkosten laufen als Baustein mit, der gemeinsame Schlüssel entfällt
+    "DELETE FROM verbindung WHERE dienst = 'nebenkosten'",
 )
 
 

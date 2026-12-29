@@ -23,6 +23,8 @@ class Settings:
     data_dir: Path = Path("data")
     # Läuft die App hinter HTTPS, gibt der Browser das Sitzungs-Cookie nur noch verschlüsselt her
     https: bool = False
+    # Zusätzlich eingebaute Teile, siehe app/bausteine.py
+    bausteine: tuple[str, ...] = ()
 
     @property
     def db_pfad(self) -> Path:
@@ -41,4 +43,5 @@ def laden(umgebung: Mapping[str, str] | None = None) -> Settings:
         secret_key=schluessel,
         data_dir=Path(umgebung.get("DATA_DIR") or "data"),
         https=umgebung.get("HTTPS", "").strip().lower() in ("1", "ja", "true"),
+        bausteine=tuple(umgebung.get("BAUSTEINE", "").replace(",", " ").split()),
     )

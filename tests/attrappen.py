@@ -1,4 +1,4 @@
-"""Nachgebaute Gegenstellen: Home Assistant, Immich und Nebenkosten antworten wie in echt."""
+"""Nachgebaute Gegenstellen: Home Assistant und Immich antworten wie in echt."""
 
 from __future__ import annotations
 
@@ -7,13 +7,9 @@ from datetime import date, timedelta
 
 import httpx
 
-from app import verbund
-
 HA = "http://ha.example:8123"
 IMMICH = "http://immich.example:2283"
-NK = "http://nebenkosten.example:8300"
 TOKEN = "attrappen-schluessel"  # noqa: S105
-GEMEINSAM = "gemeinsamer-schluessel-nur-fuer-tests"
 FOTO = "11111111-2222-4333-8444-555555555555"
 # 1×1 Pixel
 PNG = base64.b64decode(
@@ -39,7 +35,7 @@ class Attrappen(httpx.MockTransport):
         if r.url.path in self.antworten:
             return self.antworten[r.url.path]
         teil = {"ha.example": self._ha, "immich.example": self._immich}
-        return teil.get(r.url.host, self._nebenkosten)(r)
+        return teil[r.url.host](r)
 
     def _ha(self, r: httpx.Request) -> httpx.Response:
         if r.headers.get("authorization") != f"Bearer {TOKEN}":
@@ -84,20 +80,6 @@ class Attrappen(httpx.MockTransport):
         if r.url.path == "/api/search/random":
             return httpx.Response(200, json=[bild])
         return httpx.Response(200, content=PNG, headers={"content-type": "image/png"})
-
-    def _nebenkosten(self, r: httpx.Request) -> httpx.Response:
-        zweck = r.url.path.rsplit("/", 1)[-1]
-        ausweis = r.headers.get("authorization", "").removeprefix("Bearer ")
-        if verbund.pruefen(GEMEINSAM, zweck, ausweis) is None:
-            return httpx.Response(401)
-        return httpx.Response(
-            200,
-            json={
-                "wert": "120 €",
-                "text": "voraussichtliches Guthaben des EG",
-                "punkte": [{"titel": "Zähler ablesen", "text": "bis Sonntag", "ziel": "/ablesen"}],
-            },
-        )
 
 
 def _ganztags(titel: str, tag: date, tage: int = 1) -> dict:

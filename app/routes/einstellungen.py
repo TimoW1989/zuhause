@@ -7,7 +7,7 @@ from fastapi.responses import RedirectResponse
 
 from app import einstellungen as e
 from app import personen
-from app.dienste import homeassistant, immich, nebenkosten
+from app.dienste import homeassistant, immich
 from app.dienste.abruf import DienstFehler
 from app.personen import Person, PersonenFehler
 from app.web import angemeldet, heute, hinweis, render, sitzung_beginnen, verwalter
@@ -24,11 +24,6 @@ SEITEN = (
 )
 EINRICHTUNG = ("personen", "bereiche", "verbindungen", "links")
 DIENSTE = {
-    "nebenkosten": (
-        "Nebenkosten-App",
-        "Gemeinsamer Schlüssel",
-        "Derselbe Wert wie ZUHAUSE_SCHLUESSEL in der Nebenkosten-App.",
-    ),
     "homeassistant": (
         "Home Assistant",
         "Langlebiger Zugriffstoken",
@@ -85,24 +80,15 @@ def fertig(request: Request):
 # --- Personen ----------------------------------------------------------------------------------
 
 
-def _drueben_sperren(request: Request, name: str, entfernen: bool) -> None:
-    """Damit eine Änderung auch in der Nebenkosten-App sofort gilt."""
+def _personen(request: Request, status: int = 200, name: str = "", fehler: str | None = None):
     state = request.app.state
     with state.db.lesen() as con:
-        v = e.verbindung(con, "nebenkosten", state.settings.secret_key)
-    if v is None:
-        return
-    try:
-        nebenkosten.sperren(v, name, entfernen, state.transport)
-    except DienstFehler as f:
-        text = f"In der Nebenkosten-App ist {name} noch angemeldet: {f}"
-        hinweis(request, text, "warnung")
-
-
-def _personen(request: Request, status: int = 200, name: str = "", fehler: str | None = None):
-    with request.app.state.db.lesen() as con:
         alle = personen.alle(con)
-    return _seite(request, "personen", status, alle=alle, name=name, fehler=fehler)
+        aktive = e.aktive_bereiche(con, state.bereiche)
+    bausteine = [b for b in state.bausteine if b.zugaenge and b.kennung in aktive]
+    return _seite(
+        request, "personen", status, alle=alle, name=name, fehler=fehler, bausteine=bausteine
+    )
 
 
 @router.get("/personen", dependencies=[Depends(verwalter)])
@@ -138,7 +124,6 @@ def person_entfernen(request: Request, pid: int, ich: Person = Depends(verwalter
         hinweis(request, str(f), "fehler")
     else:
         hinweis(request, f"Zugang von {p.name} entfernt.")
-        _drueben_sperren(request, p.name, entfernen=True)
     return _zur("personen")
 
 
@@ -181,7 +166,6 @@ def passwort_setzen(
     except PersonenFehler as f:
         return _seite(request, "zugang", 422, fehler=str(f))
     sitzung_beginnen(request, neu)
-    _drueben_sperren(request, neu.name, entfernen=False)
     hinweis(request, "Neues Passwort gespeichert. Andere Geräte sind abgemeldet.")
     return _zur("zugang")
 
@@ -192,13 +176,13 @@ def passwort_setzen(
 @router.get("/bereiche", dependencies=[Depends(verwalter)])
 def bereiche_seite(request: Request):
     with request.app.state.db.lesen() as con:
-        aktive = e.aktive_bereiche(con)
-    return _seite(request, "bereiche", bereiche=e.BEREICHE, aktive=aktive)
+        aktive = e.aktive_bereiche(con, request.app.state.bereiche)
+    return _seite(request, "bereiche", bereiche=request.app.state.bereiche, aktive=aktive)
 
 
 @router.post("/bereiche", dependencies=[Depends(verwalter)])
 def bereiche_speichern(request: Request, bereich: list[str] = Form(default=[])):
-    bekannt = [b.kennung for b in e.BEREICHE if b.kennung in bereich]
+    bekannt = [b.kennung for b in request.app.state.bereiche if b.kennung in bereich]
     with request.app.state.db.schreiben() as con:
         e.setzen(con, "bereiche", bekannt)
         offen = e.lesen(con, "einrichtung_offen", False)
@@ -213,17 +197,15 @@ def bereiche_speichern(request: Request, bereich: list[str] = Form(default=[])):
 def _pruefen(v: e.Verbindung, transport) -> None:
     if v.dienst == "homeassistant":
         homeassistant.kalender(v, transport)
-    elif v.dienst == "immich":
-        immich.bild(v, immich.foto_des_tages(v, heute(), transport).kennung, transport)
     else:
-        nebenkosten.stand(v, transport)
+        immich.bild(v, immich.foto_des_tages(v, heute(), transport).kennung, transport)
 
 
 def _verbindungen(request: Request, status: int = 200, dienst: str = "", adresse="", fehler=None):
     state = request.app.state
     with state.db.lesen() as con:
-        aktive = e.aktive_bereiche(con)
-        noetig = list(dict.fromkeys(b.dienst for b in e.BEREICHE if b.kennung in aktive))
+        aktive = e.aktive_bereiche(con, state.bereiche)
+        noetig = [b.dienst for b in state.bereiche if b.dienst and b.kennung in aktive]
         stand = {d: e.verbindung(con, d, state.settings.secret_key) for d in noetig}
         muell, weitere = e.lesen(con, "kalender_muell", ""), e.lesen(con, "kalender", [])
     kalender, kalender_fehler = {}, None

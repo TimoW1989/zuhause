@@ -108,11 +108,14 @@ def hinweis(request: Request, text: str, art: str = "ok") -> None:
     ]
 
 
-def menue(aktive: list[str]) -> list[dict]:
-    """Die Bereiche im Menü; dieselbe Liste bekommt die Nebenkosten-App mit."""
+def menue(aktive: list[str], bausteine) -> list[dict]:
+    """Die Bereiche im Menü; dieselbe Liste bekommt jeder Baustein mit."""
     punkte = [{"name": "Start", "ziel": "/", "symbol": "haus"}]
-    if "nebenkosten" in aktive:
-        punkte.append({"name": "Nebenkosten", "ziel": "/nebenkosten", "symbol": "tabelle"})
+    punkte += [
+        {"name": b.name, "ziel": f"{b.basis}/", "symbol": b.symbol}
+        for b in bausteine
+        if b.kennung in aktive
+    ]
     return [*punkte, {"name": "Einstellungen", "ziel": "/einstellungen", "symbol": "regler"}]
 
 
@@ -122,6 +125,8 @@ def render(request: Request, vorlage: str, status_code: int = 200, **ctx):
     if not vorlage.startswith("teile/"):
         ctx["hinweise"] = request.session.pop("hinweise", [])
         if p:
-            with request.app.state.db.lesen() as con:
-                ctx["menue"] = menue(einstellungen.aktive_bereiche(con))
+            state = request.app.state
+            with state.db.lesen() as con:
+                aktive = einstellungen.aktive_bereiche(con, state.bereiche)
+            ctx["menue"] = menue(aktive, state.bausteine)
     return templates.TemplateResponse(request, vorlage, ctx, status_code=status_code)

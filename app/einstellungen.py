@@ -33,16 +33,10 @@ class Bereich:
     kennung: str
     name: str
     text: str
-    dienst: str
+    dienst: str | None = None  # braucht diese Verbindung
 
 
 BEREICHE = (
-    Bereich(
-        "nebenkosten",
-        "Nebenkosten",
-        "die Nebenkosten-App, mit gemeinsamer Anmeldung",
-        "nebenkosten",
-    ),
     Bereich("termine", "Müllabfuhr und Termine", "Kalender aus Home Assistant", "homeassistant"),
     Bereich("foto", "Foto des Tages", "eine Erinnerung aus Immich", "immich"),
 )
@@ -76,9 +70,13 @@ def setzen(con: sqlite3.Connection, schluessel: str, wert) -> None:
     )
 
 
-def aktive_bereiche(con: sqlite3.Connection) -> list[str]:
+def alle_bereiche(bausteine) -> tuple[Bereich, ...]:
+    return (*(Bereich(b.kennung, b.name, b.text) for b in bausteine), *BEREICHE)
+
+
+def aktive_bereiche(con: sqlite3.Connection, bereiche: tuple[Bereich, ...]) -> list[str]:
     an = lesen(con, "bereiche", [])
-    return [b.kennung for b in BEREICHE if b.kennung in an]
+    return [b.kennung for b in bereiche if b.kennung in an]
 
 
 def adresse_pruefen(roh: str) -> str:

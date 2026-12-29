@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import logging
-import re
 import secrets
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
 from urllib.parse import quote
 
@@ -14,10 +12,11 @@ from fastapi.responses import PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import personen
+from app import bausteine, personen
 from app.config import Settings, laden
 from app.db import Datenbank
 from app.dienste.abruf import Speicher
+from app.einstellungen import alle_bereiche
 from app.web import EinrichtungNoetig, FremdeHerkunft, NichtAngemeldet, NurVerwalter
 
 HIER = Path(__file__).parent
@@ -31,18 +30,6 @@ KOPFZEILEN = {
 }
 
 
-class AusweisVerbergen(logging.Filter):
-    """Kürzt Ausweise im Zugriffsprotokoll."""
-
-    def filter(self, eintrag: logging.LogRecord) -> bool:
-        if isinstance(eintrag.args, tuple):
-            eintrag.args = tuple(
-                re.sub(r"ausweis=[^&\s]+", "ausweis=…", a) if isinstance(a, str) else a
-                for a in eintrag.args
-            )
-        return True
-
-
 def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
     settings = settings or laden()
     db = Datenbank(settings.db_pfad)
@@ -53,16 +40,18 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
         with db.lesen() as con:
             if personen.noch_keine(con):
                 print(f"Einmalcode für die Einrichtung: {app.state.einmalcode}", flush=True)
-        zugriffe = logging.getLogger("uvicorn.access")
-        if not any(isinstance(f, AusweisVerbergen) for f in zugriffe.filters):
-            zugriffe.addFilter(AusweisVerbergen())
-        yield
+        async with AsyncExitStack() as laufend:
+            for b in app.state.bausteine:
+                await laufend.enter_async_context(b.app.router.lifespan_context(b.app))
+            yield
 
     app = FastAPI(
         title="Zuhause", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
     )
     app.state.settings = settings
     app.state.db = db
+    app.state.bausteine = bausteine.laden(settings)
+    app.state.bereiche = alle_bereiche(app.state.bausteine)
     app.state.bremse = personen.Bremse()
     app.state.speicher = Speicher()
     app.state.einmalcode = secrets.token_hex(5)
@@ -119,4 +108,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
 
     for modul in (anmeldung, start, einstellungen):
         app.include_router(modul.router)
+    for b in app.state.bausteine:
+        app.add_route(b.basis, RedirectResponse(f"{b.basis}/", 303))
+        app.mount(b.basis, bausteine.Einhaengung(b), b.kennung)
     return app

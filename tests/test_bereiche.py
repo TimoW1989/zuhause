@@ -1,24 +1,23 @@
 """Startseite, Links und die Verbindungen zu anderen Systemen."""
 
 from datetime import date, timedelta
-from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
 
-from app import einstellungen, verbund
-from app.dienste import homeassistant, immich, nebenkosten
+from app import einstellungen
+from app.dienste import homeassistant, immich
 from app.dienste.abruf import DienstFehler, Speicher
 from app.einstellungen import Verbindung
 from app.routes.start import _gruss
-from tests.attrappen import FOTO, GEMEINSAM, HA, IMMICH, NK, PNG, TOKEN, Attrappen
-from tests.conftest import PASSWORT, SCHLUESSEL
+from tests.attrappen import FOTO, HA, IMMICH, PNG, TOKEN, Attrappen
+from tests.conftest import SCHLUESSEL
 
 
 def test_startseite_zeigt_nur_gewaehlte_bereiche(c):
     seite = c.get("/").text
     assert "Alex</h1>" in seite and "Link anlegen" in seite
-    assert "/teile/" not in seite and 'href="/nebenkosten"' not in seite
+    assert "/teile/" not in seite
     c.post("/einstellungen/bereiche", data={"bereich": "termine"})
     seite = c.get("/").text
     assert "/teile/woche" in seite and "/teile/foto" not in seite
@@ -31,9 +30,7 @@ def test_gruss():
 
 def test_noch_nichts_verbunden(c):
     assert "Noch kein Kalender" in c.get("/teile/woche").text
-    for teil in ("foto", "nebenkosten"):
-        assert "Noch nicht verbunden" in c.get(f"/teile/{teil}").text
-    assert c.get("/nebenkosten").headers["location"] == "/"
+    assert "Noch nicht verbunden" in c.get("/teile/foto").text
     assert c.get(f"/foto/{FOTO}").status_code == 404
 
 
@@ -90,12 +87,12 @@ def test_unbrauchbare_links(c, falsch):
 
 
 def test_schluessel_verschluesselt_und_nie_wieder_sichtbar(verbunden, tmp_path):
-    for pfad in ("/einstellungen/verbindungen", "/", "/teile/foto", "/teile/nebenkosten"):
+    for pfad in ("/einstellungen/verbindungen", "/", "/teile/foto"):
         text = verbunden.get(pfad).text
-        assert TOKEN not in text and GEMEINSAM not in text
+        assert TOKEN not in text
     for datei in tmp_path.glob("zuhause.sqlite3*"):
         roh = datei.read_bytes()
-        assert TOKEN.encode() not in roh and GEMEINSAM.encode() not in roh
+        assert TOKEN.encode() not in roh
     with verbunden.app.state.db.lesen() as con:
         v = einstellungen.verbindung(con, "immich", SCHLUESSEL)
         assert v.schluessel == TOKEN and TOKEN not in repr(v)
@@ -113,23 +110,23 @@ def test_gespeicherter_schluessel_geht_nie_an_eine_neue_adresse(verbunden, attra
     assert r.status_code == 303
 
 
-@pytest.mark.parametrize("dienst", ["homeassistant", "immich", "nebenkosten"])
+@pytest.mark.parametrize("dienst", ["homeassistant", "immich"])
 def test_falsche_verbindung_wird_nicht_gespeichert(c, attrappen, dienst):
-    c.post("/einstellungen/bereiche", data={"bereich": ["nebenkosten", "termine", "foto"]})
-    adresse = {"homeassistant": HA, "immich": IMMICH, "nebenkosten": NK}[dienst]
+    c.post("/einstellungen/bereiche", data={"bereich": ["termine", "foto"]})
+    adresse = {"homeassistant": HA, "immich": IMMICH}[dienst]
     pfad = f"/einstellungen/verbindungen/{dienst}"
     for schluessel in ("", "mit leerzeichen", "ümlaut", "falsch" * 10):
         r = c.post(pfad, data={"adresse": adresse, "schluessel": schluessel})
         assert r.status_code == 422 and 'role="alert"' in r.text
-    attrappen.aus = {"ha.example", "immich.example", "nebenkosten.example"}
-    r = c.post(pfad, data={"adresse": adresse, "schluessel": GEMEINSAM})
+    attrappen.aus = {"ha.example", "immich.example"}
+    r = c.post(pfad, data={"adresse": adresse, "schluessel": TOKEN})
     assert r.status_code == 422 and "nicht erreichbar" in r.text
     with c.app.state.db.lesen() as con:
         assert einstellungen.verbindung(con, dienst, SCHLUESSEL) is None
 
 
 def test_trennen_loescht_den_schluessel(verbunden):
-    for dienst in ("immich", "homeassistant", "nebenkosten"):
+    for dienst in ("immich", "homeassistant"):
         verbunden.post(f"/einstellungen/verbindungen/{dienst}/trennen")
     with verbunden.app.state.db.lesen() as con:
         assert con.execute("SELECT COUNT(*) FROM verbindung").fetchone()[0] == 0
@@ -179,64 +176,10 @@ def test_foto_bleibt_den_ganzen_tag(verbunden, attrappen):
 
 def test_ein_ausgefallenes_system_stoert_die_anderen_nicht(verbunden, attrappen):
     verbunden.app.state.speicher.leeren()
-    attrappen.aus = {"ha.example", "nebenkosten.example"}
+    attrappen.aus = {"ha.example"}
     assert verbunden.get("/").status_code == 200
     assert "nicht erreichbar" in verbunden.get("/teile/woche").text
-    assert "nicht erreichbar" in verbunden.get("/teile/nebenkosten").text
     assert FOTO in verbunden.get("/teile/foto").text
-
-
-# --- Nebenkosten -------------------------------------------------------------------------------
-
-
-def _ausweis(antwort, zweck):
-    ziel = urlsplit(antwort.headers["location"])
-    assert f"{ziel.scheme}://{ziel.netloc}" == NK
-    return ziel.path, verbund.pruefen(GEMEINSAM, zweck, parse_qs(ziel.query)["ausweis"][0])
-
-
-def test_nebenkosten_kachel(verbunden):
-    seite = verbunden.get("/teile/nebenkosten").text
-    assert "120 €" in seite and 'href="/nebenkosten?weiter=/ablesen"' in seite
-
-
-def test_wechsel_mit_ausweis(verbunden):
-    pfad, daten = _ausweis(verbunden.get("/nebenkosten?weiter=/ablesen"), "anmelden")
-    assert (pfad, daten["name"], daten["ziel"]) == ("/verbund/anmelden", "Alex", "/ablesen")
-    assert [m["name"] for m in daten["menue"]] == ["Start", "Nebenkosten", "Einstellungen"]
-    _, daten = _ausweis(verbunden.get("/nebenkosten?weiter=//fremd"), "anmelden")
-    assert daten["ziel"] == "/"
-
-
-def test_abmelden_beendet_beide(verbunden):
-    verbunden.get("/nebenkosten")
-    pfad, daten = _ausweis(verbunden.post("/abmelden"), "ende")
-    assert pfad == "/verbund/ende" and daten
-    assert verbunden.get("/").status_code == 303
-
-
-def test_abmelden_drueben_beendet_auch_hier(verbunden):
-    verbunden.get("/verbund/ende?ausweis=falsch.falsch")
-    assert verbunden.get("/").status_code == 200
-    ausweis = verbund.ausstellen(GEMEINSAM, "ende")
-    r = verbunden.get("/verbund/ende", params={"ausweis": ausweis})
-    assert r.headers["location"] == "/login"
-    assert verbunden.get("/").status_code == 303
-
-
-def test_entfernen_und_neues_passwort_gelten_auch_drueben(verbunden, attrappen):
-    def gesperrt():
-        for a in attrappen.aufrufe:
-            if a.url.path == "/verbund/sperren":
-                yield verbund.pruefen(GEMEINSAM, "sperren", a.headers["authorization"][7:])
-
-    verbunden.post("/einstellungen/personen/2/entfernen")
-    neu = {"bisher": PASSWORT, "passwort": "neues passwort", "wiederholung": "neues passwort"}
-    verbunden.post("/einstellungen/zugang", data=neu)
-    assert [(d["name"], d["entfernen"]) for d in gesperrt()] == [("Kim", True), ("Alex", False)]
-    attrappen.aus = {"nebenkosten.example"}
-    verbunden.post("/einstellungen/zugang", data={**neu, "bisher": "neues passwort"})
-    assert "noch angemeldet" in verbunden.get("/einstellungen/zugang").text
 
 
 # --- Einzelne Anbindungen ----------------------------------------------------------------------
@@ -310,16 +253,6 @@ def test_nur_bilder_werden_durchgereicht():
     a.antworten[f"/api/assets/{FOTO}/thumbnail"] = httpx.Response(200, html="<script></script>")
     with pytest.raises(DienstFehler):
         immich.bild(V_IMMICH, FOTO, a)
-
-
-def test_nebenkosten_unerwartet():
-    v = Verbindung("nebenkosten", NK, GEMEINSAM)
-    a = Attrappen()
-    a.antworten["/verbund/stand"] = httpx.Response(200, json={"wert": 1})
-    with pytest.raises(DienstFehler, match="anders als erwartet"):
-        nebenkosten.stand(v, a)
-    with pytest.raises(DienstFehler, match="zu kurz"):
-        nebenkosten.stand(Verbindung("nebenkosten", NK, "kurz"), a)
 
 
 def test_speicher_merkt_sich_auch_fehler():

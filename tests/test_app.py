@@ -1,6 +1,5 @@
 """Einrichtung, Anmeldung, Rechte und Grundschutz."""
 
-import logging
 import sqlite3
 import sys
 
@@ -10,7 +9,6 @@ from fastapi.testclient import TestClient
 from app import personen
 from app.config import KonfigurationsFehler, Settings, laden
 from app.db import MIGRATIONEN, Datenbank
-from app.main import AusweisVerbergen
 from app.web import sicheres_ziel
 from tests.conftest import PASSWORT, SCHLUESSEL, anlegen, anmelden
 
@@ -100,9 +98,8 @@ def test_einmalcode_steht_im_protokoll_bis_es_jemanden_gibt(app, capsys):
         "/",
         "/teile/woche",
         "/teile/foto",
-        "/teile/nebenkosten",
+        "/teile/baustein/beispiel",
         "/foto/x",
-        "/nebenkosten",
         "/einstellungen/personen",
         "/einstellungen/bereiche",
         "/einstellungen/verbindungen",
@@ -263,12 +260,6 @@ def test_fehler_beim_schreiben_laesst_nichts_halbes_zurueck(tmp_path):
         con.execute("INSERT INTO einstellung VALUES ('a', '2')")
     with db.lesen() as con:
         assert con.execute("SELECT COUNT(*) FROM einstellung").fetchone()[0] == 0
-
-
-def test_ausweise_stehen_nicht_im_protokoll():
-    e = logging.LogRecord("x", 20, "", 0, "%s %d", ("/verbund/ende?ausweis=geheim.x&a=1", 3), None)
-    assert AusweisVerbergen().filter(e)
-    assert e.getMessage() == "/verbund/ende?ausweis=…&a=1 3"
 
 
 def test_https_cookie(tmp_path):

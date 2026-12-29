@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -9,10 +10,11 @@ from fastapi.responses import Response
 
 from app import einstellungen
 from app.config import TZ
-from app.dienste import homeassistant, immich, nebenkosten
+from app.dienste import homeassistant, immich
 from app.dienste.abruf import DienstFehler
 from app.web import angemeldet, heute, render
 
+log = logging.getLogger("zuhause")
 router = APIRouter(dependencies=[Depends(angemeldet)])
 
 TAGE = 7
@@ -36,7 +38,7 @@ MONATE = (
 def _verbindung(request: Request, bereich: str) -> einstellungen.Verbindung | None:
     dienst = next(b.dienst for b in einstellungen.BEREICHE if b.kennung == bereich)
     with request.app.state.db.lesen() as con:
-        if bereich not in einstellungen.aktive_bereiche(con):
+        if bereich not in einstellungen.aktive_bereiche(con, request.app.state.bereiche):
             return None
         return einstellungen.verbindung(con, dienst, request.app.state.settings.secret_key)
 
@@ -51,7 +53,7 @@ def _gruss(stunde: int) -> str:
 def start(request: Request):
     jetzt = datetime.now(TZ)
     with request.app.state.db.lesen() as con:
-        aktive = einstellungen.aktive_bereiche(con)
+        aktive = einstellungen.aktive_bereiche(con, request.app.state.bereiche)
         links = einstellungen.links(con)
     return render(
         request,
@@ -59,6 +61,7 @@ def start(request: Request):
         gruss=_gruss(jetzt.hour),
         datum=f"{WOCHENTAGE[jetzt.weekday()]}, {jetzt.day}. {MONATE[jetzt.month - 1]} {jetzt.year}",
         aktive=aktive,
+        bausteine=[b for b in request.app.state.bausteine if b.kennung in aktive],
         links=links,
         pfad="/",
     )
@@ -123,21 +126,20 @@ def woche(request: Request):
     )
 
 
-@router.get("/teile/nebenkosten")
-def nebenkosten_teil(request: Request):
-    v, stand, fehler = _verbindung(request, "nebenkosten"), None, None
-    if v is None:
-        fehler = "Noch nicht verbunden."
-    else:
-        try:
-            stand = request.app.state.speicher.holen(
-                ("nebenkosten", v.adresse),
-                300,
-                lambda: nebenkosten.stand(v, request.app.state.transport),
-            )
-        except DienstFehler as e:
-            fehler = str(e)
-    return render(request, "teile/nebenkosten.html", stand=stand, fehler=fehler)
+@router.get("/teile/baustein/{kennung}")
+def baustein_teil(request: Request, kennung: str):
+    state = request.app.state
+    with state.db.lesen() as con:
+        aktive = einstellungen.aktive_bereiche(con, state.bereiche)
+    b = next((b for b in state.bausteine if b.kennung == kennung and kennung in aktive), None)
+    if b is None:
+        raise HTTPException(404)
+    try:
+        stand = b.stand()
+    except Exception:
+        log.exception("Kennzahlen von %s nicht lesbar", kennung)
+        stand = None
+    return render(request, "teile/baustein.html", b=b, stand=stand)
 
 
 def _foto(request: Request, v: einstellungen.Verbindung) -> immich.Foto:

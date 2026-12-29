@@ -151,7 +151,7 @@ def anlegen(
 
 
 def umbenennen(con: sqlite3.Connection, p: Person, name: str) -> None:
-    """Nur die Schreibweise: Über den Namen findet die Nebenkosten-App den Zugang wieder."""
+    """Nur die Schreibweise: Mit dem Namen meldet sich die Person weiter an."""
     name = " ".join(name.split())
     if schluessel(name) != schluessel(p.name):
         raise PersonenFehler("Ändern lässt sich nur die Schreibweise, zum Beispiel groß und klein.")
