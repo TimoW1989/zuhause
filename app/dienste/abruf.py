@@ -21,6 +21,10 @@ class DienstFehler(RuntimeError):
     """Meldung für die Oberfläche, ohne Zugangsdaten."""
 
 
+class KeineAntwort(DienstFehler):
+    """Die Anfrage ging hinaus, die Antwort blieb aus. Sie kann trotzdem gewirkt haben."""
+
+
 class Abruf:
     def __init__(self, name: str, v: Verbindung, kopf: dict[str, str], transport=None):
         self.name = name
@@ -37,6 +41,8 @@ class Abruf:
     def antwort(self, methode: str, pfad: str, recht: str = "", **kw) -> httpx.Response:
         try:
             r = self._http.request(methode, pfad, **kw)
+        except httpx.ReadTimeout:
+            raise KeineAntwort(f"{self.name} antwortet nicht rechtzeitig.") from None
         except httpx.TimeoutException:
             raise DienstFehler(f"{self.name} antwortet nicht rechtzeitig.") from None
         except (httpx.HTTPError, httpx.InvalidURL):
@@ -83,6 +89,10 @@ class Speicher:
         if isinstance(wert, DienstFehler):
             raise wert
         return wert
+
+    def vergessen(self, schluessel: object) -> None:
+        with self._lock:
+            self._werte.pop(schluessel, None)
 
     def leeren(self) -> None:
         with self._lock:

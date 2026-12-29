@@ -1,0 +1,6 @@
+{% extends "haushalt/rahmen.html" %}
+{% block neben %}<a class="knopf knopf-haupt" href="/haushalt/neu">{{ symbol("plus") }}Neue Aufgabe</a>{% endblock %}
+{% block seite %}
+{% include "teile/haushalt_aufgaben.html" %}
+<div class="knopfleiste"><a class="knopf" href="/haushalt/vorschlaege">Weitere Vorschläge</a><a class="knopf" href="/haushalt/verlauf">Zuletzt erledigt</a></div>
+{% endblock %}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import json
 from datetime import UTC, date, datetime, time, timedelta
 
 import httpx
@@ -41,6 +42,18 @@ class Attrappen(httpx.MockTransport):
         self.antworten: dict[str, httpx.Response] = {}
         self.erinnerungen = True
         self.wolken = 5
+        self.listen = {
+            "todo.einkauf": [
+                {
+                    "uid": "a1",
+                    "summary": "Milch",
+                    "status": "needs_action",
+                    "description": "2 Liter",
+                },
+                {"uid": "a2", "summary": "Brot", "status": "needs_action"},
+                {"uid": "a3", "summary": "Butter", "status": "completed"},
+            ]
+        }
 
     def _antwort(self, r: httpx.Request) -> httpx.Response:
         self.aufrufe.append(r)
@@ -73,6 +86,8 @@ class Attrappen(httpx.MockTransport):
             return httpx.Response(200, json=[{"domain": "notify", "services": dienste}])
         if r.url.path.startswith("/api/services/notify/"):
             return httpx.Response(200, json=[])
+        if r.url.path.startswith("/api/services/todo/"):
+            return self._todo(r)
         if r.url.path.startswith("/api/states"):
             liste = [
                 {
@@ -81,6 +96,9 @@ class Attrappen(httpx.MockTransport):
                     "attributes": {"unit_of_measurement": einheit, "friendly_name": f"Haus {k}"},
                 }
                 for k, (wert, einheit) in MESSWERTE.items()
+            ] + [
+                {"entity_id": k, "state": "2", "attributes": {"friendly_name": "Einkauf"}}
+                for k in self.listen
             ]
             if r.url.path == "/api/states":
                 return httpx.Response(200, json=liste)
@@ -100,6 +118,28 @@ class Attrappen(httpx.MockTransport):
                 },
             ],
         )
+
+    def _todo(self, r: httpx.Request) -> httpx.Response:
+        daten, dienst = json.loads(r.content), r.url.path.rsplit("/", 1)[1]
+        liste = self.listen.get(daten["entity_id"])
+        if liste is None:
+            return httpx.Response(400)
+        if dienst == "get_items":
+            if "return_response" not in r.url.params:
+                return httpx.Response(400)
+            antwort = {"items": [x for x in liste if x["status"] in daten["status"]]}
+            return httpx.Response(
+                200, json={"changed_states": [], "service_response": {daten["entity_id"]: antwort}}
+            )
+        if dienst == "add_item":
+            neu = {"uid": f"n{len(liste)}", "summary": daten["item"], "status": "needs_action"}
+            liste.append(neu)
+            return httpx.Response(200, json=[])
+        treffer = [x for x in liste if daten["item"] in (x["uid"], x["summary"])]
+        if dienst != "update_item" or not treffer:
+            return httpx.Response(500)
+        treffer[0]["status"] = daten["status"]
+        return httpx.Response(200, json=[])
 
     def _wetter(self, r: httpx.Request) -> httpx.Response:
         start = datetime.combine(self.heute - timedelta(days=1), time(), UTC)

@@ -1,0 +1,20 @@
+{% extends "haushalt/rahmen.html" %}
+{% block titel %}Einkauf{% endblock %}
+{% block ueberschrift %}Einkauf{% endblock %}
+{% block seite %}
+{% if liste %}
+{% include "teile/haushalt_einkauf.html" %}
+<p><a class="leise" href="/haushalt/einkauf?auswahl=1">Andere Liste wählen</a></p>
+{% elif not verbunden %}
+<section class="karte"><p>Die Einkaufsliste kommt aus Home Assistant, zum Beispiel aus Bring. Dafür fehlt noch die Verbindung.</p>
+{% if person.verwalter %}<p class="abstand"><a class="knopf knopf-haupt" href="/einstellungen/verbindungen">Home Assistant verbinden</a></p>{% endif %}</section>
+{% else %}
+<section class="karte" aria-labelledby="t-liste"><h2 id="t-liste">Welche Liste nutzt ihr zum Einkaufen?</h2>
+  {{ m.fehlermeldung(fehler) }}
+  {% if listen %}<form method="post" action="/haushalt/einkauf/liste"><fieldset aria-labelledby="t-liste">
+    {% for k, n in listen.items() %}<label class="wahl"><input type="radio" name="liste" value="{{ k }}"{% if k == gewaehlt %} checked{% endif %} required><span>{{ n }}</span></label>{% endfor %}</fieldset>
+    <div class="knopfleiste abstand"><button class="knopf knopf-haupt" type="submit">Diese Liste nehmen</button></div></form>
+  {% elif not fehler %}<p>In Home Assistant gibt es noch keine Liste. Dort unter Einstellungen, Geräte und Dienste „Bring“ oder „Einkaufsliste“ hinzufügen und diese Seite neu laden.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

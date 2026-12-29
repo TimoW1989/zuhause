@@ -44,6 +44,14 @@ class Bereich:
 BEREICHE = (
     Bereich("termine", "Müllabfuhr und Termine", "Kalender aus Home Assistant", "homeassistant"),
     Bereich(
+        "haushalt",
+        "Haushalt",
+        "Putzen, Wartung, Auto, Geräte und die Einkaufsliste aus Home Assistant",
+        "homeassistant",  # nur für Einkaufsliste und Nachricht, der Rest geht ohne
+        symbol="besen",
+        kachel="rechts",
+    ),
+    Bereich(
         "astro",
         "Astro",
         "ob sich die Nacht zum Fotografieren lohnt",

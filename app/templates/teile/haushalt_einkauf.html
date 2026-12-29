@@ -1,0 +1,19 @@
+{% from "teile/makros.html" import fehlermeldung %}
+<div class="stapel" id="einkauf">
+  <section class="karte" aria-labelledby="t-einkauf">
+    <div class="kopfzeile"><h2 id="t-einkauf">{{ liste.name }}</h2>{% if kurz %}<a href="/haushalt/einkauf">Öffnen</a>{% endif %}</div>
+    <form class="dazu" method="post" action="/haushalt/einkauf" hx-post="/haushalt/einkauf" hx-target="#einkauf" hx-swap="outerHTML">
+      {% if kurz %}<input type="hidden" name="kurz" value="1">{% endif %}
+      <label class="nur-sr" for="artikel">Was fehlt?</label><input id="artikel" name="artikel" value="{{ artikel }}" placeholder="Was fehlt?" maxlength="100" autocomplete="off" enterkeyhint="done" required>
+      <button class="knopf" id="artikel-dazu" type="submit" aria-label="Auf die Liste">{{ symbol("plus") }}</button>
+    </form>
+    <div id="artikelliste"{% if not kurz %} hx-get="/teile/haushalt/einkauf" hx-trigger="every 30s" hx-select="#artikelliste" hx-target="this" hx-swap="outerHTML"{% endif %}>
+      {{ fehlermeldung(fehler) }}
+      {% macro knopf(x, offen) %}<form method="post" action="/haushalt/einkauf/setzen" hx-post="/haushalt/einkauf/setzen" hx-target="#einkauf" hx-swap="outerHTML">{% if kurz %}<input type="hidden" name="kurz" value="1">{% endif %}<input type="hidden" name="kennung" value="{{ x.kennung }}">{% if offen %}<input type="hidden" name="offen" value="1"><button class="knopf" type="submit">{{ symbol("plus") }}<span class="nur-sr">Wieder auf die Liste: </span>{{ x.name }}</button>{% else %}<button class="artikel" type="submit"><span class="abhaken">{{ symbol("haken") }}</span><span><span class="nur-sr">Abhaken: </span>{{ x.name }}{% if x.zusatz %} <span class="leise klein">{{ x.zusatz }}</span>{% endif %}</span></button>{% endif %}</form>{% endmacro %}
+      {% if offen %}<ul class="artikelliste">{% for x in offen[:kurz or offen | length] %}<li>{{ knopf(x, false) }}</li>{% endfor %}</ul>
+        {% if kurz and offen | length > kurz %}<p class="leise klein">und {{ offen | length - kurz }} weitere</p>{% endif %}
+      {% elif not fehler %}<p class="leise abstand">Es fehlt gerade nichts.</p>{% endif %}
+      {% if zuletzt and not kurz %}<h3>Zuletzt abgehakt</h3><p class="leise klein">Antippen setzt es wieder auf die Liste.</p><ul class="zuletzt">{% for x in zuletzt %}<li>{{ knopf(x, true) }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+  </section>
+</div>

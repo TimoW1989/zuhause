@@ -1,0 +1,47 @@
+/* Haushalt: Aufgaben, Geräte, Einkaufsliste. Auch für die Kachel auf der Startseite. */
+.haushalt-kopf { align-items: center; margin-bottom: 0; }
+.reiter ul { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
+.reiter a { display: flex; align-items: center; min-height: 2.75rem; padding: 0 0.875rem; border-radius: 10px; color: var(--farbe-text-leise); font-weight: 500; text-decoration: none; }
+.reiter a:hover { background: var(--farbe-flaeche-2); }
+.reiter a[aria-current] { background: var(--farbe-akzent-leise); color: var(--farbe-text); font-weight: 600; }
+
+/* Runder Haken: 44 px zum Tippen, der Kreis darin ist kleiner */
+.abhaken { display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; margin: 0 -0.25rem 0 -0.5rem; padding: 0; border: 0; background: none; color: transparent; cursor: pointer; }
+.abhaken .symbol { box-sizing: content-box; width: 1rem; height: 1rem; padding: 0.3rem; border: 2px solid var(--farbe-eingabe-rahmen); border-radius: 50%; stroke-width: 3; }
+.abhaken:hover .symbol, .artikel:hover .symbol { border-color: var(--farbe-akzent); color: var(--farbe-akzent); }
+.aufgabe-fertig .abhaken { cursor: default; }
+.aufgabe-fertig .abhaken .symbol { border-color: var(--farbe-ok); background: var(--farbe-ok); color: var(--farbe-flaeche); }
+.punkte > .aufgabe { flex-wrap: wrap; gap: 0.25rem 0.75rem; padding: 0.5rem 0; }
+.aufgabe .text { flex: 1 1 8rem; overflow-wrap: anywhere; }
+.aufgabe .text > a { text-decoration: none; }
+.aufgabe .text > a:hover { text-decoration: underline; }
+.aufgabe-fertig .text > a { color: var(--farbe-text-leise); text-decoration: line-through; }
+.karte > .punkte:first-child > li:first-child { padding-top: 0; border-top: 0; }
+.aufgabe > details[open] { flex: 1 0 100%; }
+.ueberfaellig { color: var(--farbe-warnung); font-weight: 600; }
+
+textarea { width: 100%; padding: 0.75rem 0.875rem; border: 1px solid var(--farbe-eingabe-rahmen); border-radius: 10px; background: var(--farbe-flaeche); color: inherit; font: inherit; resize: vertical; }
+.angaben dd { font-size: 1.125rem; }
+.notiz { white-space: pre-line; overflow-wrap: anywhere; }
+.loeschen { margin-top: 1rem; border-top: 1px solid var(--farbe-rahmen); }
+.loeschen p { margin-bottom: 0.75rem; }
+fieldset legend { margin-bottom: 0.35rem; }
+
+.vorschlaege { columns: 22rem 3; column-gap: 1.5rem; }
+.vorschlaege .karte { margin-bottom: 1.125rem; break-inside: avoid; }
+.vorschlag-datum { padding: 0 0 0.75rem 2.225rem; }
+
+.dazu { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; margin-bottom: 0.5rem; }
+.dazu .knopf { min-height: 3rem; }
+.artikelliste, .zuletzt { margin: 0; padding: 0; list-style: none; }
+.artikelliste li + li { border-top: 1px solid var(--farbe-rahmen); }
+.artikel { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 3.25rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.zuletzt { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.zuletzt .knopf { font-weight: 500; text-align: left; overflow-wrap: anywhere; }
+#artikelliste h3 { margin-top: 1.5rem; font-size: 1.0625rem; font-weight: 600; }
+
+@media (max-width: 640px) {
+  .reiter ul { flex-wrap: nowrap; }
+  .reiter li { flex: 1 1 auto; }
+  .reiter a { justify-content: center; padding: 0 0.5rem; }
+}
