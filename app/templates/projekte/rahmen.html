@@ -8,7 +8,7 @@
 {% block zurueck %}{% endblock %}
 <div class="kopfzeile haushalt-kopf"><h1>{% block ueberschrift %}Projekte{% endblock %}</h1>{% block neben %}{% endblock %}</div>
 {% block reiter %}<nav class="reiter unterseiten" aria-label="Projekte"><ul>
-  {% for k, n, ziel in (("projekte", "Projekte", ""), ("steuer", "Steuer", "/steuer")) %}<li><a href="/projekte{{ ziel }}"{% if k == reiter %} aria-current="page"{% endif %}>{{ n }}</a></li>
+  {% for k, n, ziel in (("projekte", "Projekte", ""), ("plan", "Plan", "/plan"), ("steuer", "Steuer", "/steuer")) %}<li><a href="/projekte{{ ziel }}"{% if k == reiter %} aria-current="page"{% endif %}>{{ n }}</a></li>
   {% endfor %}
 </ul></nav>{% endblock %}
 {% block seite %}{% endblock %}

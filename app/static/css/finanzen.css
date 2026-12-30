@@ -44,6 +44,14 @@ form:has(input[name="art"][value="einnahme"]:checked) .nur-ausgabe { display: no
 .weg > summary { font-weight: 500; }
 .export { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.5rem; }
 
+/* Ein Ziel zu einem Vorhaben hat keine eigenen Beträge */
+.nur-projekt { display: none; }
+form:has(select[name="projekt"] option[value=""]:not(:checked)) .nur-projekt { display: block; }
+form:has(select[name="projekt"] option[value=""]:not(:checked)) .nur-eigenes { display: none; }
+.plan-verweis { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; }
+.plan-verweis > p { flex: 1 1 18rem; }
+.punkte .text .ziel-link { display: inline; }
+
 /* Budget */
 .blaettern { display: flex; gap: 0.5rem; }
 .toepfe { display: grid; gap: 0.875rem; margin: 1rem 0; padding: 0; list-style: none; }
@@ -81,7 +89,7 @@ form:has(input[name="art"][value="einnahme"]:checked) .nur-ausgabe { display: no
 .zahlen th:first-child { padding-left: 0; font-weight: 500; text-align: left; }
 
 @media (max-width: 40rem) {
-  /* Alle sechs Seiten auf einen Blick, ohne seitliches Schieben */
+  /* Alle Seiten auf einen Blick, ohne seitliches Schieben */
   .reiter ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.375rem; }
   .reiter a { justify-content: center; padding: 0 0.25rem; background: var(--farbe-flaeche); }
   .grosse-zahl { font-size: 2rem; }

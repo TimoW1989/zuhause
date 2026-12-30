@@ -21,6 +21,7 @@ from app.web import angemeldet, render, sicheres_ziel
 
 PAUSE_S = 15 * 60
 FELD = "finanz_passwort"
+PLAN = "/projekte/plan?teil=jahre"  # zeigt Konten und Rücklage, sobald aufgeschlossen ist
 ZU_OFT = "Zu viele Fehlversuche. Bitte in einer Minute noch einmal versuchen."
 
 
@@ -47,6 +48,19 @@ def _offen(request: Request) -> bool:
         return True
     zuletzt = request.session.get("finanzen")
     return isinstance(zuletzt, int) and 0 <= time.time() - zuletzt < PAUSE_S
+
+
+def einsehen(request: Request) -> str:
+    """Für Seiten, die auch ohne die Finanzen brauchbar sind: „aus“, „zu“ oder „offen“."""
+    state = request.app.state
+    with state.db.lesen() as con:
+        if "finanzen" not in einstellungen.aktive_bereiche(con, state.bereiche):
+            return "aus"
+        request.state.nachfrage = nachfrage(con)
+    if not _offen(request):
+        return "zu"
+    request.session["finanzen"] = int(time.time())
+    return "offen"
 
 
 def aufschliessen(request: Request, p: Person, passwort: str) -> str:
@@ -101,14 +115,19 @@ def _seite(request: Request, ziel: str, weiter: str = "", felder=(), datei=False
     )
 
 
+def entsperren_fuer(pfad: str) -> str:
+    return f"/finanzen/entsperren?weiter={quote(pfad)}"
+
+
 async def nachfragen(request: Request, exc: Gesperrt) -> Response:
     pfad = request.url.path
     if request.headers.get("hx-request"):
-        return Response(status_code=401, headers={"HX-Redirect": "/finanzen"})
+        ziel = "/finanzen" if pfad.startswith("/finanzen") else entsperren_fuer(PLAN)
+        return Response(status_code=401, headers={"HX-Redirect": ziel})
     if request.method != "POST":
         if request.url.query:
             pfad += f"?{request.url.query}"
-        return RedirectResponse(f"/finanzen/entsperren?weiter={quote(pfad)}", status_code=303)
+        return RedirectResponse(entsperren_fuer(pfad), status_code=303)
     if exc.datei:
         return _seite(request, "/finanzen/entsperren", "/finanzen/import", datei=True)
     return _seite(request, pfad, felder=exc.felder, fehler=exc.fehler)
@@ -119,7 +138,8 @@ router = APIRouter()
 
 def _ziel(weiter: str) -> str:
     ziel = sicheres_ziel(weiter)
-    return ziel if ziel.startswith("/finanzen") and "/entsperren" not in ziel else "/finanzen"
+    erlaubt = ziel.startswith(("/finanzen", "/projekte/plan")) and "/entsperren" not in ziel
+    return ziel if erlaubt else "/finanzen"
 
 
 @router.get("/finanzen/entsperren")

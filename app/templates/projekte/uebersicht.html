@@ -8,6 +8,7 @@
   <details{% if not gruppen.values() | sum(start=[]) %} open{% endif %}><summary>Mit fertigen Schritten beginnen</summary>
     {{ g.vorlagen_knoepfe(vorlagen, "/projekte") }}</details>
 </section>
+{% if gruppen.idee or gruppen.geplant or gruppen.laeuft %}<p><a class="knopf" href="/projekte/plan">{{ symbol("kalender") }}Was zuerst, und reicht das Geld?</a></p>{% endif %}
 {% if not gruppen.values() | sum(start=[]) %}<p class="leise">Für eine Idee reicht der Name. Schritte, Angebote und Kosten kommen dazu, wenn es ernst wird.</p>{% endif %}
 {% if gruppen.laeuft %}<section aria-labelledby="t-laeuft"><h2 class="gruppe" id="t-laeuft">Läuft gerade</h2>
   <div class="zwei">{% for x in gruppen.laeuft %}<article class="karte laufend">
@@ -18,10 +19,12 @@
   </article>{% endfor %}</div></section>{% endif %}
 <div class="zwei">
 {% if gruppen.geplant %}<section class="karte" aria-labelledby="t-geplant"><h2 id="t-geplant">Geplant</h2>
-  <ul class="punkte">{% for x in gruppen.geplant %}<li><span class="text"><a href="/projekte/{{ x.p.id }}">{{ x.p.name }}</a><span class="leise klein">{{ [x.p.wunsch, x.angebote ~ (" Angebot" if x.angebote == 1 else " Angebote") if x.angebote, stand(x)] | select | join(" · ") }}</span></span></li>{% endfor %}</ul></section>{% endif %}
+  <ul class="punkte">{% for x in gruppen.geplant %}<li><span class="text"><a href="/projekte/{{ x.p.id }}">{{ x.p.name }}</a><span class="leise klein">{{ [x.p.jahr | string if x.p.jahr, x.p.wunsch, x.angebote ~ (" Angebot" if x.angebote == 1 else " Angebote") if x.angebote, stand(x)] | select | join(" · ") }}</span></span></li>{% endfor %}</ul></section>{% endif %}
 {% if gruppen.idee %}<section class="karte" aria-labelledby="t-ideen"><h2 id="t-ideen">Ideen</h2>
   <ul class="ideen">{% for x in gruppen.idee %}<li><a href="/projekte/{{ x.p.id }}">{{ x.p.name }}{% if x.p.wunsch %}<span class="leise klein">{{ x.p.wunsch }}</span>{% endif %}</a></li>{% endfor %}</ul></section>{% endif %}
 </div>
+{% if gruppen.verworfen %}<details class="karte fertige"><summary>Verworfen ({{ gruppen.verworfen | length }})</summary>
+  <ul class="punkte">{% for x in gruppen.verworfen %}<li><span class="text"><a href="/projekte/{{ x.p.id }}">{{ x.p.name }}</a><span class="leise klein">verworfen am {{ datum(x.p.verworfen) }}</span></span></li>{% endfor %}</ul></details>{% endif %}
 {% if gruppen.fertig %}<details class="karte fertige"><summary>Fertig ({{ gruppen.fertig | length }})</summary>
   <ul class="punkte">{% for x in gruppen.fertig %}<li><span class="text"><a href="/projekte/{{ x.p.id }}">{{ x.p.name }}</a><span class="leise klein">fertig seit {{ datum(x.p.abschluss) }}{% if x.p.gewaehr and x.p.gewaehr >= heute %} · Gewährleistung bis {{ datum(x.p.gewaehr) }}{% endif %}</span></span></li>{% endfor %}</ul></details>{% endif %}
 {% endblock %}

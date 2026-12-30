@@ -239,3 +239,7 @@ def test_grosse_und_boesartige_seiten_kosten_kaum_zeit():
 def test_kaputtes_html():
     s = rs.zerlegen("<p title='a > b'>eins</p><p x=\"offen>zwei</p>< 200 Grad<br/>drei <b")
     assert s.text == "eins\nzwei\n< 200 Grad\ndrei"
+
+
+def test_verrutschtes_komma_in_der_menge():
+    assert rs.zutatenzeilen(["2 ,5 Liter Brühe", "1 Ei"]) == ["2,5 Liter Brühe", "1 Ei"]

@@ -1,0 +1,15 @@
+{% extends "projekte/rahmen.html" %}
+{% block titel %}Vorschlag{% endblock %}
+{% block zurueck %}<p><a class="zurueck" href="/projekte/plan?teil=jahre">Zurück zum Investitionsplan</a></p>{% endblock %}
+{% block ueberschrift %}Vorschlag nach eurer Reihenfolge{% endblock %}
+{% block reiter %}{% endblock %}
+{% block seite %}
+<section class="karte">
+  <p>Der Reihe nach kommt jedes Vorhaben in das früheste Jahr ab seinem Wunschjahr, in dem es auch im teuren Fall bezahlt ist. Was läuft, bleibt stehen.</p>
+  {% if not urteil %}<p class="abstand">Dafür fehlen noch Konten oder Einnahmen. <a href="/projekte/plan?teil=jahre">Zum Plan</a></p>
+  {% elif liste %}<ul class="punkte abstand">{% for v, von, nach in liste %}<li><span class="text"><span>{{ v.name }}</span><span class="leise klein">{% if nach %}von {{ von }} nach {{ nach }}{% else %}passt bis {{ letztes }} nicht aus Erspartem und bleibt in {{ von }}. Auswege: günstiger, finanzieren oder ohne Jahr parken.{% endif %}</span></span></li>{% endfor %}</ul>
+  <div class="knopfleiste abstand">{% if liste | selectattr(2) | list %}<form method="post" action="/projekte/plan/vorschlag"><button class="knopf knopf-haupt" type="submit">Übernehmen</button></form>{% endif %}<a class="knopf" href="/projekte/plan?teil=jahre">Abbrechen</a></div>
+  {% elif eng %}<p class="meldung abstand">Durch Verschieben wird es nicht besser. Eng ist es {{ eng | join(", ") }} auch ohne die verschiebbaren Vorhaben.</p>
+  {% else %}<p class="meldung abstand">Alles passt schon im gewünschten Jahr.</p>{% endif %}
+</section>
+{% endblock %}

@@ -1,8 +1,17 @@
 {% extends "finanzen/rahmen.html" %}
 {% import "teile/makros.html" as m %}
 {% import "finanzen/makros.html" as g %}
+{% import "projekte/plan_makros.html" as t %}
 {% block teil %}
 <div class="knopfleiste"><a class="knopf knopf-haupt" href="/finanzen/ziele/neu">Sparziel anlegen</a></div>
+{% if aus_plan %}<section class="karte" aria-labelledby="t-plan"><h2 id="t-plan">Aus dem Investitionsplan</h2>
+  <p class="leise">Betrag und Jahr gehören dem Projekt. Alle Vorhaben teilen sich das freie Geld in eurer Reihenfolge.</p>
+  <ul class="punkte">{% for x in aus_plan %}{% set v = x.v %}<li class="umbruch"><span class="text"><a href="/projekte/{{ v.id }}">{{ v.name }}</a>
+    <span class="leise klein">{% if v.stand in ("fertig", "verworfen") %}{{ v.stand }}{% else %}{{ "bis " ~ x.jahr if x.jahr else "ohne Jahr" }}, {% if v.unbekannt and not v.verplant %}Kosten fehlen noch{% else %}noch {{ spanne(netto(v, heute)) }}{% if v.foerderung_offen %} nach {{ v.foerderung | euro_rund }} Förderung{% endif %}{% endif %}{% endif %}</span>
+    {% for z in x.ziele %}<span class="klein">Sparziel <a class="ziel-link" href="/finanzen/ziele/{{ z.id }}">{{ z.name }}</a>{% if z.notiz %}: {{ z.notiz }}{% endif %}</span>{% endfor %}</span>
+    {% if urteil and x.j %}{{ t.marke(x.j.stand, x.jahr ~ " ") }}{% endif %}</li>{% endfor %}</ul>
+  <p class="abstand"><a class="knopf" href="/projekte/plan?teil=jahre">Zum Investitionsplan</a></p></section>{% endif %}
+{% if ausgeschaltet %}<section class="karte"><h2>Zu ausgeschalteten Projekten</h2><ul class="punkte">{% for z, name in ausgeschaltet %}<li><span class="text"><a href="/finanzen/ziele/{{ z.id }}">{{ z.name }}</a><span class="leise klein">gehört zu „{{ name }}“, der Bereich Projekte ist ausgeschaltet</span></span></li>{% endfor %}</ul></section>{% endif %}
 {% if not aussichten %}<section class="karte"><p>Wofür spart ihr? Mit Betrag und Datum steht hier, was ihr dafür im Monat zurücklegen müsst und ob das reicht.</p></section>
 {% else %}
 <section class="karte" aria-labelledby="t-reicht">

@@ -311,6 +311,37 @@ MIGRATIONEN = (
         zuletzt TEXT NOT NULL DEFAULT ''
     );
     """,
+    # Investitionsplan. Kosten, Förderung und Termine gehören dem Projekt, Finanzen liest sie nur.
+    # `…_zeit`: wann eingetragen, UTC; entscheidet am selben Tag, was der Kontostand schon enthält
+    """
+    ALTER TABLE projekte_projekt ADD COLUMN reihe INTEGER NOT NULL DEFAULT 0;
+    UPDATE projekte_projekt SET reihe = id;
+    ALTER TABLE projekte_projekt ADD COLUMN dringend TEXT NOT NULL DEFAULT 'kann'
+        CHECK (dringend IN ('muss', 'soll', 'kann'));
+    ALTER TABLE projekte_projekt ADD COLUMN jahr INTEGER;  -- leer: noch nicht eingeplant
+    ALTER TABLE projekte_projekt ADD COLUMN kosten_von INTEGER;  -- leer: das Budget gilt
+    ALTER TABLE projekte_projekt ADD COLUMN kosten_bis INTEGER;
+    ALTER TABLE projekte_projekt ADD COLUMN foerderung INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE projekte_projekt ADD COLUMN foerderung_am TEXT;  -- erwartete Auszahlung
+    ALTER TABLE projekte_projekt ADD COLUMN foerderung_da TEXT;  -- ist auf dem Konto seit
+    ALTER TABLE projekte_projekt ADD COLUMN foerderung_zeit TEXT NOT NULL DEFAULT '';
+    ALTER TABLE projekte_projekt ADD COLUMN fin_betrag INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE projekte_projekt ADD COLUMN fin_jahre INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE projekte_projekt ADD COLUMN fin_zins INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE projekte_projekt ADD COLUMN fin_da TEXT;  -- ausgezahlt am
+    ALTER TABLE projekte_projekt ADD COLUMN fin_zeit TEXT NOT NULL DEFAULT '';
+    ALTER TABLE projekte_projekt ADD COLUMN verworfen TEXT;
+    ALTER TABLE projekte_rechnung ADD COLUMN was TEXT NOT NULL DEFAULT '';
+    ALTER TABLE projekte_rechnung ADD COLUMN faellig TEXT;
+    ALTER TABLE projekte_rechnung ADD COLUMN geplant INTEGER NOT NULL DEFAULT 0;  -- ohne Rechnung
+    ALTER TABLE projekte_rechnung ADD COLUMN bezahlt_zeit TEXT NOT NULL DEFAULT '';
+    ALTER TABLE finanz_konto ADD COLUMN zaehlt INTEGER NOT NULL DEFAULT 0;  -- für Vorhaben
+    ALTER TABLE finanz_kontostand ADD COLUMN zeit TEXT NOT NULL DEFAULT '';
+    ALTER TABLE finanz_ziel
+        ADD COLUMN projekt_id INTEGER REFERENCES projekte_projekt (id) ON DELETE CASCADE;
+    ALTER TABLE finanz_kredit
+        ADD COLUMN projekt_id INTEGER REFERENCES projekte_projekt (id) ON DELETE SET NULL;
+    """,
     # Essen
     """
     CREATE TABLE essen_rezept (

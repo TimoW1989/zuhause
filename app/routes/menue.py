@@ -32,6 +32,7 @@ UNTERSEITEN = {
         ("Sparziele", "/finanzen/ziele", "stern"),
         ("Kredit", "/finanzen/kredit", "haus"),
         ("Vermögen", "/finanzen/vermoegen", "puls"),
+        ("Vorhaben", "/finanzen/vorhaben", "werkzeug"),
     ),
     "dokumente": (
         ("Alle Dokumente", "/dokumente", "tabelle"),
@@ -41,6 +42,7 @@ UNTERSEITEN = {
     ),
     "projekte": (
         ("Alle Projekte", "/projekte", "werkzeug"),
+        ("Investitionsplan", "/projekte/plan", "kalender"),
         ("Steuer", "/projekte/steuer", "euro"),
     ),
     "lernen": (

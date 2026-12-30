@@ -7,10 +7,12 @@
 {% block seite %}
 <section class="karte"><form class="formular" method="post" action="/projekte/{{ 'rechnungen/' ~ x.id if x else p.id ~ '/rechnungen/neu' }}">
   {{ m.fehlermeldung(fehler) }}
+  {% if geplante %}<div class="feld"><label for="zu">Gehört zu</label><select id="zu" name="zu" aria-describedby="zu-hilfe"><option value="">keiner geplanten Zahlung</option>{% for r in geplante %}<option value="{{ r.id }}"{% if werte.zu == r.id | string %} selected{% endif %}>{{ r.was }}, {{ r.firma }}, {{ euro(r.betrag) }}</option>{% endfor %}</select><p class="leise klein" id="zu-hilfe">Die Rechnung ersetzt dann die geplante Zahlung, sonst zählen beide.</p></div>{% endif %}
   {{ f.text("firma", "Firma oder Laden", werte.firma or "", pflicht=true) }}
   {{ g.geld("betrag", "Betrag", werte.betrag or "") }}
   <div class="paar">{{ f.text("datum", "Rechnung vom", werte.datum or "", art="date", pflicht=true) }}{{ f.text("bezahlt", "Bezahlt am", werte.bezahlt or "", art="date") }}</div>
   <p class="leise klein">Noch nicht bezahlt? Das Feld einfach leer lassen.</p>
+  {{ f.text("faellig", "Zahlen bis", werte.faellig or "", art="date", hilfe="Eine Woche vorher kommt eine Erinnerung.") }}
   {{ g.geld("lohn", "Davon Lohn", werte.lohn or "", "Für die Steuer: Arbeit, Fahrt und Maschinen mit Mehrwertsteuer, ohne Material. Steht auf der Rechnung.", pflicht=false) }}
   {{ g.haken("ueberweisung", "Per Überweisung", werte.ueberweisung == "1", "Bar bezahlter Lohn zählt nicht für die Steuer.") }}
   {{ f.text("link", "Link", werte.link or "", laenge=500, hilfe="Zum Beispiel zum Dokument") }}

@@ -344,6 +344,7 @@ def zutatenzeilen(wert) -> list[str]:
         teile = klartext(x).splitlines()
         # Ein einzelner Eintrag, ein Text: Zeilenumbrüche darin sind nur Gestaltung
         out += teile if isinstance(wert, str) else [" ".join(teile)]
+    out = [re.sub(r"^(\d+) ,(\d)", r"\1,\2", z) for z in out]  # „2 ,5 Liter“ kommt vor
     return [z for z in (z[:ZEILE_MAX].strip() for z in out) if z][:ZUTATEN_MAX]
 
 
