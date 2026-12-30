@@ -1483,3 +1483,23 @@ def test_kann_warten_auf_den_seiten(an):
     assert "Ccc" not in an.get("/teile/anstehend").text
     an.post("/haushalt/budget", data={"budget": "0"})
     assert "Ccc" in an.get("/teile/anstehend").text
+
+
+def test_neuer_bereich_beim_anlegen_der_aufgabe(an):
+    daten = {"name": "Futter bestellen", "faellig": "", "neuer_bereich": "Aquarium"}
+    r = an.post("/haushalt/neu", data=daten)
+    seite = an.get(r.headers["location"]).text
+    assert "Aquarium</h1>" in seite and "Futter bestellen" in seite
+    an.post("/haushalt/neu", data=daten | {"name": "Wasser wechseln", "neuer_bereich": "aquarium"})
+    r = an.post("/haushalt/neu", data=daten | {"name": "", "neuer_bereich": "Dachboden"})
+    assert r.status_code == 422 and 'value="Dachboden"' in r.text
+    with an.app.state.db.lesen() as con:
+        assert [b.name for b in haushalt.bereiche(con)] == ["Aquarium"]
+        assert len({a.bereich_id for a in haushalt.aufgaben(con)}) == 1
+
+
+def test_wort_des_bereichs_folgt_dem_dringendsten(con):
+    b = haushalt.Bereich(1, "Garten", "blatt", 1)
+    assert haushalt.Stand(b, 3, 0, 1, None, 60, False).zustand[1] == "jetzt dran"
+    assert haushalt.Stand(b, 3, 0, 0, None, 60, False).zustand[1] == "in Ordnung"
+    assert haushalt.Stand(b, 1, 0, 1, None, None, False).zustand[1] == ""

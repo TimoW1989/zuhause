@@ -234,7 +234,9 @@ class Stand:
 
     @property
     def zustand(self) -> tuple[str, str]:
-        return zustand(self.frische)
+        """Das Wort folgt dem Dringendsten: Was heute dran ist, geht im Mittel nicht unter."""
+        dran = self.frische is not None and (self.liegt or self.dran)
+        return zustand(0 if dran else self.frische)
 
 
 @dataclass(frozen=True)
@@ -729,7 +731,7 @@ def bereich_entfernen(con: sqlite3.Connection, bid: int) -> None:
     con.execute("DELETE FROM haushalt_bereich WHERE id = ?", (bid,))
 
 
-def _bereich_zu(con: sqlite3.Connection, name: str) -> int:
+def bereich_zu(con: sqlite3.Connection, name: str) -> int:
     """Der Bereich mit diesem Namen. Fehlt er, entsteht er."""
     for b in bereiche(con):
         if b.name.casefold() == name.casefold():
@@ -813,7 +815,7 @@ def einsortieren(con: sqlite3.Connection) -> int:
     passend = einsortierbar(con)
     for aid, name in passend.items():
         con.execute(
-            "UPDATE haushalt_aufgabe SET bereich_id = ? WHERE id = ?", (_bereich_zu(con, name), aid)
+            "UPDATE haushalt_aufgabe SET bereich_id = ? WHERE id = ?", (bereich_zu(con, name), aid)
         )
     return len(passend)
 
@@ -1429,7 +1431,7 @@ def vorschlaege_uebernehmen(
             kurz, lang = kurz + haeufig, lang + (not haeufig)
         faellig = termine.get(v.kennung) or _erster_termin(v, nr, heute)
         wer = f"wechsel-{leute[i % len(leute)]}" if wechsel else "egal"
-        bid = _bereich_zu(con, v.gruppe)  # der passende Bereich entsteht von selbst
+        bid = bereich_zu(con, v.gruppe)  # der passende Bereich entsteht von selbst
         _aus_vorschlag(con, v, faellig, wer, bid, heute, auto if v.gruppe == AUTO else None)
     return len(gewaehlt)
 

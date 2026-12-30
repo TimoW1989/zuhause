@@ -535,12 +535,14 @@ def _speichern(request: Request, aid: int | None, w: dict):
     db = request.app.state.db
     try:
         with db.schreiben() as con:
-            h.aufgabe_speichern(con, _aufgabe(con, aid) if aid else None, w)
+            a, dazu = _aufgabe(con, aid) if aid else None, w.get("neuer_bereich", "").strip()
+            gewaehlt = {"bereich": str(h.bereich_zu(con, dazu))} if dazu else {}
+            h.aufgabe_speichern(con, a, w | gewaehlt)
     except EingabeFehler as f:
         with db.lesen() as con:
             return _aufgabe_seite(request, con, h.aufgabe(con, aid) if aid else None, w, str(f))
     hinweis(request, "Aufgabe gespeichert.")
-    gid, bid = w.get("geraet", ""), w.get("bereich", "")
+    gid, bid = w.get("geraet", ""), (w | gewaehlt).get("bereich", "")
     if aid is None and (gid or bid):  # zurück dorthin, wo sie angelegt wurde
         return _zu(f"/haushalt/geraete/{gid}" if gid else f"/haushalt/bereiche/{bid}")
     return _zu("/haushalt")

@@ -8,6 +8,7 @@
   {{ f.text("name", "Was ist zu tun?", werte.name, pflicht=true) }}
   <div class="paar">{{ f.auswahl("bereich", "Bereich", bereiche, werte.bereich or "") }}
   {{ f.text("faellig", "Fällig am", werte.faellig, art="date", hilfe="Leer: ohne Termin") }}</div>
+  <details{% if werte.neuer_bereich %} open{% endif %}><summary>Neuer Bereich</summary>{{ f.text("neuer_bereich", "Name des neuen Bereichs", werte.neuer_bereich or "", hilfe="Entsteht beim Speichern und gilt statt der Auswahl.") }}</details>
   <fieldset><legend>Wiederholen alle</legend>
     <div class="paar"><input name="anzahl" aria-label="Anzahl" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" placeholder="1" value="{{ werte.anzahl or '' }}">
     <select name="einheit" aria-label="Zeitraum"><option value="">einmalig</option>{% for k, e in einheiten.items() %}<option value="{{ k }}"{% if k == werte.einheit %} selected{% endif %}>{{ e[2] }}</option>{% endfor %}</select></div></fieldset>
