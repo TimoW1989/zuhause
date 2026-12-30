@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -10,7 +11,8 @@ from app import personen
 from app.config import Settings
 from app.dienste import fremdseite
 from app.main import create_app
-from tests.attrappen import HA, IMMICH, TOKEN, Attrappen
+from tests.attrappen import HA, IMMICH, OPENROUTER, TOKEN, Attrappen, quellen_bereitstellen
+from tests.lernhilfe import MONTAG, modell_verbinden
 
 sys.path.append(str(Path(__file__).parent))  # für den Baustein „beispiel“
 
@@ -87,3 +89,40 @@ def verbinden(c: TestClient) -> None:
 def verbunden(c):
     verbinden(c)
     return c
+
+
+# --- Lernen ------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def uhr(monkeypatch):
+    zeit = {"jetzt": MONTAG}
+
+    def jetzt():
+        zeit["jetzt"] += timedelta(seconds=1)
+        return zeit["jetzt"]
+
+    monkeypatch.setattr("app.routes.lernen._jetzt", jetzt)
+    return zeit
+
+
+@pytest.fixture
+def an(c, uhr):
+    c.post("/einstellungen/bereiche", data={"bereich": ["lernen"]})
+    return c
+
+
+@pytest.fixture
+def modell(an, attrappen):
+    assert modell_verbinden(an).status_code == 303
+    attrappen.aufrufe.clear()
+    return an
+
+
+@pytest.fixture
+def router(an, attrappen):
+    """Mit OpenRouter verbunden, die Quellen aus SAMMLUNG sind erreichbar."""
+    assert modell_verbinden(an, OPENROUTER).status_code == 303
+    quellen_bereitstellen(attrappen)
+    attrappen.aufrufe.clear()
+    return an

@@ -1,109 +1,64 @@
-"""Lernen: Abstände, die Einheit für heute, Themen und das Sprachmodell."""
+"""Lernen: Themen, Lernkarte, Lektionen, Projekt, Prüfung, zu zweit, und das Sprachmodell."""
 
 import json
 import threading
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import httpx
 import pytest
 
-from app import einstellungen, lernauftrag, lernen
-from app.config import TZ
+from app import einstellungen, ki, lernauftrag, lernen, lernkarten, lernplan, woche
 from app.dienste import sprachmodell
 from app.dienste.abruf import DienstFehler
 from app.einstellungen import Verbindung
 from tests.attrappen import LEKTION, LERNPLAN, MODELL, TOKEN, Attrappen
 from tests.conftest import SCHLUESSEL, anmelden
-
-MONTAG = datetime(2026, 12, 28, 7, tzinfo=TZ)
-
-
-@pytest.fixture
-def uhr(monkeypatch):
-    zeit = {"jetzt": MONTAG}
-
-    def jetzt():
-        zeit["jetzt"] += timedelta(seconds=1)
-        return zeit["jetzt"]
-
-    monkeypatch.setattr("app.routes.lernen._jetzt", jetzt)
-    return zeit
+from tests.lernhilfe import (
+    ASTRO,
+    ausfuehren,
+    bewerten,
+    fragen,
+    heute,
+    lesen,
+    modell_verbinden,
+    stapel,
+    thema,
+    warten,
+)
 
 
-@pytest.fixture
-def an(c, uhr):
-    c.post("/einstellungen/bereiche", data={"bereich": ["lernen"]})
-    return c
+def _weg(c, person=1, tid=1):
+    return lesen(c, lambda con: lernen.weg(con, person, lernen.thema(con, person, tid)))
 
 
-def _modell_verbinden(c, **anders):
-    daten = {"adresse": MODELL, "schluessel": TOKEN, "modell": "beispiel/klein", **anders}
-    return c.post("/einstellungen/verbindungen/sprachmodell", data=daten)
+def _fertig(c, lid, urteil="sitzt"):
+    return c.post(f"/lernen/lektion/{lid}/fertig", data={"urteil": urteil})
 
 
-@pytest.fixture
-def modell(an, attrappen):
-    assert _modell_verbinden(an).status_code == 303
-    attrappen.aufrufe.clear()
-    return an
-
-
-def _warten():
-    """Bis alle Aufträge fertig sind; ein Plan zieht die erste Lektion nach."""
-    while faeden := [t for t in threading.enumerate() if t.name == "lernauftrag"]:
-        for t in faeden:
-            t.join(10)
-            assert not t.is_alive()
-
-
-def _lesen(c, f, *args):
-    with c.app.state.db.lesen() as con:
-        return f(con, *args)
-
-
-def _heute(c, uhr, person=1):
-    return _lesen(c, lernen.heute, person, uhr["jetzt"].date())
-
-
-def _bewerten(c, kid, note):
-    assert c.post(f"/lernen/karte/{kid}/note", data={"note": note}).status_code == 303
-
-
-def _karten(c, n, tid=1):
-    for i in range(n):
-        r = c.post(f"/lernen/themen/{tid}/karte", data={"frage": f"Frage {i}", "antwort": "A"})
-        assert r.status_code == 303
-
-
-def _thema(c, **anders):
-    daten = {"name": "Brot", "ziel": "Gutes Brot backen", "vorwissen": "neu", **anders}
-    r = c.post("/lernen/themen", data=daten)
-    _warten()
+def _erzeugen(c, art="plan", **mehr):
+    r = c.post("/lernen/themen/1/erzeugen", data={"art": art} | mehr)
+    warten()
     return r
 
 
-# --- Rechnung ----------------------------------------------------------------------------------
-
-
-def test_abstaende_wachsen_und_fallen_zurueck():
-    stufe, tage = 0, []
-    for _ in range(9):
-        stufe = lernen.neue_stufe(stufe, "gewusst")
-        tage.append(lernen.ABSTAENDE[stufe])
-    assert tage == [1, 3, 7, 16, 35, 90, 180, 180, 180]
-    assert [lernen.neue_stufe(s, "ging") for s in (0, 1, 5)] == [1, 1, 4]
-    assert lernen.neue_stufe(6, "nochmal") == 0
+# --- Startpläne und Text -----------------------------------------------------------------------
 
 
 def test_startplaene_sind_vollstaendig():
-    assert set(lernen.PLAENE) == {"linux", "astrofotografie"}
-    for p in lernen.PLAENE.values():
-        lektionen = [x for e in p["etappen"] for x in e["lektionen"]]
-        assert len(lektionen) == 6 and p["vorwissen"] in lernen.VORWISSEN
-        for x in lektionen:
+    assert set(lernen.PLAENE) == {"linux", ASTRO}
+    for e in lernen.PLAENE["linux"]["etappen"]:
+        for x in e["lektionen"]:
             assert len(x["titel"]) <= lernen.TITEL_MAX and 2 <= len(x["karten"]) <= 3
             text = lernen.formatiert("\n\n".join(x["inhalt"]))
             assert "**" not in text and "```" not in text
+    p = lernen.PLAENE[ASTRO]
+    # Der mitgelieferte Plan hält dieselben Regeln ein wie einer vom Modell, ohne Verlust
+    kennungen = {q["id"] for q in p["quellen"]}
+    gelesen = lernplan.lesen(p, kennungen)
+    assert gelesen["stufen"] == [{k: s[k] for k in gelesen["stufen"][0]} for s in p["stufen"]]
+    assert len(p["stufen"]) == 5 and {f["stufe"] for f in p["test"]} == {1, 2, 3, 4, 5}
+    for q in p["quellen"]:
+        assert q["befund"] and q["geprueft"] and q["url"].startswith("https://")
 
 
 def test_text_wird_nie_zu_html():
@@ -126,7 +81,7 @@ def test_text_wird_nie_zu_html():
 
 
 def test_ausgeschaltet_und_abgemeldet(c):
-    for pfad in ("/lernen", "/teile/lernen", "/lernen/themen/neu", "/lernen/einstellungen"):
+    for pfad in ("/lernen", "/teile/lernen", "/lernen/themen/neu", "/lernen/karten"):
         assert c.get(pfad).status_code == 404
     assert c.post("/lernen/plan", data={"plan": "linux"}).status_code == 404
     c.cookies.clear()
@@ -138,84 +93,148 @@ def test_eine_einheit_vom_start_bis_zum_naechsten_tag(an, uhr):
     assert "Thema aussuchen" in an.get("/teile/lernen").text
     assert an.post("/lernen/plan", data={"plan": "linux"}).status_code == 303
     an.post("/lernen/plan", data={"plan": "linux"})  # doppelt getippt
-    assert len(_heute(an, uhr).themen) == 1
+    assert len(heute(an, uhr).wege) == 1
     seite = an.get("/lernen").text
     assert "Pfade: wo du bist" in seite and 'href="/lernen/lektion/1"' in seite
     assert "Pfade: wo du bist" in an.get("/teile/lernen").text
     assert "<code>pwd</code>" in an.get("/lernen/lektion/1").text
+    assert "sobald du die Lektion abschließt" in an.get("/lernen/lektion/1?schritt=karten").text
 
-    _bewerten(an, 1, "gewusst")  # vor dem Lesen zählt das nicht
-    assert _heute(an, uhr).fragen == 0
-    an.post("/lernen/lektion/1/gelesen")
-    assert "Fragen zur Lektion, noch 3" in an.get("/lernen").text
-    assert "Noch 3 Fragen zur Lektion" in an.get("/teile/lernen").text
-    for kid, note in ((1, "gewusst"), (2, "ging"), (3, "nochmal")):
-        _bewerten(an, kid, note)
-    h = _heute(an, uhr)
-    assert (h.schritt, h.karte["id"], h.offen) == ("karte", 3, 1)  # „nochmal“ kommt gleich wieder
-    _bewerten(an, 3, "gewusst")
-    assert "Für heute geschafft" in an.get("/lernen").text
-    assert "Eine Karte wiederholt und eine Lektion gelesen" in an.get("/lernen").text
+    _fertig(an, 1)
+    assert "gelernt. 3 Karten sind im Stapel" in an.get("/lernen").text
+    assert "3 Karten" in an.get("/teile/lernen").text
+    for note in (3, 2, 1):
+        bewerten(an, uhr, note)
+    h = heute(an, uhr)
+    assert (h.schritt, h.stapel.offen) == ("karte", 1)  # „Nochmal“ kommt gleich wieder
+    bewerten(an, uhr, 3)
+    seite = an.get("/lernen").text
+    assert (
+        "Für heute geschafft" in seite and "3 Karten wiederholt und eine Lektion gelernt" in seite
+    )
     assert "Für heute geschafft" in an.get("/teile/lernen").text
-    assert _heute(an, uhr).bestand == {"sitzt": 0, "aufbau": 2, "wackelt": 1, "neu": 0}
-    assert "gelesen</span>" in an.get("/lernen/themen/1").text
-
     uhr["jetzt"] += timedelta(days=1)
-    h = _heute(an, uhr)
-    assert (h.schritt, h.offen) == ("karte", 3) and h.lektion[1]["id"] == 2
+    h = heute(an, uhr)
+    assert h.schritt == "karte" and h.weiter[1].nr == 2
 
 
-def test_eine_pause_fuehrt_nicht_zu_einem_berg(an, uhr):
-    _thema(an)
-    _karten(an, 25)
-    for tag in range(3):
-        h = _heute(an, uhr)
-        assert (h.offen, h.warten) == [(10, 15), (10, 5), (5, 0)][tag]
-        while k := _heute(an, uhr).karte:
-            _bewerten(an, k["id"], "gewusst")
-            _bewerten(an, k["id"], "gewusst")  # der zweite Tipp zählt nicht
-        seite = an.get("/lernen").text
-        assert "Karten wiederholt" in seite and ("verteil" in seite) == (tag < 2)
-        # Damit die Karten von heute den Test nicht stören, sind sie erst in Wochen dran
-        with an.app.state.db.schreiben() as con:
-            con.execute("UPDATE lernen_karte SET faellig = '2027-03-01' WHERE stufe > 0")
-        uhr["jetzt"] += timedelta(days=1)
-    assert _heute(an, uhr).schritt == "leer"
-
-
-def test_karte_sitzt_erst_nach_abstand(an, uhr):
-    _thema(an)
-    _karten(an, 1)
-    for _ in range(4):
-        assert _heute(an, uhr).bestand["sitzt"] == 0
-        _bewerten(an, 1, "gewusst")
-        uhr["jetzt"] += timedelta(days=20)
-    assert _heute(an, uhr).bestand["sitzt"] == 1
-    _bewerten(an, 1, "ging")
-    assert _heute(an, uhr).bestand["wackelt"] == 1
-
-
-def test_unbekannte_note_aendert_nichts(an, uhr):
-    _thema(an)
-    _karten(an, 1)
-    _bewerten(an, 1, "erfunden")
-    assert _heute(an, uhr).wiederholt == 0 and "gibt es nicht" in an.get("/lernen").text
+def test_was_wackelt_kommt_morgen_noch_einmal(an, uhr):
+    an.post("/lernen/plan", data={"plan": ASTRO})
+    assert _fertig(an, 2, "").status_code == 303
+    assert "Bitte wählen" in an.get("/lernen/lektion/2").text
+    _fertig(an, 2, "wackelt")
+    assert heute(an, uhr).wackelt == []
+    uhr["jetzt"] += timedelta(days=1)
+    assert heute(an, uhr).schritt == "wackelt" and "Noch einmal ansehen" in an.get("/lernen").text
+    _fertig(an, 2, "wackelt")  # heute noch einmal angesehen, das reicht für heute
+    assert heute(an, uhr).wackelt == []
+    uhr["jetzt"] += timedelta(days=1)
+    _fertig(an, 2)
+    assert _weg(an).lektionen[1].stand == "sitzt" and heute(an, uhr).wackelt == []
 
 
 def test_themen_wechseln_sich_ab_und_pausieren(an, uhr):
     an.post("/lernen/plan", data={"plan": "linux"})
-    an.post("/lernen/plan", data={"plan": "astrofotografie"})
-    assert "Lieber etwas anderes?" in an.get("/lernen").text
-    an.post("/lernen/lektion/1/gelesen")
-    for k in range(1, 4):
-        _bewerten(an, k, "gewusst")
+    an.post("/lernen/plan", data={"plan": ASTRO})
+    _fertig(an, 1)
     uhr["jetzt"] += timedelta(days=1)
-    assert _heute(an, uhr).lektion[0]["vorlage"] == "astrofotografie"
+    assert heute(an, uhr).weiter[0].thema["vorlage"] == ASTRO
     daten = {"name": "Linux", "ziel": "Können", "vorwissen": "grundlagen", "pause": "1"}
     an.post("/lernen/themen/1/bearbeiten", data=daten)
-    h = _heute(an, uhr)
-    assert h.offen == 0 and [t["name"] for t, _ in h.vorschlaege] != ["Linux"]
+    h = heute(an, uhr)
+    assert h.stapel.offen == 0 and [w.thema["name"] for w, _ in h.vorschlaege] != ["Linux"]
     assert "pausiert" in an.get("/lernen").text
+
+
+# --- Lernkarte ---------------------------------------------------------------------------------
+
+
+def test_lernkarte_mit_stufen(an, uhr):
+    an.post("/lernen/plan", data={"plan": ASTRO})
+    seite = an.get("/lernen/themen/1").text
+    w = _weg(an)
+    assert [s.nr for s in w.stufen] == [1, 2, 3, 4, 5]
+    assert "Stufe 1: " in seite and "Stufenprüfung" in seite and "Praxisprojekt" in seite
+    assert "Noch nicht eingestuft" in seite and "station-vorschlag" in seite
+    projekt = next(s for s in w.stationen if s.art == "projekt")
+    seite = an.get(f"/lernen/themen/1?station=projekt-{projekt.nr}").text
+    assert "station-blatt" in seite and f'href="/lernen/projekt/{projekt.nr}"' in seite
+    assert "station-vorschlag" in an.get("/lernen/themen/1?station=unsinn").text
+
+
+def test_projekt_und_pruefung(an, uhr):
+    an.post("/lernen/plan", data={"plan": ASTRO})
+    s = lesen(an, lernen.stufe, 1, 1)
+    alle = [str(i) for i in range(len(s["projekt"]["fertig_wenn"]))]
+    r = an.post(
+        "/lernen/projekt/1", data={"haken": ["0", "99", "x"], "notiz": "Kalt", "was": "fertig"}
+    )
+    assert r.headers["location"] == "/lernen/projekt/1"
+    seite = an.get("/lernen/projekt/1").text
+    assert "sobald alle Punkte abgehakt" in seite and "Kalt" in seite
+    assert lesen(an, lernen.stufe, 1, 1)["haken"] == [0]
+    an.post("/lernen/projekt/1", data={"haken": alle, "notiz": "Kalt", "was": "fertig"})
+    assert "Abgeschlossen am 28.12.2026" in an.get("/lernen/projekt/1").text
+    an.post("/lernen/projekt/1", data={"was": "offen"})
+    s = lesen(an, lernen.stufe, 1, 1)
+    assert s["fertig"] is None and s["notiz"] == "Kalt" and len(s["haken"]) == len(alle)
+
+    fragen_ = {f"f{i}": "ja" for i in range(len(s["pruefung"]))}
+    an.post("/lernen/pruefung/1", data=fragen_ | {"f0": "nein"})
+    assert lesen(an, lernen.stufe, 1, 1)["bestanden"] is None
+    an.post("/lernen/pruefung/1", data={"f0": "ja"})  # nicht alles beantwortet
+    assert lesen(an, lernen.stufe, 1, 1)["bestanden"] is None
+    an.post("/lernen/pruefung/1", data=fragen_)
+    assert "Bestanden am" in an.get("/lernen/pruefung/1").text
+    assert lesen(an, lernen.woche, 1, uhr["jetzt"].date()).stufen == 1
+
+
+def test_vorschlag_der_einstufung():
+    f = [{"richtig": 1, "stufe": n} for n in (1, 2, 3)]
+    assert lernen.vorschlag(f, [1, 1, 1]) == 3
+    assert lernen.vorschlag(f, [1, None, 0]) == 2
+    assert lernen.vorschlag(f, [0, 1, 1]) == 1
+    assert lernen.vorschlag([], []) == 1
+
+
+def test_einstufung_ueberspringt_und_laesst_offen(an, uhr):
+    an.post("/lernen/plan", data={"plan": ASTRO})
+    f = lernen.PLAENE[ASTRO]["test"]
+    pfad = "/lernen/themen/1/einstufung"
+    assert "Frage 1 von 5" in an.get(pfad).text
+    seite = an.get(f"{pfad}?a={f[0]['richtig']}").text
+    assert "Richtig." in seite and "Frage 2 von 5" in seite
+    seite = an.get(f"{pfad}?a={f[0]['richtig']}x").text
+    assert "Kein Problem." in seite and "Richtig ist:" in seite
+    seite = an.get(f"{pfad}?a={f[0]['richtig']}{f[1]['richtig']}xxx&b=1").text
+    assert "Vorschlag: Stufe 3" in seite
+    assert an.get(f"{pfad}?a=²9<b>99999").status_code == 200
+    assert an.post(pfad, data={"ab": "9"}).status_code == 404
+    an.post(pfad, data={"ab": "3"})
+    w = _weg(an)
+    assert w.dran.titel == w.stufen[2].stationen[0].titel and w.stufen[0].uebersprungen
+    assert "übersprungen" in an.get("/lernen/themen/1").text
+    _fertig(an, 1)  # übersprungene Lektionen bleiben offen
+    assert _weg(an).lektionen[0].stand == "sitzt"
+
+
+def test_quellen_filtern_und_aussortieren(an):
+    an.post("/lernen/plan", data={"plan": ASTRO})
+    pfad = "/lernen/themen/1/quellen"
+    alle = lesen(an, lernen.quellen, 1)
+    buecher = [q for q in alle if q["art"] == "buch"]
+    assert f"{len(alle)} von {len(alle)} Quellen" in an.get(pfad).text
+    assert f"{len(buecher)} von {len(alle)} Quellen" in an.get(f"{pfad}?art=buch").text
+    q = lesen(an, lernen.quellen, 1, 1)[0]
+    assert q["titel"] in an.get("/lernen/lektion/1").text.replace("&#39;", "'").replace(
+        "&amp;", "&"
+    )
+    an.post(f"{pfad}/{q['id']}", data={"raus": "1", "zurueck": "//boese.example"})
+    assert q["id"] not in [x["id"] for x in lesen(an, lernen.quellen, 1, 1)]
+    assert "Aussortiert" in an.get(pfad).text
+    an.post(f"{pfad}/{q['id']}", data={"raus": ""})
+    assert "Aussortiert" not in an.get(pfad).text
+    assert an.post(f"{pfad}/999", data={"raus": "1"}).status_code == 404
 
 
 # --- Selbst anlegen ----------------------------------------------------------------------------
@@ -223,26 +242,34 @@ def test_themen_wechseln_sich_ab_und_pausieren(an, uhr):
 
 def test_ohne_sprachmodell(an, uhr):
     assert "legst du danach selbst an" in an.get("/lernen/themen/neu").text
-    assert _thema(an, erzeugen="1").headers["location"] == "/lernen/themen/1"
-    assert "Noch keine Lektionen" in an.get("/lernen/themen/1").text
     r = an.post(
-        "/lernen/themen/1/lektion", data={"titel": "Artikel", "link": "https://brot.example/a"}
+        "/lernen/themen", data={"name": "B", "ziel": "B", "vorwissen": "neu", "wie": "starten"}
     )
+    assert r.status_code == 422 and "kein Sprachmodell verbunden" in r.text
+    assert thema(an).headers["location"] == "/lernen/themen/1"
+    assert "Noch keine Lektionen" in an.get("/lernen/themen/1").text
+    daten = {"titel": "Artikel", "link": "https://brot.example/a", "uebung": "Backe **eins**."}
+    r = an.post("/lernen/themen/1/lektion", data=daten)
     assert 'href="https://brot.example/a"' in an.get(r.headers["location"]).text
     an.post("/lernen/themen/1/karte", data={"frage": "Wie?", "antwort": "So.", "lektion": 1})
-    assert _heute(an, uhr).schritt == "lektion"
-    an.post("/lernen/lektion/1/gelesen")
-    assert _heute(an, uhr).frage["frage"] == "Wie?"
-    _bewerten(an, 1, "gewusst")
+    assert heute(an, uhr).schritt == "weiter"
+    assert "<strong>eins</strong>" in an.get("/lernen/lektion/1?schritt=ueben").text
+    an.post("/lernen/lektion/1/uebung", data={"notiz": "Etwas flach"})
+    assert "Etwas flach" in an.get("/lernen/lektion/1?schritt=ueben").text
+    _fertig(an, 1)
+    bewerten(an, uhr, 3)
     daten = {"titel": "Neu", "inhalt": "Zeile\r\n\r\n- a", "link": ""}
     an.post("/lernen/lektion/1/bearbeiten", data=daten)
     assert "<ul><li>a</li></ul>" in an.get("/lernen/lektion/1").text
     an.post("/lernen/karte/1", data={"frage": "Wie nun?", "antwort": "Anders."})
     an.post("/lernen/lektion/1/entfernen")  # die gelernte Karte bleibt
-    assert "Wie nun?" in an.get("/lernen/themen/1").text
+    assert "Wie nun?" in an.get("/lernen/karten/alle?thema=1").text
     an.post("/lernen/karte/1/entfernen")
     an.post("/lernen/themen/1/entfernen")
-    assert _heute(an, uhr).themen == []
+    assert heute(an, uhr).wege == []
+
+
+EINSTELLUNGEN = {"karten": "30", "neu": "10", "behalten": "90", "grenze": "100", "geld": "5"}
 
 
 @pytest.mark.parametrize(
@@ -258,49 +285,119 @@ def test_ohne_sprachmodell(an, uhr):
         ("/lernen/themen/1/lektion", {"titel": "", "inhalt": "Bleibt stehen"}),
         ("/lernen/lektion/1/bearbeiten", {"titel": "Bleibt stehen", "inhalt": "x" * 12001}),
         ("/lernen/themen/1/karte", {"frage": "Bleibt stehen"}),
-        ("/lernen/karte/1", {"frage": "Bleibt stehen", "antwort": "x" * 1001}),
-        ("/lernen/einstellungen", {"karten": "2", "grenze": "10"}),
-        ("/lernen/einstellungen", {"karten": "10", "grenze": "viele"}),
-        ("/lernen/einstellungen", {"karten": "", "grenze": "²"}),
+        ("/lernen/karte/1", {"frage": "Bleibt stehen", "antwort": "x" * 2001}),
+        (
+            "/lernen/themen",
+            {"name": "Bleibt stehen", "ziel": "x", "vorwissen": "neu", "stunden": "9"},
+        ),
+        ("/lernen/karte/1", {"frage": "Bleibt stehen {{c1:x}}", "antwort": "x"}),
+        ("/lernen/einstellungen", EINSTELLUNGEN | {"karten": "501"}),
+        ("/lernen/einstellungen", EINSTELLUNGEN | {"neu": "-1"}),
+        ("/lernen/einstellungen", EINSTELLUNGEN | {"behalten": "79"}),
+        ("/lernen/einstellungen", EINSTELLUNGEN | {"behalten": "96"}),
+        ("/lernen/einstellungen", EINSTELLUNGEN | {"grenze": "viele"}),
+        ("/lernen/einstellungen", EINSTELLUNGEN | {"karten": "²"}),
+        ("/lernen/einstellungen", EINSTELLUNGEN | {"geld": "viel"}),
     ],
 )
 def test_falsche_eingaben(an, pfad, daten):
     an.post("/lernen/plan", data={"plan": "linux"})
     r = an.post(pfad, data=daten)
     assert r.status_code == 422 and 'role="alert"' in r.text
-    assert "Bleibt stehen" in r.text or "Bleibt stehen" not in daten.values()
+    assert "Bleibt stehen" in r.text or not any("Bleibt" in x for x in daten.values())
 
 
 def test_unbekanntes(an):
+    for pfad in (
+        "projekt/9",
+        "pruefung/9",
+        "recherche/9",
+        "karten/alle?thema=9",
+        "themen/9/quellen",
+    ):
+        assert an.get(f"/lernen/{pfad}").status_code == 404
     for pfad in ("themen/9", "lektion/9", "karte/9", "themen/9/karte", "lektion/9/bearbeiten"):
         assert an.get(f"/lernen/{pfad}").status_code == 404
     assert an.get("/teile/lernen/auftrag/9").status_code == 404
     assert an.post("/lernen/plan", data={"plan": "../x"}).status_code == 404
-    _thema(an)
+    thema(an)
     assert an.post("/lernen/themen/1/erzeugen", data={"art": "x"}).status_code == 404
     assert an.get("/lernen/themen/1/karte?lektion=9").status_code == 404
 
 
+# --- Zu zweit ----------------------------------------------------------------------------------
+
+
 def test_jede_person_hat_ihre_eigenen_themen(an, uhr):
     an.post("/lernen/plan", data={"plan": "linux"})
-    an.post("/lernen/einstellungen", data={"karten": "5", "grenze": "50"})
+    an.post("/lernen/einstellungen", data=EINSTELLUNGEN)
     assert an.get("/teile/lernen").text == ""  # abgeschaltet, nur für diese Person
     anmelden(an, "Kim")
     assert "Thema aussuchen" in an.get("/teile/lernen").text
     for pfad in ("themen/1", "lektion/1", "karte/1", "themen/1/bearbeiten"):
         assert an.get(f"/lernen/{pfad}").status_code == 404
-    for pfad in ("themen/1/entfernen", "lektion/1/gelesen", "karte/1/note", "karte/1/entfernen"):
-        assert an.post(f"/lernen/{pfad}").status_code == 404
-    assert len(_heute(an, uhr, 1).themen) == 1
+    assert an.post("/lernen/themen/1/mitlernen").status_code == 404  # nicht geteilt
+    assert "lernt das und teilt" not in an.get("/lernen/themen").text
+    assert len(heute(an, uhr, 1).wege) == 1
 
 
-def test_person_entfernen_nimmt_das_gelernte_mit(an):
+def test_gemeinsam_lernen_mit_eigenem_stand(an, uhr):
+    an.post("/lernen/plan", data={"plan": ASTRO})
+    t = {"name": "Sterne", "ziel": "Fotos", "vorwissen": "neu"}
+    an.post("/lernen/themen/1/bearbeiten", data=t | {"gemeinsam": "1"})
+    _fertig(an, 1)
+    _fertig(an, 2)
+    anmelden(an, "Kim")
+    assert "Alex lernt das und teilt es mit dir" in an.get("/lernen/themen").text
+    an.post("/lernen/themen/1/mitlernen")
+    an.post("/lernen/themen/1/mitlernen")  # doppelt getippt
+    assert _weg(an, 2).gelernt == 0 and stapel(an, 2) == []
+    assert "Alex ist hier" in an.get("/lernen/themen/1").text
+    an.post("/lernen/lektion/1/uebung", data={"notiz": "Geheim von Kim"})
+    _fertig(an, 1, "wackelt")
+    anmelden(an, "Alex")
+    assert "Geheim von Kim" not in an.get("/lernen/lektion/1?schritt=ueben").text
+    assert _weg(an).lektionen[0].stand == "sitzt"
+    assert "Kim ist hier" in an.get("/lernen/themen/1").text
+    r = an.post("/lernen/themen/1/bearbeiten", data=t)  # nicht mehr teilen
+    assert r.status_code == 422 and "Kim lernt hier mit" in r.text
+    assert "Thema verlassen" in an.get("/lernen/themen/1/bearbeiten").text
+    an.post("/lernen/themen/1/entfernen")
+    assert lesen(an, lernen.themen, 1) == [] and stapel(an, 1) == []
+    assert _weg(an, 2).gelernt == 1
+    assert lesen(an, lernen.thema, 2, 1)["person"] == 2
+
+
+def test_person_entfernen_nimmt_nur_das_eigene_mit(an):
     with an.app.state.db.schreiben() as con:
-        lernen.plan_uebernehmen(con, 2, "linux")
-        lernen.wahl_setzen(con, 2, lernen.Wahl())
+        for gemeinsam in (0, 1):
+            a = {"name": "T", "ziel": "Z", "vorwissen": "neu", "stunden": 2}
+            tid = lernen.thema_anlegen(con, 2, a, bool(gemeinsam))
+            lernkarten.anlegen(con, tid, "F", "A")
+            lernkarten.verteilen(con, tid)
+        lernen.mitlernen(con, 1, tid)
+        lernkarten.wahl_setzen(con, 2, lernkarten.Wahl())
     assert an.post("/einstellungen/personen/2/entfernen").status_code == 303
-    zaehlen = "SELECT (SELECT COUNT(*) FROM lernen_thema) + (SELECT COUNT(*) FROM lernen_karte)"
-    assert _lesen(an, lambda con: con.execute(zaehlen).fetchone()[0]) == 0
+    assert [tuple(z) for z in ausfuehren(an, "SELECT id, person FROM lernen_thema")] == [(tid, 1)]
+    assert len(ausfuehren(an, "SELECT * FROM lernen_karte")) == len(stapel(an, 1)) == 1
+
+
+def test_wochenrueckblick_nennt_nur_das_eigene(an, uhr):
+    an.post("/lernen/plan", data={"plan": "linux"})
+    _fertig(an, 1)
+    bewerten(an, uhr, 3)
+    sonntag = uhr["jetzt"] + timedelta(days=6)
+    assert "Gelernt: 1 Lektion, 1 Karte" in woche.text(an.app.state, 1, sonntag)
+    assert "Gelernt" not in woche.text(an.app.state, 2, sonntag)
+    assert "Gelernt" not in woche.text(an.app.state, 1, sonntag + timedelta(days=7))
+
+
+def test_suche_findet_quellen_und_eigenes(an):
+    an.post("/lernen/plan", data={"plan": ASTRO})
+    q = next(q for q in lesen(an, lernen.quellen, 1) if q["art"] == "buch")
+    ziele = [t.ziel for t in lesen(an, lernen.suchen, q["titel"][:20], 1)]
+    assert "/lernen/themen/1/quellen" in ziele
+    assert lesen(an, lernen.suchen, q["titel"][:20], 2) == []
 
 
 # --- Sprachmodell ------------------------------------------------------------------------------
@@ -309,11 +406,11 @@ def test_person_entfernen_nimmt_das_gelernte_mit(an):
 def test_verbinden_prueft_mit_einer_kleinen_anfrage(an, attrappen):
     seite = an.get("/einstellungen/verbindungen").text
     assert "https://openrouter.ai/api/v1" in seite and "nie Namen" in seite
-    assert _modell_verbinden(an).status_code == 303
-    assert len(attrappen.aufrufe) == 1
+    assert modell_verbinden(an).status_code == 303
+    assert len(fragen(attrappen)) == 1
     seite = an.get("/einstellungen/verbindungen").text
     assert 'value="beispiel/klein"' in seite and TOKEN not in seite
-    assert "1 Anfrage in diesem Monat" in an.get("/lernen/einstellungen").text
+    assert "1 von 100 Anfragen" in an.get("/lernen/einstellungen").text
 
 
 @pytest.mark.parametrize(
@@ -332,9 +429,9 @@ def test_verbinden_prueft_mit_einer_kleinen_anfrage(an, attrappen):
 def test_verbinden_scheitert_verstaendlich(an, attrappen, anders, antwort, text):
     if antwort:
         attrappen.modell_antworten = [antwort]
-    r = _modell_verbinden(an, **anders)
+    r = modell_verbinden(an, **anders)
     assert r.status_code == 422 and text in r.text
-    assert _lesen(an, einstellungen.verbindung, "sprachmodell", SCHLUESSEL) is None
+    assert lesen(an, einstellungen.verbindung, "sprachmodell", SCHLUESSEL) is None
 
 
 def test_modell_ohne_json_modus():
@@ -346,33 +443,40 @@ def test_modell_ohne_json_modus():
     assert "response_format" in erste and "response_format" not in zweite
 
 
-def test_lernplan_und_erste_lektion_entstehen(modell, attrappen, uhr):
-    assert _thema(modell, erzeugen="1").status_code == 303
-    assert len(attrappen.aufrufe) == 2  # der Plan und genau eine Lektion im Voraus
+def test_etappen_und_erste_lektion_entstehen(modell, attrappen, uhr):
+    thema(modell)
+    assert _erzeugen(modell).status_code == 303
+    assert len(fragen(attrappen)) == 2  # der Plan und genau eine Lektion im Voraus
     seite = modell.get("/lernen/themen/1").text
-    assert "Etappe 2" in seite and seite.count("geplant") == 2
+    assert "Hitze und Dampf" in seite and seite.count("noch nicht geschrieben") == 2
     seite = modell.get("/lernen/lektion/1").text
     assert "<strong>Zeit</strong>" in seite and "&lt;b&gt;Kein HTML" in seite
     assert "Es kann sich irren" in seite
-    modell.post("/lernen/lektion/1/gelesen")
-    _warten()
-    modell.post("/lernen/lektion/1/gelesen")  # doppelt getippt kostet nichts
-    _warten()
-    assert len(attrappen.aufrufe) == 3
-    assert _heute(modell, uhr).fragen == 2
-    assert "Mehl und Wasser" in json.loads(attrappen.aufrufe[-1].content)["messages"][1]["content"]
-    # Eine spätere Lektion wartet, bis sie dran ist
-    assert "sobald sie als Nächstes dran ist" in modell.get("/lernen/lektion/3").text
-    modell.post("/lernen/themen/1/erzeugen", data={"art": "lektion"})
-    _warten()
-    assert len(attrappen.aufrufe) == 3
+    _fertig(modell, 1)
+    warten()
+    _fertig(modell, 1)  # doppelt getippt kostet nichts
+    warten()
+    assert len(fragen(attrappen)) == 3
+    assert [z["teil"] for z in stapel(modell)] == [0, 1, 2]
+    assert "Mehl und Wasser" in json.loads(fragen(attrappen)[-1].content)["messages"][1]["content"]
+    # Eine spätere Lektion wartet, bis sie dran ist, oder entsteht auf Wunsch
+    seite = modell.get("/lernen/lektion/3").text
+    assert "Schreiben lassen, Preis unbekannt" in seite and "Das geht an die KI" in seite
+    _erzeugen(modell, "lektion", lektion="3")
+    assert len(fragen(attrappen)) == 4
+    _erzeugen(modell, "lektion", lektion="3")
+    assert len(fragen(attrappen)) == 4
 
 
 def test_das_modell_erfaehrt_nichts_persoenliches(modell, attrappen):
-    _thema(modell, erzeugen="1")
-    for r in attrappen.aufrufe:
+    thema(modell, ziel="Backen wie Alex, ruf an: 0151 23456789 oder a@b.example")
+    _erzeugen(modell)
+    modell.post("/lernen/lektion/1/tutor", data={"art": "frage", "text": "Kims Teig klebt, wieso?"})
+    warten()
+    assert len(fragen(attrappen)) == 3
+    for r in fragen(attrappen):
         text = json.dumps(json.loads(r.content), ensure_ascii=False)
-        assert "Brot" in text and "Alex" not in text and "Kim" not in text
+        assert "Alex" not in text and "Kim" not in text and "2345" not in text and "@" not in text
 
 
 GUT = json.dumps(LERNPLAN)
@@ -383,7 +487,6 @@ KAPUTT = [
     '{"etappen": []}',
     '{"etappen": [{"name": "A"}]}',
     '{"etappen": [{"name": "A", "lektionen": [1]}]}',
-    '{"etappen": [{"name": "A", "lektionen": ["' + "x" * 200 + '"]}]}',
     '{"etappen": "x"}',
     "[" * 100000,
 ]
@@ -392,21 +495,23 @@ KAPUTT = [
 @pytest.mark.parametrize("text", KAPUTT)
 def test_kaputte_antwort_wird_einmal_wiederholt(modell, attrappen, text):
     attrappen.modell_antworten = [text, f"```json\n{GUT}\n```"]
-    _thema(modell, erzeugen="1")
+    thema(modell)
+    _erzeugen(modell)
     assert "Hitze und Dampf" in modell.get("/lernen/themen/1").text
-    assert len(attrappen.aufrufe) == 3
+    assert len(fragen(attrappen)) == 3
 
 
 def test_zweimal_kaputt_ist_schluss(modell, attrappen):
     leer = {"choices": [{"message": {"content": None}}]}
     attrappen.modell_antworten = ["x", httpx.Response(200, json=leer)]
-    _thema(modell, erzeugen="1")
+    thema(modell)
+    _erzeugen(modell)
     seite = modell.get("/lernen/themen/1").text
     assert "zweimal keine brauchbare Antwort" in seite and "Noch einmal versuchen" in seite
-    assert len(attrappen.aufrufe) == 2
+    assert len(fragen(attrappen)) == 2
     r = modell.post("/lernen/themen/1/erzeugen", data={"art": "plan", "zurueck": "//x.example"})
     assert r.headers["location"] == "/"
-    _warten()
+    warten()
     assert "Hitze und Dampf" in modell.get("/lernen/themen/1").text
 
 
@@ -415,10 +520,9 @@ def test_zweimal_kaputt_ist_schluss(modell, attrappen):
     [
         {"inhalt": "zu kurz"},
         {"inhalt": 5},
-        {"fragen": []},
-        {"fragen": LEKTION["fragen"][:1]},
-        {"fragen": [{"frage": "Nur eine Frage?"}] * 2},
-        {"fragen": LEKTION["fragen"] * 2},
+        {"karten": []},
+        {"karten": [{"frage": "Nur eine Frage?"}] * 2},
+        {"karten": "viele"},
     ],
 )
 def test_lektion_streng_geprueft(falsch):
@@ -428,31 +532,31 @@ def test_lektion_streng_geprueft(falsch):
 
 def test_ausfall_wird_nicht_wiederholt(modell, attrappen):
     attrappen.aus = {"modell.example"}
-    _thema(modell, erzeugen="1")
+    thema(modell)
+    _erzeugen(modell)
     assert "nicht erreichbar" in modell.get("/lernen/themen/1").text
-    assert len(attrappen.aufrufe) == 1
+    assert len(fragen(attrappen)) == 1
     assert modell.get("/lernen").status_code == 200
 
 
 def test_obergrenze_im_monat(modell, attrappen):
-    modell.post("/lernen/einstellungen", data={"karten": "10", "startseite": "1", "grenze": "2"})
-    _thema(modell, erzeugen="1")  # eine Anfrage hat schon das Verbinden gebraucht
-    assert len(attrappen.aufrufe) == 1
+    modell.post("/lernen/einstellungen", data=EINSTELLUNGEN | {"grenze": "2"})
+    thema(modell)
+    _erzeugen(modell)  # eine Anfrage hat schon das Verbinden gebraucht
+    assert len(fragen(attrappen)) == 1
     assert "Obergrenze von 2 Anfragen" in modell.get("/lernen/themen/1").text
-    assert "2 Anfragen in diesem Monat" in modell.get("/lernen/einstellungen").text
+    assert "2 von 2 Anfragen" in modell.get("/lernen/einstellungen").text
 
 
 def test_waehrend_etwas_laeuft(modell, attrappen):
     weiter = threading.Event()
     attrappen_antwort = attrappen._modell
     attrappen._modell = lambda r: (weiter.wait(10), attrappen_antwort(r))[1]
-    modell.post(
-        "/lernen/themen",
-        data={"name": "Brot", "ziel": "Backen", "vorwissen": "neu", "erzeugen": "1"},
-    )
+    thema(modell)
+    modell.post("/lernen/themen/1/erzeugen", data={"art": "plan"})
     try:
-        assert "Der Lernplan entsteht gerade" in modell.get("/lernen/themen/1").text
-        assert "entsteht gerade" in modell.get("/lernen").text
+        assert "Die nächsten Etappen entstehen gerade" in modell.get("/lernen/themen/1").text
+        assert ">schreibt<" in modell.get("/lernen/themen").text
         teil = modell.get("/teile/lernen/auftrag/1")
         assert "every 3s" in teil.text and "hx-refresh" not in teil.headers
         modell.post("/lernen/themen/1/erzeugen", data={"art": "plan"})  # kein zweiter Auftrag
@@ -461,33 +565,36 @@ def test_waehrend_etwas_laeuft(modell, attrappen):
         modell.post("/lernen/themen/1/entfernen")  # niemand braucht das Ergebnis mehr
     finally:
         weiter.set()
-        _warten()
-    assert _lesen(modell, lernen.lektionen, 1) == []
+        warten()
+    assert ausfuehren(modell, "SELECT * FROM lernen_lektion") == []
 
 
 def test_nach_einem_neustart_geht_es_weiter(modell, attrappen):
-    _thema(modell)
+    thema(modell)
     with modell.app.state.db.schreiben() as con:
-        con.execute("INSERT INTO lernen_auftrag VALUES (1, 'plan', 'alt', 0, '')")
+        con.execute(
+            "INSERT INTO lernen_auftrag (thema, art, kennung, beginn, fehler)"
+            " VALUES (1, 'plan', 'alt', 0, '')"
+        )
     assert "unterbrochen" in modell.get("/lernen/themen/1").text
     assert modell.get("/teile/lernen/auftrag/1").headers["hx-refresh"] == "true"
 
 
 def test_eigener_text_geht_vor(modell, attrappen, uhr):
     """Wer eine Lektion schreibt, während das Modell daran arbeitet, behält den eigenen Text."""
-    _thema(modell)
+    thema(modell)
     with modell.app.state.db.schreiben() as con:
         lid = lernen.lektion_anlegen(con, 1, "A", "Geplant")
     antwort = attrappen._modell
 
     def dazwischen(r):
         with modell.app.state.db.schreiben() as con:
-            lernen.lektion_speichern(con, 1, lid, "Geplant", "Mein Text", "")
+            x = lernen.lektion(con, 1, lid)
+            lernen.lektion_speichern(con, 1, 1, x, "Geplant", "Mein Text", "")
         return antwort(r)
 
     attrappen._modell = dazwischen
-    modell.post("/lernen/themen/1/erzeugen", data={"art": "lektion"})
-    _warten()
+    _erzeugen(modell, "lektion", lektion=lid)
     assert "Mein Text" in modell.get(f"/lernen/lektion/{lid}").text
 
 
@@ -496,3 +603,82 @@ def test_fehler_ohne_schluessel():
     with pytest.raises(DienstFehler) as e:
         sprachmodell.fragen(Verbindung("sprachmodell", MODELL, "geheim-falsch"), "m", [], a)
     assert "geheim" not in str(e.value)
+
+
+# --- Tutor -------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def lektion(modell, attrappen):
+    modell.post("/lernen/plan", data={"plan": "linux"})
+    return modell
+
+
+def test_tutor_antwortet_maskiert(lektion, attrappen):
+    attrappen.modell_antworten = ["Denk an **Ordner**. <script>x</script>"]
+    lektion.post("/lernen/lektion/1/tutor", data={"art": "einfach"})
+    warten()
+    seite = lektion.get("/lernen/lektion/1").text
+    assert "Einfacher erklärt" in seite and "<strong>Ordner</strong>. &lt;script&gt;" in seite
+    lektion.post("/lernen/lektion/1/tutor", data={"art": "eigen", "text": "pwd zeigt den Ordner"})
+    warten()
+    text = json.loads(fragen(attrappen)[-1].content)["messages"]
+    assert "In eigenen Worten: pwd zeigt den Ordner" in text[1]["content"]
+    for daten in ({"art": "frage", "text": ""}, {"art": "frage", "text": "x" * 1001}, {"art": "x"}):
+        lektion.post("/lernen/lektion/1/tutor", data=daten)
+        assert 'role="alert"' in lektion.get("/lernen/lektion/1").text
+    assert len(fragen(attrappen)) == 2
+    anmelden(lektion, "Kim")
+    assert lektion.post("/lernen/lektion/1/tutor", data={"art": "einfach"}).status_code == 404
+
+
+def test_tutor_doppeltipp_neustart_und_ausfall(lektion, attrappen):
+    weiter, echt = threading.Event(), attrappen._modell
+    attrappen._modell = lambda r: (weiter.wait(10), echt(r))[1]
+    for _ in range(2):
+        lektion.post("/lernen/lektion/1/tutor", data={"art": "beispiel"})
+    try:
+        assert "Der Tutor denkt nach" in lektion.get("/lernen/lektion/1").text
+        assert "every 3s" in lektion.get("/teile/lernen/tutor/1").text
+    finally:
+        weiter.set()
+        warten()
+    assert len(fragen(attrappen)) == 1
+    assert lektion.get("/teile/lernen/tutor/1").headers["hx-refresh"] == "true"
+    ausfuehren(lektion, "UPDATE lernen_tutor SET antwort = ''")  # als wäre die App neu gestartet
+    assert "vermutlich durch einen Neustart" in lektion.get("/lernen/lektion/1").text
+    attrappen.aus = {"modell.example"}
+    lektion.post("/lernen/lektion/1/tutor", data={"art": "beispiel"})
+    warten()
+    assert "nicht erreichbar" in lektion.get("/lernen/lektion/1").text
+
+
+def test_karte_vom_tutor_aufteilen(lektion, attrappen, uhr):
+    _fertig(lektion, 1)
+    warten()
+    bewerten(lektion, uhr, 1)
+    kid = stapel(lektion)[0]["karte"]
+    ausfuehren(lektion, "UPDATE lernen_stapel SET aus = 1, patzer = 8 WHERE karte = ?", kid)
+    attrappen.aufrufe.clear()
+    lektion.post(f"/lernen/karte/{kid}/tutor", data={"art": "teilen"})
+    warten()
+    seite = lektion.get(f"/lernen/karte/{kid}").text
+    assert "Was braucht ein Teig?" in seite and "Durch diese Karten ersetzen" in seite
+    assert stapel(lektion)[0]["aus"] == 1  # noch ist nichts geändert
+    nr = ausfuehren(lektion, "SELECT id FROM lernen_tutor")[0][0]
+    ziel = f"/lernen/karte/{kid}/vorschlag"
+    assert lektion.post(ziel, data={"nummer": 99}).status_code == 404
+    assert lektion.post(ziel, data={"nummer": nr}).status_code == 303
+    neu = [z for z in stapel(lektion) if "Teig" in z["frage"] or "{{c1::Mehl}}" in z["frage"]]
+    assert len(neu) == 3 and all(z["stabil"] is None and not z["aus"] for z in neu)
+    assert lektion.post(ziel, data={"nummer": nr}).status_code == 404  # doppelt getippt
+    lektion.post(f"/lernen/karte/{kid}/tutor", data={"art": "frage"})
+    assert "gibt es nicht" in lektion.get("/lernen/karten").text
+
+
+def test_grenze_haelt_auch_den_tutor_auf(lektion, attrappen):
+    lektion.post("/lernen/einstellungen", data=EINSTELLUNGEN | {"geld": "0"})
+    lektion.post("/lernen/lektion/1/tutor", data={"art": "einfach"})
+    warten()
+    assert "Obergrenze von 0,00 $" in lektion.get("/lernen/lektion/1").text
+    assert fragen(attrappen) == [] and lesen(lektion, ki.stand).anfragen == 1

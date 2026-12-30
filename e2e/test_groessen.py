@@ -14,7 +14,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from app.web import heute
 from tests.attrappe_paperless import PAPERLESS, PDF
-from tests.attrappen import HA, IMMICH, MODELL, PNG, TOKEN
+from tests.attrappen import HA, IMMICH, OPENROUTER, PNG, TOKEN
 
 GROESSEN = {
     "handy": (390, 844),
@@ -105,15 +105,30 @@ SEITEN = [
     "/dokumente/regeln/4",
     "/dokumente/steuer",
     "/lernen",
+    "/lernen/themen",
     "/lernen/themen/neu",
     "/lernen/themen/1",
-    "/lernen/themen/1/bearbeiten",
     "/lernen/themen/1/karte",
+    "/lernen/themen/2",
+    "/lernen/themen/2?station=projekt-1",
+    "/lernen/themen/2/bearbeiten",
+    "/lernen/themen/2/einstufung?a=0",
+    "/lernen/themen/2/einstufung?a=0xxxx",
+    "/lernen/themen/2/quellen",
     "/lernen/lektion/1",
-    "/lernen/lektion/4",
-    "/lernen/lektion/4/bearbeiten",
-    "/lernen/lektion/9",
+    "/lernen/lektion/7",
+    "/lernen/lektion/14?schritt=ueben",
+    "/lernen/lektion/14?schritt=karten",
+    "/lernen/lektion/14?schritt=fertig",
+    "/lernen/lektion/7/bearbeiten",
+    "/lernen/lektion/14",
+    "/lernen/projekt/1",
+    "/lernen/pruefung/1",
+    "/lernen/karten",
+    "/lernen/karten/alle",
+    "/lernen/karten/alle?thema=1",
     "/lernen/karte/1",
+    "/lernen/recherche/1",
     "/lernen/einstellungen",
     "/einstellungen/astro",
     "/einstellungen/personen",
@@ -199,33 +214,67 @@ def pruefen(seite, groesse, schema, name):
 
 
 def lernen(s):
-    """Eine ganze Einheit: Startplan, Lektion, Fragen. Danach ein Thema vom Sprachmodell."""
+    """Eine ganze Einheit, ein Plan mit Stufen, der Tutor und eine Recherche bis zur Freigabe."""
     s.goto("/lernen")
     pruefen(s, "handy", "light", "lernen-anfang")
     s.get_by_role("button", name="Mit Linux").click()
+    s.goto("/lernen")
     pruefen(s, "handy", "light", "lernen-lektion-dran")
-    s.get_by_role("link", name="Lektion lesen").click()
-    s.get_by_role("button", name="Gelesen, weiter").click()
-    for i, note in enumerate(("Gewusst", "Ging so", "Gewusst")):
-        s.get_by_text("Antwort zeigen").click()
-        if i == 0:
-            pruefen(s, "handy", "light", "lernen-antwort")
-        s.get_by_role("button", name=note).click()
-    expect(s.get_by_text("Für heute geschafft")).to_be_visible()
+    s.get_by_role("link", name="Lektion beginnen").first.click()
+    s.get_by_role("button", name="Einfacher erklären").click()
+    expect(s.get_by_text("Der Tutor denkt nach")).to_be_visible()
+    # Die Seite lädt von selbst neu
+    expect(s.get_by_text("wie einen Schwamm vor")).to_be_visible(timeout=15000)
+    s.get_by_role("link", name="Gelesen, weiter").click()
+    s.get_by_role("link", name="Weiter", exact=True).click()
+    s.get_by_role("button", name="Sitzt", exact=True).click()
+    s.get_by_role("link", name="Karten wiederholen").click()
+    s.get_by_text("Antwort zeigen").click()
+    pruefen(s, "handy", "light", "lernen-antwort")
+    s.get_by_role("button", name="Gut").click()
+    expect(s.get_by_text("Noch 2")).to_be_visible()
+    # Dasselbe mit der Tastatur: zurücknehmen, zeigen, bewerten
+    s.keyboard.press("z")
+    expect(s.get_by_text("Noch 3")).to_be_visible()
+    for rest in ("Noch 2", "Noch 1", "Für heute geschafft"):
+        s.keyboard.press("3")  # vor dem Zeigen passiert nichts
+        s.keyboard.press("Space")
+        expect(s.get_by_role("button", name="Leicht")).to_be_visible()
+        s.keyboard.press("3")
+        expect(s.get_by_text(rest)).to_be_visible()
     pruefen(s, "handy", "light", "lernen-geschafft")
     s.goto("/lernen/themen/1/karte")
-    s.get_by_label("Frage").fill("Mit welchem Befehl siehst du, wie voll die Platten sind?")
-    s.get_by_label("Antwort").fill("df -h")
+    s.get_by_label("Frage", exact=True).fill(
+        "Mit {{c1::df -h}} siehst du, wie voll die Platten sind."
+    )
     s.get_by_role("button", name="Speichern").click()
+    expect(s.get_by_role("status")).to_contain_text("Karte gespeichert")
+
+    s.goto("/lernen/themen/neu")
+    s.get_by_role("button", name="Mit Astrofotografie").click()
+    s.goto("/lernen/themen/2/bearbeiten")
+    s.get_by_label("Gemeinsam lernen").check()
+    s.get_by_role("button", name="Speichern").click()
+    for lid, urteil in ((7, "Sitzt"), (8, "Wackelt noch")):
+        s.goto(f"/lernen/lektion/{lid}?schritt=fertig")
+        s.get_by_role("button", name=urteil, exact=True).click()
+    s.goto("/lernen/projekt/1")
+    s.get_by_role("checkbox").first.check()
+    s.get_by_label("Notiz").fill("Der Wind war zu stark, beim nächsten Mal im Windschatten.")
+    s.get_by_role("button", name="Zwischenstand speichern").click()
+    s.goto("/lernen/themen/2/quellen")
+    s.get_by_role("button", name="Passt nicht").last.click()
+
     s.goto("/lernen/themen/neu")
     s.get_by_label("Thema", exact=True).fill("Brot mit Sauerteig")
     s.get_by_label("Was willst du danach können?").fill("Ein gutes Brot ohne Rezept backen.")
-    s.get_by_role("button", name="Thema anlegen").click()
+    s.get_by_role("button", name="Lernplan vorbereiten").click()
+    expect(s.get_by_text("Zusammen")).to_be_visible()
+    pruefen(s, "handy", "light", "lernen-vorschau")
+    s.get_by_role("button", name="Recherche starten").click()
     expect(s.get_by_text("Der Lernplan entsteht gerade")).to_be_visible()
     pruefen(s, "handy", "light", "lernen-entsteht")
-    # Die Seite lädt von selbst neu, erst mit dem Plan, dann mit der ersten Lektion
-    expect(s.get_by_text("Mehl und Wasser")).to_be_visible(timeout=15000)
-    expect(s.get_by_text("entsteht gerade")).to_have_count(0, timeout=15000)
+    expect(s.get_by_role("button", name="Plan übernehmen")).to_be_visible(timeout=20000)
 
 
 def haushalt_fuellen(s):
@@ -709,13 +758,13 @@ def zustand(browser, server):
         ("Home Assistant", HA, TOKEN),
         ("Immich", IMMICH, TOKEN),
         ("Paperless", PAPERLESS, TOKEN),
-        ("Sprachmodell", MODELL, TOKEN),
+        ("Sprachmodell", OPENROUTER, TOKEN),
     ):
         karte = s.get_by_role("region", name=titel)
         karte.get_by_label("Adresse", exact=True).fill(adresse)
         karte.locator("input[type=password]").fill(schluessel)
         if titel == "Sprachmodell":
-            karte.get_by_label("Modellname").fill("beispiel/klein")
+            karte.get_by_label("Modellname").fill("anthropic/claude-haiku-5.5")
         karte.get_by_role("button", name="Prüfen und speichern").click()
         expect(s.get_by_role("status")).to_contain_text(f"{titel} ist verbunden")
     pruefen(s, "handy", "light", "schritt-verbindungen")
@@ -789,8 +838,8 @@ def test_passt_auf_den_bildschirm(browser, server, zustand, pfad, groesse, schem
             expect(seite.get_by_role("heading", name="Neue Post")).to_be_visible()
         if pfad == "/haushalt/woche":
             expect(seite.get_by_text("Elternabend")).to_be_visible()
-        if pfad == "/lernen":
-            expect(seite.get_by_text("wie voll die Platten sind")).to_be_visible()
+        if pfad == "/lernen/karten":
+            expect(seite.get_by_text("Antwort zeigen")).to_be_visible()
         if pfad.startswith("/dokumente/neu") or pfad == "/dokumente":
             expect(seite.get_by_text("Einladung zum Sommerfest")).to_be_visible()
         if pfad == "/astro":

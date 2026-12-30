@@ -9,10 +9,11 @@ from datetime import date, timedelta
 import httpx
 import pytest
 
-from app import einstellungen, essen, haushalt, lernauftrag, morgen, rezeptauftrag
+from app import einstellungen, essen, haushalt, ki, morgen, rezeptauftrag
 from app import zutaten as zt
 from app.einstellungen import EingabeFehler
-from app.rezeptauftrag import ohne_persoenliches, vergleichen
+from app.ki import ohne_persoenliches
+from app.rezeptauftrag import vergleichen
 from app.rezeptseite import Fund
 from tests.attrappen import HA, MODELL, PNG, REZEPT, TOKEN
 from tests.test_bilder import ORT, jpeg
@@ -589,7 +590,7 @@ Möhren schneiden und im Öl anbraten. Mit den Linsen 30 Minuten kochen."""
 
 
 def _gefragt(attrappen):
-    r = next(r for r in attrappen.aufrufe if r.url.host == "modell.example")
+    r = next(r for r in attrappen.aufrufe if r.method == "POST")
     return json.loads(r.content)["messages"]
 
 
@@ -606,12 +607,12 @@ def test_seite_nur_auf_knopfdruck(modell, attrappen):
     _warten()
     seite = modell.get(ort).text
     assert "Alle Mengen und Zutaten stehen so im Original" in seite and "every 2s" not in seite
-    fragen = [r for r in attrappen.aufrufe if r.url.host == "modell.example"]
+    fragen = [r for r in attrappen.aufrufe if r.method == "POST"]
     assert len(fragen) == 1
     text = json.dumps(_gefragt(attrappen), ensure_ascii=False)
     assert "250 g Tellerlinsen" in text and "Menü" not in text
     assert "rezepte.example" not in text and "Alex" not in text and "Kim" not in text
-    assert _lesen(modell, lernauftrag.verbrauch)[0] == 2  # mit der Probe beim Verbinden
+    assert _lesen(modell, ki.verbrauch)[0] == 2  # mit der Probe beim Verbinden
 
 
 def test_text_und_erfundene_mengen(modell, attrappen):
