@@ -1250,7 +1250,7 @@ class Steuer:
 
 def steuer(con: sqlite3.Connection, jahr: int, heute: date) -> Steuer:
     """Es zählt das Jahr, in dem überwiesen wurde, nicht das der Rechnung."""
-    satz, hoechstens = STEUER[max(j for j in STEUER if j <= jahr)]
+    satz, hoechstens = STEUER[max((j for j in STEUER if j <= jahr), default=min(STEUER))]
     gefoerdert = {p.id for p in alle(con, Projekt) if p.gefoerdert}
     zaehlt, nicht, offen = [], [], []
     for r in alle(con, Rechnung):

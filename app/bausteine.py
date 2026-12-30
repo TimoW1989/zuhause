@@ -4,8 +4,8 @@
 `erstellen(basis, data_dir, https, verbindung)` auf. `verbindung("homeassistant")` gibt Adresse und
 Schlüssel aus den Einstellungen oder `None`. Zurück kommt ein Wörterbuch mit den Feldern von
 `Baustein`. Ein Baustein bekommt je Anfrage in `scope["zuhause"]` Name und Menü der angemeldeten
-Person und ob sie „Zuhause“ verwaltet, oder `None`. Er entscheidet selbst, was ohne Anmeldung sichtbar ist. Die Sitzung von
-„Zuhause“ sieht er nie.
+Person und ob sie „Zuhause“ verwaltet, oder `None`. Er entscheidet selbst, was ohne Anmeldung
+sichtbar ist. Die Sitzung von „Zuhause“ sieht er nie.
 """
 
 from __future__ import annotations

@@ -553,8 +553,10 @@ def erledigt(request: Request, nr: int):
         d.erledigen(con, nr, heute())
         offen = e and e.frist and not e.erledigt
         projekt = unterlagen.frist_erledigt(con, nr, heute()) if offen else ""
-    if projekt and not _htmx(request):
+    if projekt:
         hinweis(request, f"Erledigt.{_auch_bezahlt(projekt)}")
+        if _htmx(request):  # neu laden, sonst bliebe die zweite Wirkung unbemerkt
+            return Response(status_code=204, headers={"HX-Refresh": "true"})
     if _htmx(request):
         return Response(status_code=204, headers={"HX-Trigger": "anstehend"})
     return _zu("/dokumente")

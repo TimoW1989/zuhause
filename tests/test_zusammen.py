@@ -161,6 +161,14 @@ def test_erledigte_zahlfrist_bezahlt_die_rechnung_im_projekt(c):
     assert "„Bad renovieren“ ist als bezahlt eingetragen" in c.get(r.headers["location"]).text
 
 
+def test_auch_vom_start_aus_wird_die_zweite_wirkung_gesagt(c):
+    pid, daten = _offene_frist(c)
+    c.post(f"/projekte/{pid}/rechnungen/neu", data=daten)
+    r = c.post("/dokumente/7/erledigt", headers={"HX-Request": "true"})
+    assert r.headers["HX-Refresh"] == "true" and _bezahlt(c) == [heute()]
+    assert "als bezahlt eingetragen" in c.get("/dokumente").text
+
+
 def test_bei_zwei_offenen_rechnungen_entscheidet_ein_mensch(c):
     pid, daten = _offene_frist(c)
     for _ in range(2):
@@ -194,6 +202,7 @@ def test_lohntabelle_in_der_steuermappe(c):
     bar = {**daten, "lohn": "50", "firma": "=Bar", "ueberweisung": "", **bezahlt}
     c.post(f"/projekte/{pid}/rechnungen/neu", data=bar)
     assert "sind es 700,00" in c.get(f"/dokumente/steuer?jahr={jahr}").text
+    assert c.get("/dokumente/steuer?jahr=1").status_code == 200  # vor jeder bekannten Regel
     r = c.get(f"/dokumente/steuer/{jahr}/mappe.zip")  # ohne Belege und ohne Paperless
     z = zipfile.ZipFile(io.BytesIO(r.content))
     text = z.read("Handwerkerlohn aus Projekten.csv").decode("utf-8-sig")
