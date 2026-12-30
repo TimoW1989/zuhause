@@ -1,6 +1,7 @@
 """Astro: Rechnung, Seite, Einstellungen und die Nachricht aufs Handy."""
 
 import json
+import re
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 
@@ -165,8 +166,12 @@ def test_seite_und_kachel(c, attrappen):
 def test_wetter_aus(c, attrappen):
     _einschalten(c, **DATEN)
     attrappen.aus.add("api.open-meteo.com")
-    assert "nicht erreichbar" in c.get("/astro").text
-    assert "nicht erreichbar" in c.get("/teile/astro").text
+    seite, kachel = c.get("/astro").text, c.get("/teile/astro").text
+    assert "Der Wetterdienst antwortet gerade nicht" in seite and "Adresse" not in seite
+    assert "Passt heute Nacht" in seite and seite.count("° hoch im") > 3
+    for text in (seite, kachel):
+        assert re.search(r"(Dunkel|dunkel,) von \d\d:\d\d bis \d\d:\d\d Uhr\. Der Mond", text)
+    assert "Die nächsten Nächte" not in seite, "ohne Wetter stünden dort nur Striche"
 
 
 @pytest.mark.parametrize(
@@ -195,7 +200,10 @@ def test_standort_aus_home_assistant(c):
     assert c.post("/einstellungen/astro/standort").status_code == 303
     with c.app.state.db.lesen() as con:
         assert einstellungen.astro(con).ort == Ort(50.123456, 9.987654)
-    assert "mobile_app_handy" in c.get("/einstellungen/astro").text
+    seite = c.get("/einstellungen/astro").text
+    assert "mobile_app_handy" in seite
+    assert 'value="50,1235"' in seite and 'value="9,9877"' in seite
+    assert seite.index(">Standort<") < seite.index("Breitengrad") < seite.index(">Teleskop und")
 
 
 def test_eigenes_bildfeld(c):
@@ -237,7 +245,16 @@ def test_nachricht_einmal_je_abend(c, attrappen, abend):
     assert not melder.astro_melden(state, abend.replace(hour=18))
     (r,) = _nachrichten(attrappen)
     assert r.url.path.endswith("/mobile_app_handy")
-    assert "von 100" in json.loads(r.content)["message"]
+    inhalt = json.loads(r.content)
+    assert "von 100" in inhalt["message"]
+    assert inhalt["data"]["url"] == "http://testserver/astro", "ein Tipp öffnet die Seite"
+
+
+def test_keine_nachricht_ohne_wetter(c, attrappen, abend):
+    attrappen.aus.add("api.open-meteo.com")
+    with pytest.raises(melder.DienstFehler):
+        melder.astro_melden(c.app.state, abend)
+    assert not _nachrichten(attrappen)
 
 
 def test_keine_nachricht_bei_wolken(c, attrappen, abend):

@@ -740,6 +740,11 @@ def _ha(request: Request) -> e.Verbindung | None:
         return e.verbindung(con, "homeassistant", request.app.state.settings.secret_key)
 
 
+def _grad(wert: float) -> str:
+    """Vier Nachkommastellen sind etwa zehn Meter, genauer muss es nicht sein."""
+    return f"{wert:.4f}".rstrip("0").rstrip(".").replace(".", ",")
+
+
 def _astro(request: Request, status: int = 200, werte: dict | None = None, fehler=None):
     v, handys = _ha(request), []
     with request.app.state.db.lesen() as con:
@@ -750,11 +755,11 @@ def _astro(request: Request, status: int = 200, werte: dict | None = None, fehle
     if a.handy and a.handy not in handys:
         handys.append(a.handy)
     vorgabe = {
-        "breite": a.ort.breite if a.ort else "",
-        "laenge": a.ort.laenge if a.ort else "",
+        "breite": _grad(a.ort.breite) if a.ort else "",
+        "laenge": _grad(a.ort.laenge) if a.ort else "",
         "teleskop": a.teleskop,
-        "lang": a.feld[0],
-        "kurz": a.feld[1],
+        "lang": _grad(a.feld[0]),
+        "kurz": _grad(a.feld[1]),
         "handy": a.handy,
         "ab": a.ab,
     }
@@ -824,6 +829,8 @@ def astro_speichern(
         return _astro(request, 422, werte, str(f))
     with request.app.state.db.schreiben() as con:
         e.astro_setzen(con, e.Astro(ort, teleskop, (seiten[1], seiten[0]), handy, schwelle))
+        schema = "https" if request.app.state.settings.https else request.url.scheme
+        e.setzen(con, "astro_adresse", f"{schema}://{request.headers['host']}/astro")
     hinweis(request, "Astro gespeichert.")
     return _zur("astro")
 

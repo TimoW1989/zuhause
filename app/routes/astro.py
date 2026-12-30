@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -15,6 +16,8 @@ from app.web import angemeldet, render
 
 router = APIRouter(dependencies=[Depends(angemeldet)])
 
+log = logging.getLogger("zuhause")
+OHNE_WETTER = "Der Wetterdienst antwortet gerade nicht. Dunkelheit, Mond und Objekte stimmen."
 TAGE = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 URTEILE = {
     "gut": "Lohnt sich",
@@ -43,12 +46,12 @@ def _himmel(wolken: float) -> str:
     return "Bedeckt"
 
 
-def begruendung(n: astro.Nacht) -> str:
-    """Zwei kurze Sätze: Himmel in der besten Zeit, dann der Mond."""
+def _wetter(n: astro.Nacht) -> str:
     offen = [s for s in n.stunden if not s.vorbei]
     zeit = [s for s in offen if n.fenster and n.fenster[0] <= s.beginn < n.fenster[1]] or offen
     if not zeit:
-        return "Für diese Nacht gibt es noch keine Vorhersage."
+        art = "Dunkel" if n.ganz_dunkel else "Dämmrig, nie ganz dunkel,"
+        return f"{art} von {_uhr(n.dunkel_ab)} bis {_uhr(n.dunkel_bis)} Uhr."
     mittel = lambda f: sum(f(s.wetter) for s in zeit) / len(zeit)  # noqa: E731
     wind = mittel(lambda w: w.wind)
     teile = [_himmel(mittel(lambda w: w.wolken))]
@@ -57,6 +60,11 @@ def begruendung(n: astro.Nacht) -> str:
     teile.append("wenig Wind" if wind < 12 else "etwas Wind" if wind < 25 else "viel Wind")
     if mittel(lambda w: w.feuchte) >= 92:
         teile.append("Tau möglich")
+    return f"{', '.join(teile)}."
+
+
+def begruendung(n: astro.Nacht) -> str:
+    """Zwei kurze Sätze: Himmel in der besten Zeit, sonst wann es dunkel ist, dann der Mond."""
     m = n.mond
     if not m.scheint:
         mond = "Der Mond stört nicht."
@@ -66,7 +74,7 @@ def begruendung(n: astro.Nacht) -> str:
         mond = f"Der Mond geht um {_uhr(m.untergang)} Uhr unter ({m.anteil}\u00a0%)."
     else:
         mond = f"Der Mond scheint die ganze Nacht ({m.anteil}\u00a0%)."
-    return f"{', '.join(teile)}. {mond}"
+    return f"{_wetter(n)} {mond}"
 
 
 def naechte(state) -> list[astro.Nacht] | None:
@@ -82,14 +90,17 @@ def naechte(state) -> list[astro.Nacht] | None:
 
 
 def _laden(request: Request):
+    """Ohne Wetterdienst bleiben Dunkelheit, Mond und Objekte, sie sind gerechnet."""
     state = request.app.state
     with state.db.lesen() as con:
         if "astro" not in einstellungen.aktive_bereiche(con, state.bereiche):
             raise HTTPException(404)
+        ort = einstellungen.astro(con).ort
     try:
         return naechte(state), None
     except DienstFehler as e:
-        return [], str(e)
+        log.warning("Astro ohne Wetter: %s", e)
+        return astro.naechste(ort, {}, datetime.now(UTC)), OHNE_WETTER
 
 
 @router.get("/teile/astro")

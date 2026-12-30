@@ -2,15 +2,17 @@
 {% import "teile/makros.html" as m %}
 {% block seite %}
 {% if ha %}<form class="karte" method="post" action="/einstellungen/astro/standort">
-  <h2>Standort</h2>
-  <p class="leise">Für Sonne, Mond und Wetter. An den Wetterdienst Open-Meteo geht er nur auf etwa zehn Kilometer gerundet.</p>
+  <h2>Standort aus Home Assistant</h2>
+  <p class="leise">Erspart dir, Breite und Länge selbst einzutragen.</p>
   <div class="knopfleiste"><button class="knopf{{ ' knopf-haupt' if werte.breite == '' }}" type="submit">Aus Home Assistant übernehmen</button></div>
 </form>{% endif %}
 <form class="karte formular-karte" method="post" action="/einstellungen/astro">
-  <h2>Teleskop und Nachricht</h2>
+  <h2>Standort</h2>
   <div class="formular">
   {{ m.fehlermeldung(fehler) }}
+  <p class="leise">Für Sonne, Mond und Wetter. An den Wetterdienst Open-Meteo geht er nur auf etwa zehn Kilometer gerundet.</p>
   <div class="paar">{{ m.feld("breite", "Breitengrad", werte.breite, hilfe="Zum Beispiel 50,1") }}{{ m.feld("laenge", "Längengrad", werte.laenge, hilfe="Zum Beispiel 8,7") }}</div>
+  <h2>Teleskop und Nachricht</h2>
   <div class="feld"><label for="teleskop">Teleskop</label>
     <select id="teleskop" name="teleskop">{% for k, t in teleskope.items() %}<option value="{{ k }}"{% if k == werte.teleskop %} selected{% endif %}>{{ t[0] }}</option>{% endfor %}<option value="eigenes"{% if werte.teleskop == "eigenes" %} selected{% endif %}>Anderes, Bildfeld unten eintragen</option></select></div>
   <details{% if werte.teleskop == "eigenes" %} open{% endif %}><summary>Eigenes Bildfeld</summary>

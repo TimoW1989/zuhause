@@ -22,11 +22,11 @@
     {% else %}<li class="leise">In der dunklen Zeit steht gerade nichts Passendes hoch genug.</li>{% endfor %}
   </ul>
 </section>
-<section class="karte" aria-labelledby="t-woche">
+{% if not fehler %}<section class="karte" aria-labelledby="t-woche">
   <h2 id="t-woche">Die nächsten Nächte</h2>
   <ol class="naechte">{% for x in woche %}<li class="nacht-{{ x.urteil }}"><span>{{ x.tag }}</span><strong>{{ x.punkte if x.punkte is not none else "–" }}</strong></li>{% endfor %}</ol>
   <p class="leise klein">Punkte von 100 aus Wolken, Mond, Wind und Feuchte. Ab 60 lohnt es sich.</p>
-</section>
+</section>{% endif %}
 <p class="leise klein">Wetter: <a href="https://open-meteo.com/" rel="noreferrer">Open-Meteo.com</a></p>
 {% endif %}
 {% endblock %}

@@ -29,6 +29,7 @@ def astro_melden(state, jetzt: datetime) -> bool:
         a = einstellungen.astro(con)
         aktiv = "astro" in einstellungen.aktive_bereiche(con, state.bereiche)
         gemeldet = einstellungen.lesen(con, "astro_gemeldet")
+        ziel = einstellungen.lesen(con, "astro_adresse", "")  # öffnet sich beim Antippen
         v = einstellungen.verbindung(con, "homeassistant", state.settings.secret_key)
     if not (aktiv and a.handy and v) or gemeldet == heute.date().isoformat():
         return False
@@ -38,7 +39,7 @@ def astro_melden(state, jetzt: datetime) -> bool:
     text = f"{n.punkte} von 100. {begruendung(n)}"
     try:
         titel = f"Astro: {ueberschrift(n)}"
-        homeassistant.benachrichtigen(v, a.handy, titel, text, state.transport)
+        homeassistant.benachrichtigen(v, a.handy, titel, text, state.transport, ziel)
     except KeineAntwort:  # sonst käme sie den ganzen Abend alle fünf Minuten
         log.warning("Astro-Nachricht ohne Bestätigung, sie wird nicht wiederholt")
     with state.db.schreiben() as con:
