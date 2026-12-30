@@ -202,7 +202,7 @@ def test_lohntabelle_in_der_steuermappe(c):
     bar = {**daten, "lohn": "50", "firma": "=Bar", "ueberweisung": "", **bezahlt}
     c.post(f"/projekte/{pid}/rechnungen/neu", data=bar)
     assert "sind es 700,00" in c.get(f"/dokumente/steuer?jahr={jahr}").text
-    assert c.get("/dokumente/steuer?jahr=1").status_code == 200  # vor jeder bekannten Regel
+    assert c.get("/dokumente/steuer/1/mappe.zip").status_code == 303  # vor jeder Regel: leer
     r = c.get(f"/dokumente/steuer/{jahr}/mappe.zip")  # ohne Belege und ohne Paperless
     z = zipfile.ZipFile(io.BytesIO(r.content))
     text = z.read("Handwerkerlohn aus Projekten.csv").decode("utf-8-sig")
