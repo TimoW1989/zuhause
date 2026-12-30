@@ -60,19 +60,25 @@ class Aufgaben:
 
     def __init__(self, uhr=time.monotonic):
         self._uhr, self._lock = uhr, threading.Lock()
-        self._offen: OrderedDict[str, tuple[bytes, str, float]] = OrderedDict()
+        # Getrennt, damit massenhafte Anfragen ohne Anmeldung kein Einrichten verdrängen
+        self._toepfe: dict[bool, OrderedDict[str, tuple[bytes, str, float]]] = {
+            True: OrderedDict(),
+            False: OrderedDict(),
+        }
 
     def neu(self, zweck: str) -> tuple[str, bytes]:
         kennung, aufgabe = secrets.token_urlsafe(16), secrets.token_bytes(32)
+        offen = self._toepfe[zweck == "login"]
         with self._lock:
-            self._offen[kennung] = (aufgabe, zweck, self._uhr())
-            while len(self._offen) > 1000:
-                self._offen.popitem(last=False)
+            offen[kennung] = (aufgabe, zweck, self._uhr())
+            while len(offen) > 1000:
+                offen.popitem(last=False)
         return kennung, aufgabe
 
     def einloesen(self, kennung: object, zweck: str) -> bytes | None:
         with self._lock:
-            aufgabe, fuer, seit = self._offen.pop(str(kennung), (None, "", 0.0))
+            offen = self._toepfe[zweck == "login"]
+            aufgabe, fuer, seit = offen.pop(str(kennung), (None, "", 0.0))
         return aufgabe if fuer == zweck and self._uhr() - seit < GUELTIG_S else None
 
 
@@ -191,12 +197,13 @@ def pruefen(
     """Kennung der Person oder nichts. Warum es nicht passt, steht absichtlich nirgends."""
     if aufgabe is None or not isinstance(antwort, dict):
         return None
-    z = con.execute(
-        "SELECT * FROM passkey WHERE kennung = ? AND host = ?", (str(antwort.get("id")), ort[0])
-    ).fetchone()
-    if z is None:
-        return None
     try:
+        z = con.execute(
+            "SELECT * FROM passkey WHERE kennung = ? AND host = ?",
+            (str(antwort.get("id")), ort[0]),
+        ).fetchone()
+        if z is None:
+            return None
         stand = webauthn.verify_authentication_response(
             credential=antwort,
             expected_challenge=aufgabe,

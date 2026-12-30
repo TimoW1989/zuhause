@@ -226,3 +226,28 @@ def test_geraetename():
     assert passkey.geraetename("Mozilla/5.0 (iPhone; CPU iPhone OS)") == "iPhone"
     assert passkey.geraetename("Mozilla/5.0 (Linux; Android 16)") == "Android"
     assert passkey.geraetename("") == "Gerät"
+
+
+def test_neues_passwort_macht_alle_geraete_ungueltig(c, g):
+    neu = "vier ganz andere Wörter"
+    daten = {"bisher": PASSWORT, "passwort": neu, "wiederholung": neu}
+    assert c.post("/einstellungen/zugang", data=daten).status_code == 303
+    assert "bitte neu einrichten" in c.get("/einstellungen/zugang").text
+    assert _anmelden(_fremd(c), g).status_code == 422
+
+
+def test_viele_anfragen_verdraengen_kein_einrichten():
+    aufgaben = passkey.Aufgaben()
+    k, aufgabe = aufgaben.neu("neu-1")
+    for _ in range(1100):
+        aufgaben.neu("login")
+    assert aufgaben.einloesen(k, "neu-1") == aufgabe
+    assert sum(map(len, aufgaben._toepfe.values())) == 1000
+
+
+def test_kaputtes_zeichen(c, g):
+    neu = _fremd(c)
+    neu.post("/login/passkey/anfang")
+    kopf = {"content-type": "application/json"}
+    r = neu.post("/login/passkey", content=rb'{"antwort": {"id": "\ud800"}}', headers=kopf)
+    assert r.status_code == 422

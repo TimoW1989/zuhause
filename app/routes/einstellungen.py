@@ -332,11 +332,20 @@ def passwort_setzen(
     try:
         with request.app.state.db.schreiben() as con:
             _passwort_nochmal(request, con, ich, bisher)
+            hatte = passkey.alle(con, ich.id)
             neu = personen.passwort_setzen(con, ich, passwort, wiederholung)
     except PersonenFehler as f:
         return _zugang(request, ich, 422, str(f))
     sitzung_beginnen(request, neu)
-    hinweis(request, "Neues Passwort gespeichert. Andere Geräte sind abgemeldet.")
+    hinweis(
+        request,
+        (
+            "Neues Passwort gespeichert. Andere Geräte sind abgemeldet, das Anmelden ohne Passwort "
+            "bitte neu einrichten."
+            if hatte
+            else "Neues Passwort gespeichert. Andere Geräte sind abgemeldet."
+        ),
+    )
     return _zur("zugang")
 
 

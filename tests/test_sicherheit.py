@@ -22,6 +22,8 @@ OHNE_ANMELDUNG = {
     ("GET", "/health"),
     ("GET", "/login"),
     ("POST", "/login"),
+    ("POST", "/login/passkey/anfang"),
+    ("POST", "/login/passkey"),
     ("GET", "/einrichten"),
     ("POST", "/einrichten"),
     ("POST", "/abmelden"),

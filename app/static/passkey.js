@@ -17,6 +17,10 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(daten),
     });
+    if (r.redirected) {  // inzwischen abgemeldet
+      location.assign("/login");
+      return new Promise(() => {});
+    }
     const a = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(a.fehler || "Das hat nicht geklappt. Bitte noch einmal versuchen.");
     return a;

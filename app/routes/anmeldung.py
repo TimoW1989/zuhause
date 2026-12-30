@@ -120,7 +120,7 @@ def passkey_anfang(request: Request):
 
 
 @router.post("/login/passkey")
-def passkey_anmelden(request: Request, antwort: dict = Body(), weiter: str = Body("/")):
+def passkey_anmelden(request: Request, antwort: dict = Body({}), weiter: str = Body("/")):
     pruefe_herkunft(request)
     aufgabe = request.app.state.passkeys.einloesen(request.session.pop("passkey", ""), "login")
     with request.app.state.db.schreiben() as con:

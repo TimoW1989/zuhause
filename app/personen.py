@@ -166,8 +166,10 @@ def umbenennen(con: sqlite3.Connection, p: Person, name: str) -> None:
 
 
 def passwort_setzen(con: sqlite3.Connection, p: Person, passwort: str, wiederholung: str) -> Person:
-    """Neues Passwort; alle bisherigen Anmeldungen dieser Person enden damit."""
+    """Neues Passwort; alle bisherigen Anmeldungen dieser Person enden damit, auch die Geräte mit
+    Face ID: Wer das alte Passwort kannte, könnte dort eines eingerichtet haben."""
     _passwort_pruefen(passwort, wiederholung, p.name)
+    con.execute("DELETE FROM passkey WHERE person_id = ?", (p.id,))
     con.execute(
         "UPDATE person SET passwort_hash = ?, sitzung = ? WHERE id = ?",
         (passwort_hash(passwort), secrets.token_hex(16), p.id),
