@@ -452,6 +452,36 @@ def bereich_fuellen(request: Request, bid: int, w: dict = Depends(eingaben)):
     return _zu(f"/haushalt/bereiche/{bid}")
 
 
+@router.get("/teile/haushalt/bereiche/{bid}")
+def bereich_blatt(request: Request, bid: int):
+    """Der Raum als Blatt von unten, auf Handy und iPad."""
+    with request.app.state.db.lesen() as con:
+        b = _bereich(con, bid) if bid else _ohne_bereich()
+        takte = [(k, t[2]) for k, t in h.TAKTE.items()]
+        inhalt = _bereich_inhalt(con, b)
+        return render(request, "teile/haushalt_blatt.html", takte=takte, **_datum(), **inhalt)
+
+
+@router.post("/haushalt/bereiche/{bid}/dazu")
+def bereich_dazu(request: Request, bid: int, w: dict = Depends(eingaben)):
+    """Eine Aufgabe aus dem Blatt, zurück kommt die Liste."""
+    fehler, daten = "", {k: w.get(k, "") for k in ("aufgaben", "takt")}
+    try:
+        with request.app.state.db.schreiben() as con:
+            h.fuellen(con, _bereich(con, bid), daten, heute())
+    except EingabeFehler as f:
+        fehler = str(f)
+    if not _htmx(request):
+        if fehler:
+            hinweis(request, fehler, "fehler")
+        return _zu(f"/haushalt/bereiche/{bid}")
+    with request.app.state.db.lesen() as con:
+        inhalt = _bereich_inhalt(con, _bereich(con, bid))
+        return render(
+            request, "teile/haushalt_bereich.html", fehler_dazu=fehler, **_datum(), **inhalt
+        )
+
+
 @router.post("/haushalt/bereiche/{bid}/stelle")
 def bereich_stelle(request: Request, bid: int, w: dict = Depends(eingaben)):
     with request.app.state.db.schreiben() as con:
@@ -473,7 +503,7 @@ def bereich_pause(request: Request, bid: int, w: dict = Depends(eingaben)):
         hinweis(request, str(f), "fehler")
         return _zu(f"/haushalt/bereiche/{bid}")
     hinweis(request, f"„{b.name}“ läuft weiter." if "ende" in w else f"„{b.name}“ macht Pause.")
-    return _zu(f"/haushalt/bereiche/{bid}")
+    return _zu(sicheres_ziel(w.get("zurueck") or f"/haushalt/bereiche/{bid}"))
 
 
 @router.post("/haushalt/bereiche/{bid}/entfernen")

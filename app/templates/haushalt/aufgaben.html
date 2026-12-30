@@ -4,8 +4,8 @@
 {% if pause %}<form class="meldung meldung-warnung pause" method="post" action="/haushalt/pause"><p>Pause bis {{ datum(pause) }}. Solange steht nichts an und es kommt keine Nachricht zu Aufgaben.</p><button class="knopf" type="submit" name="ende" value="1">Pause beenden</button></form>{% endif %}
 <nav class="umschalter" aria-label="Ansicht"><a href="/haushalt?ansicht=termin"{% if ansicht != "bereiche" %} aria-current="true"{% endif %}>Nach Termin</a><a href="/haushalt?ansicht=bereiche"{% if ansicht == "bereiche" %} aria-current="true"{% endif %}>Nach Bereich</a></nav>
 {% if ansicht == "bereiche" %}
-{% if staende %}<ul class="bereiche">{% for s in staende %}{% set k, wort = s.zustand %}
-  <li><a class="bereich-kachel" href="/haushalt/bereiche/{{ s.b.id }}"><span class="zeichen zeichen-{{ s.b.symbol }}">{{ symbol(s.b.symbol) }}</span>
+{% if staende %}<ul class="bereiche" data-blatt-liste>{% for s in staende %}{% set k, wort = s.zustand %}
+  <li><a class="bereich-kachel" href="/haushalt/bereiche/{{ s.b.id }}" data-blatt="/teile/haushalt/bereiche/{{ s.b.id }}" data-name="{{ s.b.name }}"><span class="zeichen zeichen-{{ s.b.symbol }}">{{ symbol(s.b.symbol) }}</span>
     <span class="text"><strong>{{ s.b.name }}</strong>
       <span class="leise klein">{% if s.ruht %}Pause{% if s.b.pause_bis %} bis {{ datum(s.b.pause_bis) }}{% endif %}{% elif not s.anzahl %}noch leer{% elif s.liegt or s.dran %}{% if s.liegt %}<span class="ueberfaellig">{{ s.liegt }} überfällig</span>{% endif %}{% if s.liegt and s.dran %}, {% endif %}{% if s.dran %}{{ s.dran }} heute{% endif %}{% elif s.naechste %}{{ s.naechste.name }} {{ wann(s.naechste.faellig) }}{% else %}{{ s.anzahl }} ohne Termin{% endif %}</span>
       {% if not s.ruht %}{{ f.balken(s.frische, s.zustand) }}{% endif %}</span></a></li>{% endfor %}</ul>

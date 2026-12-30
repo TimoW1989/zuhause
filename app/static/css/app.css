@@ -277,3 +277,42 @@ progress::-moz-progress-bar { background: var(--farbe-balken); }
 .nur-symbol { flex: none; min-width: 2.75rem; padding: 0; justify-content: center; }
 .suchfeld { display: flex; gap: 0.75rem; }
 .suchfeld input { flex: 1; min-width: 0; }
+
+/* Blatt von unten, siehe menue.js. Die Reiter oben fallen dann weg, die Überschrift nennt die Seite. */
+.unterseite { display: none; }
+@media (max-width: 1023px) and (scripting: enabled) {
+  :root:not(.ohne-blatt) .unterseiten { display: none; }
+  :root:not(.ohne-blatt) .unterseite { display: inline; }
+}
+.schleier { position: fixed; z-index: 18; inset: 0; background: rgb(10 20 32 / 0.45); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.vonunten {
+  position: fixed; z-index: 19; inset: auto 0 0; max-width: 40rem; max-height: 85dvh; margin: 0 auto; overflow-y: auto; overscroll-behavior: contain;
+  padding: 0.6rem 1rem calc(var(--leiste, 5rem) + 1rem); border-radius: 20px 20px 0 0; background: var(--farbe-flaeche);
+  transform: translateY(100%); transition: transform 0.24s ease-out;
+}
+.vonunten:focus { outline: 0; }
+.blatt-offen .schleier { opacity: 1; pointer-events: auto; }
+.blatt-offen .vonunten { transform: none; }
+.blatt-offen { overflow: hidden; }
+.blatt-offen .zuhause-punkte a[aria-current]:not([aria-expanded="true"]) { background: none; }
+.zuhause-punkte a[aria-expanded="true"] { background: var(--farbe-akzent-leise); color: var(--farbe-text); font-weight: 600; }
+.griff { width: 2.5rem; height: 5px; margin: 0 auto 0.6rem; border-radius: 3px; background: var(--farbe-rahmen); }
+.blatt-kopf { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; }
+.blatt-kopf h2 { flex: 1; margin: 0; }
+.rund { display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 50%; background: var(--farbe-flaeche-2); color: var(--farbe-text); cursor: pointer; }
+.pfeil { width: 0.6rem; height: 0.6rem; border: solid currentcolor; border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.zurueck-pfeil .pfeil { transform: translateX(2px) rotate(-135deg); }
+.kreuz { position: relative; width: 1rem; height: 1rem; }
+.kreuz::before, .kreuz::after { content: ""; position: absolute; inset: 7px 0 auto; height: 2px; border-radius: 1px; background: currentcolor; transform: rotate(45deg); }
+.kreuz::after { transform: rotate(-45deg); }
+.blatt-liste { margin: 0.35rem 0 0.75rem; padding: 0; list-style: none; }
+.blatt-liste li + li { border-top: 1px solid var(--farbe-rahmen); }
+.blatt-liste a { display: flex; align-items: center; gap: 0.875rem; min-height: 3.25rem; padding: 0 0.5rem; border-radius: 10px; color: var(--farbe-text); text-decoration: none; }
+.blatt-liste a > span:first-of-type { flex: 1; }
+.blatt-liste .symbol { color: var(--farbe-text-leise); }
+.blatt-liste .pfeil { color: var(--farbe-text-leise); }
+.blatt-liste a[aria-current] { background: var(--farbe-akzent-leise); font-weight: 600; }
+.blatt-liste .zahl { padding: 0.05rem 0.55rem; border-radius: 8px; background: var(--farbe-akzent-leise); font-size: 0.875rem; font-weight: 600; }
+.vonunten .knopf-haupt { width: 100%; justify-content: center; }
+@media (min-width: 1024px) { .vonunten, .schleier { display: none; } }
+@media (prefers-reduced-motion: reduce) { .vonunten, .schleier { transition: none; } }

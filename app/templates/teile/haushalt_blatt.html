@@ -1,0 +1,15 @@
+{% import "haushalt/makros.html" as f %}
+{% set seite = "/haushalt/bereiche/" ~ b.id %}
+<div class="blatt-kopf"><span class="zeichen zeichen-{{ b.symbol }}">{{ symbol(b.symbol) }}</span><h2>{{ b.name }}</h2>
+  <button class="rund" type="button" data-blatt-zu aria-label="Schließen"><span class="kreuz" aria-hidden="true"></span></button></div>
+{% include "teile/haushalt_bereich.html" %}
+{% if b.id %}
+<form class="blatt-neu" data-leeren hx-post="{{ seite }}/dazu" hx-target="#bereich-aufgaben" hx-swap="outerHTML">
+  <input name="aufgaben" aria-label="Neue Aufgabe" placeholder="Neue Aufgabe" maxlength="80" required autocomplete="off">
+  <select name="takt" aria-label="Wie oft?">{% for k, t in takte %}<option value="{{ k }}"{% if k == "1-wochen" %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+  <button class="knopf knopf-haupt" type="submit">Eintragen</button></form>
+<details class="blatt-mehr"><summary>Bereich bearbeiten</summary><div class="knopfleiste">
+  <a class="knopf" href="{{ seite }}#fuellen">Vorschläge</a><a class="knopf" href="{{ seite }}#name">Name und Symbol</a>
+  <form method="post" action="{{ seite }}/pause"><input type="hidden" name="zurueck" value="/haushalt?ansicht=bereiche"><button class="knopf" type="submit"{% if ruht %} name="ende" value="1"{% endif %}>{{ "Pause beenden" if ruht else "Pausieren" }}</button></form>
+  <a class="knopf" href="{{ seite }}">Alles zum Bereich</a></div></details>
+{% else %}<p class="abstand"><a class="knopf" href="{{ seite }}">Aufgaben einsortieren</a></p>{% endif %}

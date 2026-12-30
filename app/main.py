@@ -155,6 +155,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
         finanzen,
         haushalt,
         lernen,
+        menue,
         projekte,
         start,
         suche,
@@ -171,6 +172,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
         astro,
         suche,
         einstellungen,
+        menue,
     ):
         app.include_router(modul.router)
     app.include_router(schutz.router)

@@ -8,3 +8,9 @@ document.addEventListener("htmx:afterSwap", () => {
   for (const id of offen) document.getElementById(id)?.setAttribute("open", "");
   offen = [];
 });
+// Ein Link auf ein <details> zeigt es gleich aufgeklappt
+const gemeint = location.hash && document.getElementById(location.hash.slice(1));
+if (gemeint?.tagName === "DETAILS") {
+  gemeint.open = true;
+  gemeint.scrollIntoView();
+}

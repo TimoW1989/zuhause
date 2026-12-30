@@ -10,7 +10,7 @@
 {% if einsortierbar %}<form class="karte" method="post" action="/haushalt/einsortieren"><p>{{ "Eine Aufgabe passt" if einsortierbar == 1 else einsortierbar ~ " Aufgaben passen" }} in übliche Bereiche wie Küche oder Auto.</p><div class="knopfleiste abstand"><button class="knopf" type="submit">Passend einsortieren</button></div></form>{% endif %}
 </div>
 {% if b.id %}<div class="stapel">
-<section class="karte" aria-labelledby="t-fuellen"><h2 id="t-fuellen">Aufgaben eintragen</h2>
+<section class="karte" id="fuellen" aria-labelledby="t-fuellen"><h2 id="t-fuellen">Aufgaben eintragen</h2>
   <form class="formular" method="post" action="/haushalt/bereiche/{{ b.id }}/fuellen">
     {{ m.fehlermeldung(fuellen.f) }}
     {% if vorschlaege %}<fieldset><legend>Vorschläge</legend>{% for v in vorschlaege %}<label class="wahl"><input type="checkbox" name="v-{{ v.kennung }}" value="1"{% if fuellen.get("v-" ~ v.kennung) %} checked{% endif %}><span>{{ v.name }}<br><span class="leise klein">{{ v.rhythmus }}</span></span></label>{% endfor %}</fieldset>{% endif %}
@@ -21,7 +21,7 @@
     <div><button class="knopf knopf-haupt" type="submit">Eintragen</button></div>
   </form></section>
 <section class="karte einstellen" aria-label="Bereich einstellen">
-  <details{% if fehler %} open{% endif %}><summary>Name und Symbol</summary>
+  <details id="name"{% if fehler %} open{% endif %}><summary>Name und Symbol</summary>
     <form class="formular" method="post" action="/haushalt/bereiche/{{ b.id }}">{{ m.fehlermeldung(fehler) }}
       {{ f.text("name", "Name", werte.name, pflicht=true) }}
       <fieldset class="symbolwahl"><legend>Symbol</legend><div>{% for k, n in symbole.items() %}<label><input type="radio" name="symbol" value="{{ k }}"{% if k == werte.symbol %} checked{% endif %}><span class="zeichen" title="{{ n }}">{{ symbol(k) }}<span class="nur-sr">{{ n }}</span></span></label>{% endfor %}</div></fieldset>

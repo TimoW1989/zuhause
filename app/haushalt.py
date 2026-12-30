@@ -973,6 +973,15 @@ def kann_warten(con: sqlite3.Connection, pid: int | None, heute: date) -> set[in
     return warten
 
 
+def heute_offen(con: sqlite3.Connection, pid: int, heute: date) -> int:
+    """So viele stehen unter „Heute“, ohne was warten kann."""
+    ruhe, warten = pause(con), kann_warten(con, pid, heute)
+    return sum(
+        bool(a.faellig and a.faellig <= heute and a.id not in warten and not a.ruht(heute, ruhe))
+        for a in aufgaben(con)
+    )
+
+
 # --- Verlauf -----------------------------------------------------------------------------------
 
 

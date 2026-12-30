@@ -16,6 +16,7 @@
   <script src="/static/htmx.min.js" defer></script>
   <script src="/static/absenden.js" defer></script>
   <script src="/static/offen.js" defer></script>
+  {% if menue and not einrichtung %}<script src="/static/menue.js" defer></script>{% endif %}
 </head>
 <body{% if menue and not einrichtung %} class="mit-menue"{% endif %}>
   <a class="sprunglink" href="#inhalt">Zum Inhalt springen</a>

@@ -1,0 +1,12 @@
+{% macro punkt(name, ziel, zeichen, zahl=0, tiefer=false) %}<li><a href="{{ ziel }}"{% if tiefer %} data-tiefer{% endif %}>{{ symbol(zeichen) }}<span>{{ name }}</span>{% if zahl %}<span class="zahl">{{ zahl }}<span class="nur-sr"> offen</span></span>{% endif %}{% if tiefer %}<span class="pfeil" aria-hidden="true"></span>{% endif %}</a></li>{% endmacro %}
+{% set hinten = weitere | map(attribute="ziel") | list %}
+{% for b in blaetter %}<section data-menue="{{ b.ziel }}" aria-label="{{ b.name }}">
+  <div class="blatt-kopf">{% if b.ziel in hinten %}<button class="rund zurueck-pfeil" type="button" data-menue-zurueck aria-label="Zurück zu „Mehr“"><span class="pfeil" aria-hidden="true"></span></button>{% endif %}<h2>{{ b.name }}</h2></div>
+  <ul class="blatt-liste">{% for name, ziel, zeichen in seiten[b.ziel] %}{{ punkt(name, ziel, zeichen, zahlen.get(ziel)) }}{% endfor %}</ul>
+  {% if b.ziel in knoepfe %}{% set name, ziel = knoepfe[b.ziel] %}<a class="knopf knopf-haupt" href="{{ ziel }}">{{ symbol("plus") }}{{ name }}</a>{% endif %}
+</section>
+{% endfor %}
+{% if weitere %}<section data-menue="/mehr" aria-label="Mehr">
+  <div class="blatt-kopf"><h2>Mehr</h2></div>
+  <ul class="blatt-liste">{{ punkt("Suche", "/suche", "lupe") }}{% for p in weitere %}{{ punkt(p.name, p.ziel, p.symbol, zahlen.get(p.ziel), p.ziel in seiten) }}{% endfor %}</ul>
+</section>{% endif %}

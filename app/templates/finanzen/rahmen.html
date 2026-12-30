@@ -3,7 +3,7 @@
 {% block stil %}<link rel="stylesheet" href="/static/css/finanzen.css">
   {% if auffrischen %}{# nach der Pause zeigt der Bildschirm von selbst die Sperre #}<meta http-equiv="refresh" content="905">{% endif %}{% endblock %}
 {% block inhalt %}
-<div class="finanzkopf"><h1>Finanzen</h1>{% if request.state.nachfrage %}<form method="post" action="/finanzen/sperren"><button class="knopf" type="submit">Sperren</button></form>{% endif %}</div>
-<nav class="seiten reiter" aria-label="Finanzen"><ul>{% for k, name in seiten %}<li><a href="/finanzen{{ '/' ~ k if k }}"{% if k == seite %} aria-current="page"{% endif %}>{{ name }}</a></li>{% endfor %}</ul></nav>
+<div class="finanzkopf"><h1>Finanzen{% for k, name in seiten if k and k == seite %}<span class="unterseite">: {{ name }}</span>{% endfor %}</h1>{% if request.state.nachfrage %}<form method="post" action="/finanzen/sperren"><button class="knopf" type="submit">Sperren</button></form>{% endif %}</div>
+<nav class="seiten reiter unterseiten" aria-label="Finanzen"><ul>{% for k, name in seiten %}<li><a href="/finanzen{{ '/' ~ k if k }}"{% if k == seite %} aria-current="page"{% endif %}>{{ name }}</a></li>{% endfor %}</ul></nav>
 {% block teil %}{% endblock %}
 {% endblock %}

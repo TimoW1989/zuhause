@@ -112,3 +112,7 @@ fieldset legend { margin-bottom: 0.35rem; }
 .kommt li { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; padding: 0.25rem 0; }
 .kommt .text { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .kommt a { color: inherit; }
+.vonunten #bereich-aufgaben { padding: 0.5rem 0 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.blatt-neu { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 0.5rem; margin-top: 0.875rem; }
+.blatt-neu .knopf { grid-column: 1 / -1; }
+.blatt-mehr { margin-top: 0.5rem; }

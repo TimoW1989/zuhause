@@ -61,6 +61,12 @@ def _zur(seite: str) -> RedirectResponse:
     return RedirectResponse(f"/einstellungen/{seite}", status_code=303)
 
 
+def unterseiten(p: Person, aktive: list[str]) -> list[tuple[str, str]]:
+    return [
+        (k, n) for k, n, nur in SEITEN if (p.verwalter or not nur) and (k != "astro" or k in aktive)
+    ]
+
+
 def _seite(request: Request, seite: str, status: int = 200, vorlage: str = "", **ctx):
     p: Person = request.state.person
     with request.app.state.db.lesen() as con:
@@ -75,11 +81,7 @@ def _seite(request: Request, seite: str, status: int = 200, vorlage: str = "", *
         f"einstellungen/{vorlage or seite}.html",
         status,
         seite=seite,
-        seiten=[
-            (k, n)
-            for k, n, nur in SEITEN
-            if (p.verwalter or not nur) and (k != "astro" or k in aktive)
-        ],
+        seiten=unterseiten(p, aktive),
         einrichtung=offen and seite in EINRICHTUNG,
         schritte=[(k, n) for k, n, _ in SEITEN if k in EINRICHTUNG],
         weiter=weiter,

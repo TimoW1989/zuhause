@@ -378,7 +378,7 @@ def finanzen_fuellen(s):
 def entsperren(seite):
     seite.get_by_label("Passwort").fill(PASSWORT)
     seite.get_by_role("button", name="Weiter").click()
-    expect(seite.get_by_role("navigation", name="Finanzen")).to_be_visible()
+    expect(seite).not_to_have_url(re.compile("entsperren"))
 
 
 def projekte_fuellen(s):
@@ -623,7 +623,7 @@ def test_passt_auf_den_bildschirm(browser, server, zustand, pfad, groesse, schem
             expect(seite.get_by_role("link", name="Weiterlernen")).to_be_visible()
             expect(seite.get_by_text("Altglas wegbringen")).to_be_visible()
             expect(seite.get_by_role("button", name="Abhaken: Milch")).to_be_visible()
-            einzeln = [t for t in teile if not t.endswith("/anstehend")]
+            einzeln = [t for t in teile if not t.endswith(("/anstehend", "/menue"))]
             assert len(einzeln) == 8, "jeder Teil wird genau einmal geladen"
             expect(seite.get_by_role("heading", name="Neue Post")).to_be_visible()
         if pfad == "/haushalt/woche":
@@ -761,6 +761,128 @@ def test_doppelter_tipp_am_handy_traegt_nur_einmal_ein(browser, server, zustand)
         name.press("Enter")
         expect(seite.get_by_text("Rankgitter bauen")).to_be_visible()
         expect(seite.get_by_role("link", name="Regentonne kaufen")).to_have_count(1)
+    finally:
+        kontext.close()
+
+
+@pytest.mark.parametrize("schema", ["light", "dark"])
+@pytest.mark.parametrize("groesse", GROESSEN)
+def test_menue_ueber_der_leiste(browser, server, zustand, groesse, schema):
+    breite, hoehe = GROESSEN[groesse]
+    kontext = browser.new_context(
+        base_url=server[0],
+        viewport={"width": breite, "height": hoehe},
+        color_scheme=schema,
+        storage_state=zustand,
+    )
+    s, fehler = kontext.new_page(), []
+    s.on("pageerror", lambda e: fehler.append(str(e)))
+    s.on("console", lambda m: fehler.append(m.text) if m.type == "error" else None)
+
+    def bild(name):
+        if BILDER:
+            s.wait_for_timeout(350)
+            s.screenshot(path=f"{BILDER}/{name}-{groesse}-{schema}.png")
+
+    leiste, blatt = s.locator(".zuhause-menue"), s.locator(".vonunten")
+    try:
+        s.goto("/")
+        punkt = leiste.get_by_role("link", name="Haushalt")
+        if breite >= 1024:  # am PC führt der Tipp wie bisher auf die Seite
+            punkt.click()
+            s.wait_for_url("**/haushalt")
+            assert not punkt.get_attribute("aria-haspopup")
+            expect(s.get_by_role("navigation", name="Haushalt")).to_be_visible()
+            expect(blatt).to_be_hidden()
+            return
+        expect(punkt).to_have_attribute("aria-expanded", "false")
+        punkt.click()
+        expect(blatt.get_by_role("link", name="Einkauf")).to_be_visible()
+        expect(punkt).to_have_attribute("aria-expanded", "true")
+        assert s.url.rstrip("/") == server[0]
+        bild("menue-haushalt")
+        klein = blatt.evaluate(
+            "b => [...b.querySelectorAll('a, button')].filter(e =>"
+            " e.getBoundingClientRect().height < 44).map(e => e.textContent)"
+        )
+        assert not klein, "zu klein zum Tippen"
+        punkt.click()  # noch einmal schließt
+        expect(blatt).to_be_hidden()
+        punkt.click()
+        s.locator(".schleier").click(position={"x": 20, "y": 20})
+        expect(blatt).to_be_hidden()
+        punkt.click()
+        s.keyboard.press("Escape")
+        expect(blatt).to_be_hidden()
+        expect(punkt).to_be_focused()
+        punkt.click()
+        blatt.get_by_role("link", name="Einkauf").click()
+        s.wait_for_url("**/haushalt/einkauf")
+        expect(s.get_by_role("navigation", name="Haushalt")).to_be_hidden()
+        expect(punkt).to_have_attribute("aria-expanded", "false")
+        punkt.click()
+        expect(blatt.locator("[aria-current]")).to_have_text("Einkauf")
+        s.keyboard.press("Escape")
+        # hinter „Mehr“ eine Ebene tiefer und zurück
+        mehr = leiste.get_by_role("link", name="Mehr")
+        mehr.click()
+        bild("menue-mehr")
+        blatt.get_by_role("link", name="Einstellungen").click()
+        expect(blatt.get_by_role("link", name="Mein Zugang")).to_be_visible()
+        blatt.get_by_role("button", name="Zurück").click()
+        blatt.get_by_role("link", name="Einstellungen").click()
+        blatt.get_by_role("link", name="Links").click()
+        s.wait_for_url("**/einstellungen/links")
+        mehr.click()  # öffnet gleich die Unterseiten von hier
+        expect(blatt.locator("[aria-current]")).to_have_text("Links")
+        assert not fehler
+    finally:
+        kontext.close()
+
+
+@pytest.mark.parametrize("schema", ["light", "dark"])
+@pytest.mark.parametrize("groesse", ["handy", "ipad-hoch"])
+def test_raum_als_blatt(browser, server, zustand, groesse, schema):
+    breite, hoehe = GROESSEN[groesse]
+    kontext = browser.new_context(
+        base_url=server[0],
+        viewport={"width": breite, "height": hoehe},
+        color_scheme=schema,
+        storage_state=zustand,
+    )
+    s, name = kontext.new_page(), f"Dachboden {groesse} {schema}"
+    fehler = []
+    s.on("pageerror", lambda e: fehler.append(str(e)))
+    s.on("console", lambda m: fehler.append(m.text) if m.type == "error" else None)
+    try:
+        s.goto("/haushalt?ansicht=bereiche")
+        s.get_by_label("Eigener Bereich").fill(name)
+        s.get_by_role("button", name="Anlegen").click()
+        s.wait_for_url("**/haushalt/bereiche/*")
+        seite = s.url
+        s.goto("/haushalt?ansicht=bereiche")
+        s.get_by_role("link", name=name).click()
+        blatt = s.get_by_role("dialog", name=name)
+        for aufgabe in ("Lüften", "Kartons aussortieren"):
+            blatt.get_by_label("Neue Aufgabe").fill(aufgabe)
+            blatt.get_by_role("button", name="Eintragen").click()
+            expect(blatt.get_by_role("link", name=aufgabe)).to_be_visible()
+            expect(blatt.get_by_label("Neue Aufgabe")).to_have_value("")
+        blatt.get_by_role("button", name="Lüften erledigt").click()
+        expect(blatt.get_by_role("button", name="Rückgängig: Lüften")).to_be_visible()
+        blatt.get_by_text("Bereich bearbeiten").click()
+        if BILDER:
+            s.wait_for_timeout(350)
+            s.screenshot(path=f"{BILDER}/raum-{groesse}-{schema}.png")
+        blatt.get_by_role("button", name="Schließen").click()
+        kachel = s.get_by_role("link", name=name)
+        expect(kachel).not_to_contain_text("noch leer")  # die Kachel kennt den neuen Stand
+        kachel.click()
+        blatt.get_by_text("Bereich bearbeiten").click()
+        blatt.get_by_role("link", name="Name und Symbol").click()
+        expect(s.locator("#name input[name='name']")).to_be_visible()
+        s.request.post(f"{seite}/entfernen")
+        assert not fehler
     finally:
         kontext.close()
 
