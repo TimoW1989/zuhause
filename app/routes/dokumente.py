@@ -12,7 +12,7 @@ from fastapi.responses import RedirectResponse, Response, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from app import dokumente as d
-from app import einstellungen, fundstellen, projekte, steuermappe
+from app import einstellungen, fundstellen, projekte, steuermappe, unterlagen
 from app.dienste import paperless
 from app.dienste.abruf import DienstFehler
 from app.dienste.paperless import Dok
@@ -365,6 +365,12 @@ def _dokumentseite(request: Request, nr: int, status=200, werte=None, fehler=Non
     with request.app.state.db.lesen() as con:
         e, regeln = d.eintrag(con, nr), d.regeln(con)
         weiter = _weiter(request, con, nr) if e else []
+        gehoert_zu, projekt_wahl = [], []
+        if "projekte" in einstellungen.aktive_bereiche(con, request.app.state.bereiche):
+            gehoert_zu = unterlagen.projekte_zu(con, nr)
+            projekt_wahl = [
+                p for p in projekte.alle(con, projekte.Projekt) if p.lage != "verworfen"
+            ]
     if dok is None and e is None:
         if fort:
             raise HTTPException(404, "Dieses Dokument gibt es in Paperless nicht.")
@@ -392,6 +398,9 @@ def _dokumentseite(request: Request, nr: int, status=200, werte=None, fehler=Non
         fristen=fristen,
         fort=fort,
         weiter=weiter,
+        gehoert_zu=gehoert_zu,
+        projekt_wahl=projekt_wahl,
+        projekt_arten=list(unterlagen.ARTEN.items()),
         paperless_fehler=hinweis_,
         oeffnen=f"{basis}{nr}/details" if basis and not fort else "",
         fehler=fehler,

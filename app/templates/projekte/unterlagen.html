@@ -1,0 +1,36 @@
+{% extends "projekte/rahmen.html" %}
+{% block titel %}Unterlagen · {{ p.name }}{% endblock %}
+{% block zurueck %}{{ g.zurueck(p) }}{% endblock %}
+{% block ueberschrift %}Unterlagen{% endblock %}
+{% block reiter %}{% endblock %}
+{% block seite %}
+{% if stoerung %}<p class="meldung meldung-warnung">{{ stoerung }} Was schon verknüpft ist, bleibt hier stehen.</p>{% endif %}
+{% if not verbunden %}<section class="karte"><p>Zum Suchen und Hochladen muss Paperless verbunden sein.{% if person.verwalter %} <a href="/einstellungen/verbindungen">Verbinden</a>{% endif %}</p></section>{% endif %}
+<div class="zwei"><div class="stapel" id="liste">
+{% if eingang %}<section class="karte" aria-live="polite"{% if eingang | selectattr("fehler", "equalto", "") | list and not stoerung %} hx-get="/projekte/{{ p.id }}/unterlagen" hx-trigger="load delay:4s" hx-select="#liste" hx-target="#liste" hx-swap="outerHTML"{% endif %}><h2>Unterwegs</h2>
+  <ul class="punkte">{% for u in eingang %}<li class="umbruch"><span class="text"><span>{{ u.titel }}</span><span class="{{ 'ueberfaellig' if u.fehler else 'leise' }} klein">{{ u.fehler or "Paperless liest das Dokument ein. Du musst nicht warten." }}</span></span>{% if u.fehler %}<form method="post" action="/projekte/unterlagen/{{ u.id }}/loesen"><button class="knopf" type="submit" aria-label="{{ u.titel }} entfernen">Entfernen</button></form>{% endif %}</li>{% endfor %}</ul></section>{% endif %}
+{% for name, liste in gruppen %}<section class="karte" aria-label="{{ name }}"><h2>{{ name }}</h2>
+  <ul class="punkte">{% for u in liste %}<li class="umbruch"><span class="text"><a href="/dokumente/{{ u.nr }}">{{ u.titel }}</a><span class="leise klein">{{ [u.absender, datum(u.datum) if u.datum] | select | join(" · ") }}{% if u.gekennzeichnet %} · Schlagwort gesetzt{% endif %}</span></span>
+    {% if u.art in ("angebot", "rechnung") and u.nr not in benutzt %}<a class="knopf" href="/projekte/{{ p.id }}/{{ 'angebote' if u.art == 'angebot' else 'rechnungen' }}/neu?dokument={{ u.nr }}" aria-label="{{ u.titel }} als {{ 'Angebot' if u.art == 'angebot' else 'Rechnung' }} eintragen">{{ "Angebot" if u.art == "angebot" else "Rechnung" }} eintragen</a>{% endif %}
+    <details><summary><span aria-hidden="true">Ändern</span><span class="nur-sr">{{ u.titel }} ändern</span></summary>
+      <form class="formular" method="post" action="/projekte/unterlagen/{{ u.id }}/art"><div class="feld"><label for="art-{{ u.id }}">Art</label><select id="art-{{ u.id }}" name="art">{% for k, n in arten %}<option value="{{ k }}"{% if k == u.art %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+        <div class="knopfleiste"><button class="knopf" type="submit">Speichern</button>{% if basis %}<a class="knopf" href="{{ basis }}{{ u.nr }}/details" rel="noreferrer">In Paperless öffnen</a>{% endif %}<button class="knopf" type="submit" formaction="/projekte/unterlagen/{{ u.id }}/loesen">Verknüpfung lösen</button></div></form>
+      <p class="leise klein abstand-klein">Beim Lösen bleibt das Dokument in Paperless.</p></details></li>{% endfor %}</ul></section>
+{% else %}{% if not eingang %}<section class="karte"><p class="leise">Noch keine Unterlagen. Angebote, Verträge, Bescheide und Pläne liegen in Paperless, hier steht, welche zu „{{ p.name }}“ gehören.</p></section>{% endif %}{% endfor %}
+</div>
+{% if verbunden %}<div class="stapel">
+<section class="karte" aria-labelledby="t-suchen"><h2 id="t-suchen">In Paperless suchen</h2>
+  <form class="suchfeld" method="get" action="/projekte/{{ p.id }}/unterlagen"><label class="nur-sr" for="q">Suchen</label><input id="q" name="q" type="search" value="{{ q }}" autocomplete="off" enterkeyhint="search"><button class="knopf" type="submit">Suchen</button></form>
+  {% if treffer %}{% if treffer.treffer %}<ul class="punkte abstand-klein">{% for dok, stelle in treffer.treffer %}<li class="umbruch"><span class="text"><a href="/dokumente/{{ dok.id }}">{{ dok.titel }}</a><span class="leise klein">{{ [dok.absender, datum(dok.datum)] | select | join(" · ") }}</span></span>
+    {% if dok.id in verknuepft %}<span class="marke marke-gut">verknüpft</span>{% else %}<form class="wahlen" method="post" action="/projekte/unterlagen"><input type="hidden" name="projekt" value="{{ p.id }}"><input type="hidden" name="nr" value="{{ dok.id }}"><input type="hidden" name="q" value="{{ q }}"><select name="art" aria-label="Art: {{ dok.titel }}">{% for k, n in arten %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select><button class="knopf" type="submit" aria-label="{{ dok.titel }} anhängen">Anhängen</button></form>{% endif %}</li>{% endfor %}</ul>
+  {% if treffer.gesamt > treffer.treffer | length %}<p class="leise klein abstand-klein">{{ treffer.gesamt }} Treffer, hier die ersten {{ treffer.treffer | length }}. Ein Wort mehr grenzt ein.</p>{% endif %}{% else %}<p class="leise abstand-klein">Nichts gefunden.</p>{% endif %}{% endif %}</section>
+<section class="karte" id="hochladen" aria-labelledby="t-hoch"><h2 id="t-hoch">Neu hochladen</h2>
+  <form class="formular" method="post" action="/projekte/hochladen/{{ p.id }}" enctype="multipart/form-data">{{ m.fehlermeldung(fehler) }}
+    <div class="feld"><label for="datei">Foto oder PDF</label><input id="datei" name="datei" type="file" accept="image/jpeg,image/png,application/pdf" required aria-describedby="datei-hilfe"><p class="leise klein" id="datei-hilfe">Landet in Paperless und ist dann hier verknüpft, höchstens 25 MB.</p></div>
+    {{ f.auswahl("art", "Was ist es?", arten, w.art or "angebot") }}{{ f.text("titel", "Titel, wenn du magst", w.titel or "", laenge=120) }}
+    <div><button class="knopf" type="submit">An Paperless schicken</button></div></form></section>
+<details class="karte fertige"{% if p.schlagwort %} open{% endif %}><summary>Schlagwort in Paperless{% if p.schlagwort %}: {{ p.schlagwort }}{% endif %}</summary>
+  <p class="leise klein">{% if p.schlagwort %}Jede Unterlage dieses Projekts trägt in Paperless das Schlagwort „{{ p.schlagwort }}“. Anderes ändert „Zuhause“ dort nicht.{% else %}Ist es eingeschaltet, hängt „Zuhause“ an jede Unterlage dieses Projekts ein Schlagwort. Vorhandene Schlagwörter bleiben, sonst ändert sich in Paperless nichts.{% endif %}</p>
+  <form class="abstand-klein" method="post" action="/projekte/{{ p.id }}/kennzeichen">{% if p.schlagwort %}<input type="hidden" name="aus" value="1"><button class="knopf" type="submit">Ausschalten</button>{% else %}<div class="formular">{{ f.text("schlagwort", "Schlagwort", "Projekt " ~ p.name, laenge=100, pflicht=true) }}<div><button class="knopf" type="submit">Einschalten</button></div></div>{% endif %}</form></details>
+</div>{% endif %}</div>
+{% endblock %}

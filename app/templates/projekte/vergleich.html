@@ -1,0 +1,36 @@
+{% extends "projekte/rahmen.html" %}
+{% block titel %}Angebote vergleichen · {{ p.name }}{% endblock %}
+{% block zurueck %}{{ g.zurueck(p) }}{% endblock %}
+{% block ueberschrift %}Angebote vergleichen{% endblock %}
+{% block reiter %}{% endblock %}
+{% block seite %}
+{% for name, merkmale, spalten, vergeben in gruppen %}{% set fehler_hier = fehler if fehler.gewerk == name else {} %}{% set niedrig = spalten[0].summe %}
+<section class="vergleichsgruppe" aria-label="{{ name or 'Angebote' }}">
+  {% if name or gruppen | length > 1 %}<h2>{{ name or "Allgemein" }}</h2>{% endif %}
+  <div class="vergleich">{% for x in spalten %}{% set a = x.a %}<article class="karte reihen-{{ merkmale | length + 9 }}{{ ' abgesagt' if vergeben and not a.angenommen }}" aria-labelledby="v-{{ a.id }}">
+    <div><h3 id="v-{{ a.id }}"><a href="/projekte/angebote/{{ a.id }}">{{ a.firma }}</a></h3>{% if a.angenommen %}<span class="marke marke-gut">Zuschlag erteilt</span>{% elif vergeben %}<span class="marke">abgesagt</span>{% elif a.gueltig and a.gueltig < heute %}<span class="marke marke-fehlt">abgelaufen</span>{% endif %}</div>
+    <dl class="reihen-{{ merkmale | length + 6 }}">
+      <div><dt>Preis brutto</dt><dd>{{ euro(a.betrag) }}</dd></div>
+      <div><dt>Davon Lohn</dt><dd>{% if a.lohn is none %}{{ g.fehlt() }}{% else %}{{ euro(a.lohn) }}{% endif %}</dd></div>
+      <div><dt>Gültig bis</dt><dd>{% if a.gueltig %}{{ datum(a.gueltig) }}{% else %}{{ g.fehlt() }}{% endif %}</dd></div>
+      <div><dt>Frühester Termin</dt><dd>{% if a.beginn %}{{ datum(a.beginn) }}{% else %}{{ g.fehlt() }}{% endif %}</dd></div>
+      <div><dt>Zahlung</dt><dd>{% if a.bedingungen %}{{ a.bedingungen }}{% else %}{{ g.fehlt() }}{% endif %}</dd></div>
+      {% for punkt, w in x.punkte %}<div><dt>{{ punkt.name }}</dt><dd>{% if w.stand == "offen" %}{{ g.fehlt("offen") }}{% else %}{{ w.stand }}{% endif %}{% if w.stand != "ja" and w.aufschlag %}<span class="klein">+ {{ euro(w.aufschlag) }} geschätzt</span>{% elif w.stand == "nein" %}<span class="klein">ohne Aufschlag</span>{% endif %}{% if w.notiz %}<span class="leise klein">{{ w.notiz }}</span>{% endif %}</dd></div>
+      {% endfor %}<div class="ergebniszeile"><dt>Zum Vergleichen</dt><dd>{{ euro(x.summe) }}{% if spalten | length > 1 %}<span class="leise klein">{% if x.summe == niedrig %}niedrigster Preis{% else %}{{ euro_rund(x.summe - niedrig) }} mehr{% endif %}</span>{% endif %}</dd></div>
+    </dl>
+    <p class="klein">{% if x.fehlt %}<strong>Noch zu klären:</strong> {{ x.fehlt | join(", ") }}{% else %}Alle Angaben da.{% endif %}</p>
+    <div class="knopfleiste"><a class="knopf" href="/projekte/angebote/{{ a.id }}" aria-label="Angebot von {{ a.firma }} ergänzen">Ergänzen</a>
+      {% if a.angenommen %}<form method="post" action="/projekte/angebote/{{ a.id }}/zuruecknehmen"><button class="knopf" type="submit" aria-label="Zuschlag an {{ a.firma }} zurücknehmen">Zurücknehmen</button></form>{% elif not vergeben %}<a class="knopf" href="/projekte/zuschlag/{{ a.id }}" aria-label="{{ a.firma }} den Zuschlag erteilen">Zuschlag erteilen</a>{% endif %}</div>
+  </article>{% endfor %}</div>
+  <details class="karte fertige"{% if fehler_hier or not merkmale %} open{% endif %}><summary>Eigene Punkte{% if merkmale %} ({{ merkmale | length }}){% endif %}</summary>
+    <p class="leise klein">Was muss dabei sein? Jeder Punkt steht dann bei jedem Angebot, mit ja, nein oder offen.</p>
+    {{ m.fehlermeldung(fehler_hier.text) }}
+    <form class="dazu" method="post" action="/projekte/{{ p.id }}/merkmale"><input type="hidden" name="gewerk" value="{{ name }}"><label class="nur-sr" for="punkt-{{ loop.index }}">Neuer Punkt</label>
+      <input id="punkt-{{ loop.index }}" name="name" type="text" maxlength="80" placeholder="Demontage enthalten?" autocomplete="off" required><button class="knopf" type="submit">Hinzufügen</button></form>
+    {% if merkmale %}<ul class="punkte">{% for x in merkmale %}<li class="umbruch"><span class="text"><span>{{ x.name }}</span></span><details><summary><span aria-hidden="true">Ändern</span><span class="nur-sr">{{ x.name }} ändern</span></summary>
+      <form class="formular" method="post" action="/projekte/merkmale/{{ x.id }}">{{ f.text("name", "Punkt", x.name, pflicht=true, id="punktname-" ~ x.id) }}<div><button class="knopf" type="submit">Umbenennen</button></div></form>
+      {{ f.loeschen("/projekte/merkmale/" ~ x.id ~ "/entfernen", "Der Punkt verschwindet bei allen Angeboten, mit Aufschlägen und Anmerkungen.") }}</details></li>{% endfor %}</ul>{% endif %}
+  </details>
+</section>{% else %}<p class="leise">Noch keine Angebote.</p>{% endfor %}
+<p><a class="knopf" href="/projekte/{{ p.id }}/angebote/neu">{{ symbol("plus") }}Angebot</a></p>
+{% endblock %}

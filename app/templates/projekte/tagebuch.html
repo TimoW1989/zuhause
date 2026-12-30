@@ -1,0 +1,22 @@
+{% extends "projekte/rahmen.html" %}
+{% block titel %}Tagebuch · {{ p.name }}{% endblock %}
+{% block zurueck %}{{ g.zurueck(p) }}{% endblock %}
+{% block ueberschrift %}Tagebuch{% endblock %}
+{% block reiter %}{% endblock %}
+{% block seite %}
+<div class="zwei tagebuch"><section class="karte" aria-labelledby="t-neu"><h2 id="t-neu">Neuer Eintrag</h2>
+  <form class="formular" method="post" action="/projekte/tagebuch/{{ p.id }}" enctype="multipart/form-data">{{ m.fehlermeldung(fehler) }}
+    {{ g.notiz("text", "Was war?", w.text or "") }}{{ f.text("datum", "Tag", w.datum or "", art="date", pflicht=true) }}
+    <div class="feld"><label for="fotos">Fotos</label><input id="fotos" name="fotos" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="fotos-hilfe"><p class="leise klein" id="fotos-hilfe">Höchstens {{ fotos_max }} je Eintrag. Sie werden verkleinert, Aufnahmeort und Gerät entfernt.</p></div>
+    {{ g.haken("mangel", "Das ist ein Mangel", w.mangel == "1", "Bleibt offen, bis er abgehakt ist.") }}
+    {{ f.text("frist", "Beheben bis", w.frist or "", art="date", hilfe="Nur bei einem Mangel. Eine Woche vorher kommt eine Erinnerung.") }}
+    <div><button class="knopf knopf-haupt" type="submit">Eintragen</button></div></form></section>
+<div class="stapel">
+{% if maengel %}<section class="karte" aria-labelledby="t-maengel"><h2 id="t-maengel">Offene Mängel</h2><ul class="punkte">{% for e in maengel %}<li><form method="post" action="/projekte/eintraege/{{ e.id }}/erledigt"><button class="abhaken" type="submit" aria-label="{{ e.kurz }} erledigt">{{ symbol("haken") }}</button></form><span class="text"><a href="#e-{{ e.id }}">{{ e.kurz }}</a>{% if e.frist %}<span class="klein {{ 'ueberfaellig' if e.frist < heute else 'leise' }}">{{ wann(e.frist) }}</span>{% endif %}</span></li>{% endfor %}</ul></section>{% endif %}
+{% for e in eintraege %}<article class="karte eintrag" id="e-{{ e.id }}"><div class="kopfzeile"><h2>{{ datum(e.datum) }}</h2><a class="alle-listen" href="/projekte/eintraege/{{ e.id }}" aria-label="Eintrag vom {{ datum(e.datum) }} ändern">Ändern</a></div>
+  {% if e.mangel %}<p><span class="marke {{ 'marke-gut' if e.erledigt else 'marke-knapp' }}">{{ "Mangel behoben am " ~ datum(e.erledigt) if e.erledigt else "Mangel offen" }}</span>{% if e.frist and not e.erledigt %} <span class="klein {{ 'ueberfaellig' if e.frist < heute else 'leise' }}">bis {{ datum(e.frist) }}</span>{% endif %}</p>{% endif %}
+  {% if e.text %}<p class="notiz">{{ e.text }}</p>{% endif %}
+  {% if fotos[e.id] %}<ul class="fotos">{% for i in fotos[e.id] %}<li><a href="/projekte/fotos/{{ i }}"><img src="/projekte/fotos/{{ i }}" alt="Foto {{ loop.index }} vom {{ datum(e.datum) }}" loading="lazy"></a></li>{% endfor %}</ul>{% endif %}
+  {% if e.mangel %}<form class="abstand-klein" method="post" action="/projekte/eintraege/{{ e.id }}/{{ 'offen' if e.erledigt else 'erledigt' }}"><button class="knopf" type="submit">{{ "Doch noch offen" if e.erledigt else "Behoben" }}</button></form>{% endif %}</article>
+{% else %}<p class="leise">Noch keine Einträge. Ein Foto, bevor die Wand zugeht, zeigt später, wo die Leitungen liegen.</p>{% endfor %}</div></div>
+{% endblock %}

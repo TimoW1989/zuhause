@@ -1,0 +1,18 @@
+{% extends "projekte/rahmen.html" %}
+{% block titel %}{{ 'Nachtrag' if n else 'Neuer Nachtrag' }} · {{ p.name }}{% endblock %}
+{% block zurueck %}{{ g.zurueck(p) }}{% endblock %}
+{% block ueberschrift %}{{ 'Nachtrag' if n else 'Neuer Nachtrag' }}{% endblock %}
+{% block reiter %}{% endblock %}
+{% block seite %}
+<section class="karte"><form class="formular" method="post" action="/projekte/{{ 'nachtraege/' ~ n.id if n else p.id ~ '/nachtraege/neu' }}">
+  {{ m.fehlermeldung(fehler) }}
+  {{ f.auswahl("angebot", "Zu welchem Auftrag?", ([] if auftraege | length == 1 else [("", "Bitte wählen")]) + auftraege, w.angebot) }}
+  {{ f.text("was", "Was kommt dazu?", w.was or "", pflicht=true) }}
+  {{ f.text("grund", "Warum?", w.grund or "", laenge=200) }}
+  {{ g.geld("betrag", "Betrag", w.betrag or "", "Mit Mehrwertsteuer. Mit Minus davor, wenn etwas entfällt.") }}
+  <div class="paar">{{ f.text("datum", "Vom", w.datum or "", art="date", pflicht=true) }}{{ f.auswahl("stand", "Stand", staende, w.stand) }}</div>
+  <p class="leise klein">Freigegebenes gehört zur Auftragssumme. Angefragtes zählt nur als Risiko, Abgelehntes gar nicht.</p>
+  {% if merkmale %}{{ f.auswahl("merkmal", "Ersetzt eine fehlende Leistung?", [("", "nein")] + merkmale, w.merkmal, "Dann entfällt der geschätzte Aufschlag aus dem Vergleich.") }}{% endif %}
+  <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button><a class="knopf" href="/projekte/{{ p.id }}#nachtraege">Abbrechen</a></div>
+</form>{% if n %}{{ f.loeschen("/projekte/nachtraege/" ~ n.id ~ "/entfernen", "Der Nachtrag zählt dann nicht mehr.") }}{% endif %}</section>
+{% endblock %}

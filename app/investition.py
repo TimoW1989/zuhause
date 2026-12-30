@@ -18,7 +18,7 @@ from app import investition_rechnen as ir
 from app import projekte as pr
 from app.geld import euro, euro_rund, plus_monate
 from app.investition_rechnen import Finanzierung, Jahr, Monat, Vorhaben, Zahlung
-from app.projekte import Angebot, Projekt, Rechnung
+from app.projekte import Angebot, Kosten, Nachtrag, Projekt, Rechnung
 
 FIN_JAHRE, FIN_ZINS = 5, 4000  # Annahme, wenn noch nichts eingetragen ist: 4 %
 NOTGROSCHEN = "notgroschen"
@@ -26,8 +26,14 @@ NOTGROSCHEN = "notgroschen"
 # --- Lesen -------------------------------------------------------------------------------------
 
 
-def _vorhaben(p: Projekt, angebote: list[Angebot], rechnungen: list[Rechnung], kredit: bool):
+def _zahlung(r: Rechnung, laeuft: bool) -> Zahlung:
+    # Bevor es losgeht, sagt ein Schritt noch nichts über den Termin
+    return Zahlung(r.betrag, r.termin if laeuft else r.faellig, r.geplant, r.bezahlt, r.titel)
+
+
+def _vorhaben(p: Projekt, angebote: list[Angebot], rechnungen: list[Rechnung], k: Kosten, kredit):
     gewerke = pr.gewerke(angebote)
+    laeuft = p.lage not in ("idee", "geplant")
     return Vorhaben(
         id=p.id,
         name=p.name,
@@ -35,11 +41,11 @@ def _vorhaben(p: Projekt, angebote: list[Angebot], rechnungen: list[Rechnung], k
         dringend=p.dringend,
         jahr=p.jahr,
         schaetzung=p.schaetzung,
-        zusagen=sum(a.betrag for a in angebote if a.angenommen),
+        zusagen=k.sicher,
+        auftrag=k.beauftragt,
+        risiko=k.risiko,
         vergeben=bool(gewerke) and all(liste[0].angenommen for _, liste in gewerke),
-        zahlungen=tuple(
-            Zahlung(r.betrag, r.faellig, r.geplant, r.bezahlt, r.titel) for r in rechnungen
-        ),
+        zahlungen=tuple(_zahlung(r, laeuft) for r in rechnungen if not r.ruht),
         foerderung=p.foerderung,
         foerderung_am=p.foerderung_am,
         foerderung_da=p.foerderung_da,
@@ -57,12 +63,14 @@ def _projekte(con: sqlite3.Connection) -> list[Projekt]:
 def vorhaben(con: sqlite3.Connection) -> list[Vorhaben]:
     """Alle Projekte in der Reihenfolge des Plans, auch fertige: Von ihnen kann Geld offen sein."""
     angebote, rechnungen = pr.alle(con, Angebot), pr.alle(con, Rechnung)
+    nachtraege, wertungen = pr.alle(con, Nachtrag), pr.wertungen(con)
     mit_kredit = {k.projekt_id for k in finanzen.kredite(con)}
     return [
         _vorhaben(
             p,
             [a for a in angebote if a.projekt_id == p.id],
             [r for r in rechnungen if r.projekt_id == p.id],
+            pr.kosten(p, angebote, rechnungen, nachtraege, wertungen),
             p.id in mit_kredit,
         )
         for p in _projekte(con)
@@ -243,9 +251,11 @@ def in_jahr(con: sqlite3.Connection, pid: int, jahr: int | None, heute: date) ->
         return False
     if jahr is not None and jahr not in ir.jahre(heute):
         return False
+    rechnungen = pr.alle(con, Rechnung, pid)  # auch, was nach einem Zuschlag wieder gälte
+    v = replace(v, zahlungen=tuple(_zahlung(r, False) for r in rechnungen))
     neu = ir.verschoben(v, jahr, heute)
     pr.speichern(con, Projekt, pid, jahr=jahr, foerderung_am=neu.foerderung_am)
-    for r, z in zip(pr.alle(con, Rechnung, pid), neu.zahlungen, strict=True):
+    for r, z in zip(rechnungen, neu.zahlungen, strict=True):
         if r.faellig != z.faellig:
             pr.speichern(con, Rechnung, r.id, faellig=z.faellig)
     return True
@@ -325,7 +335,9 @@ def kosten_text(v: Vorhaben, heute: date) -> str:
     elif v.stand == "laeuft":
         text = f"läuft, noch {spanne(v.noch(heute))} zu zahlen"
     elif v.vergeben:
-        text = f"{kurz(v.gesamt[0])} beauftragt"
+        text = f"{kurz(v.auftrag)} beauftragt"
+        if v.gesamt != (v.auftrag, v.auftrag):
+            text += f", zusammen {spanne(v.gesamt)}"
     else:
         text = spanne(v.gesamt)
     if v.foerderung_offen:

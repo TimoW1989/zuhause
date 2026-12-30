@@ -62,7 +62,7 @@ class Abruf:
         if r.status_code == 403:
             zusatz = f" Es fehlt: {recht}." if recht else ""
             raise DienstFehler(f"Der Schlüssel für {self.name} hat zu wenig Rechte.{zusatz}", 403)
-        if r.status_code != 200:
+        if r.status_code not in (200, 201):  # 201: angelegt
             raise DienstFehler(
                 f"{self.name} antwortet unerwartet (HTTP {r.status_code}).", r.status_code
             )

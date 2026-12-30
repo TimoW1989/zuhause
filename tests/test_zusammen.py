@@ -31,7 +31,7 @@ def test_dokument_bietet_die_anderen_bereiche_an(c):
     assert f'href="/projekte/{pid}/angebote/neu?dokument=7"' in seite
     assert 'href="/haushalt/geraete/neu?dokument=7"' in seite
     assert 'href="/finanzen/vertraege/neu?dokument=7"' in seite
-    assert "Hochbeet" not in seite
+    assert "Projekt Hochbeet" not in seite
     c.post("/einstellungen/bereiche", data={"bereich": ["dokumente", "haushalt"]})
     seite = c.get("/dokumente/7").text
     assert "geraete/neu?dokument=7" in seite and "/projekte/" not in seite

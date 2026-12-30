@@ -15,3 +15,4 @@
 {% macro vorlagen_knoepfe(vorlagen, ziel) %}
 <form class="knopfleiste" method="post" action="{{ ziel }}">{% for k, v in vorlagen.items() %}<button class="knopf" type="submit" name="vorlage" value="{{ k }}">{{ v[0] }}</button>{% endfor %}</form>
 {% endmacro %}
+{% macro fehlt(text="fehlt noch") %}<span class="marke marke-knapp">{{ text }}</span>{% endmacro %}

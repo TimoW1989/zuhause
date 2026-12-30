@@ -1,0 +1,15 @@
+{% extends "projekte/rahmen.html" %}
+{% block titel %}Abnahme {{ a.firma }} · {{ p.name }}{% endblock %}
+{% block zurueck %}{{ g.zurueck(p) }}{% endblock %}
+{% block ueberschrift %}Abnahme {{ a.firma }}{% endblock %}
+{% block reiter %}{% endblock %}
+{% block seite %}
+<section class="karte"><form class="formular" method="post" action="/projekte/abnahme/{{ a.id }}">
+  {{ m.fehlermeldung(fehler) }}
+  {% if maengel %}<p class="meldung meldung-warnung">{{ "Ein Mangel ist" if maengel | length == 1 else maengel | length ~ " Mängel sind" }} noch offen. <a href="/projekte/{{ p.id }}/tagebuch">Ansehen</a></p>{% endif %}
+  {{ f.text("abnahme", "Abnahme am", w.abnahme or "", art="date", hilfe="Ein Termin in der Zukunft kommt eine Woche vorher unter „Steht an“.") }}
+  {{ f.auswahl("jahre", "Gewährleistung ab der Abnahme", [("", "eigenes Datum"), ("5", "5 Jahre, oft bei Arbeiten am Haus"), ("4", "4 Jahre, oft bei VOB-Verträgen"), ("2", "2 Jahre, oft bei Kauf und kleinen Arbeiten")], w.jahre or "") }}
+  {{ f.text("gewaehr", "Gewährleistung bis", w.gewaehr or "", art="date", hilfe="Ein Datum hier geht vor. Die Jahre sind nur übliche Werte, es gilt euer Vertrag. Drei Monate vorher kommt eine Erinnerung.") }}
+  <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button><a class="knopf" href="/projekte/{{ p.id }}#abnahme">Abbrechen</a></div>
+</form></section>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "projekte/rahmen.html" %}
+{% block titel %}Eintrag ändern · {{ p.name }}{% endblock %}
+{% block zurueck %}{{ g.zurueck(p) }}{% endblock %}
+{% block ueberschrift %}Eintrag ändern{% endblock %}
+{% block reiter %}{% endblock %}
+{% block seite %}
+<section class="karte"><form class="formular" method="post" action="/projekte/tagebuch/eintrag/{{ e.id }}" enctype="multipart/form-data">{{ m.fehlermeldung(fehler) }}
+    {{ g.notiz("text", "Was war?", w.text or "") }}{{ f.text("datum", "Tag", w.datum or "", art="date", pflicht=true) }}
+    {{ g.haken("mangel", "Das ist ein Mangel", w.mangel == "1", "Bleibt offen, bis er abgehakt ist.") }}
+    {{ f.text("frist", "Beheben bis", w.frist or "", art="date", hilfe="Nur bei einem Mangel. Eine Woche vorher kommt eine Erinnerung.") }}
+    <div class="feld"><label for="fotos">Weitere Fotos</label><input id="fotos" name="fotos" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="fotos-hilfe"><p class="leise klein" id="fotos-hilfe">Höchstens {{ fotos_max }} je Eintrag. Sie werden verkleinert, Aufnahmeort und Gerät entfernt.</p></div>
+    <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button><a class="knopf" href="/projekte/{{ p.id }}/tagebuch">Abbrechen</a></div></form>
+  {% if fotos %}<ul class="fotos abstand">{% for i in fotos %}<li><img src="/projekte/fotos/{{ i }}" alt="Foto {{ loop.index }}"><form method="post" action="/projekte/fotos/{{ i }}/entfernen"><button class="knopf" type="submit" aria-label="Foto {{ loop.index }} entfernen">Entfernen</button></form></li>{% endfor %}</ul>{% endif %}
+  {{ f.loeschen("/projekte/eintraege/" ~ e.id ~ "/entfernen", "Der Eintrag verschwindet mit seinen Fotos.") }}</section>
+{% endblock %}

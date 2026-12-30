@@ -1,6 +1,7 @@
 """Dokumente aus Paperless-ngx: Listen, Vorschaubilder, Dateien, Suche und Hochladen.
 
-Paperless bleibt der Ablageort. Es wird nur gelesen, einzige Ausnahme ist `hochladen`.
+Paperless bleibt der Ablageort. Es wird nur gelesen, Ausnahmen sind `hochladen` und das Schlagwort
+eines Projekts, wenn es dafür eingeschaltet ist (app/unterlagen.py).
 """
 
 from __future__ import annotations
@@ -186,3 +187,44 @@ def auftrag(v: Verbindung, kennung: str, transport=None) -> tuple[str, int | Non
     if stand == "SUCCESS":
         return "fertig", nummer
     return ("fehler" if stand in ("FAILURE", "REVOKED") else "laeuft"), nummer
+
+
+# --- Schlagwort eines Projekts -----------------------------------------------------------------
+
+
+def schlagwort(v: Verbindung, name: str, transport=None, anlegen: bool = True) -> int | None:
+    """Nummer des Schlagworts. Fehlt es, entsteht es, und zwar ohne automatische Zuordnung:
+    Sonst hinge Paperless es von selbst an fremde Dokumente."""
+    pfad, was = "/api/tags/", "Schlagwörter ansehen und hinzufügen"
+    with _abruf(v, transport) as a:
+        d = a.json("GET", pfad, dict, was, params={"name__iexact": name, "page_size": 100})
+        try:
+            for z in d["results"]:
+                if str(z["name"]).casefold() == name.casefold():
+                    return int(z["id"])
+            if not anlegen:
+                return None
+            neu = {"name": name, "matching_algorithm": 0}
+            return int(a.json("POST", pfad, dict, was, json=neu)["id"])
+        except (TypeError, KeyError, ValueError):
+            raise DienstFehler(f"{NAME} antwortet anders als erwartet.") from None
+
+
+def schlagworte(v: Verbindung, ids: list[int], transport=None) -> dict[int, set[int]]:
+    """Was an den Dokumenten schon dransteht."""
+    with _abruf(v, transport) as a:
+        d = _liste(a, id__in=",".join(map(str, ids)), page_size=len(ids), fields="id,tags")
+    try:
+        return {int(z["id"]): {int(t) for t in z["tags"]} for z in d["results"]}
+    except (TypeError, KeyError, ValueError):
+        raise DienstFehler(f"{NAME} antwortet anders als erwartet.") from None
+
+
+def schlagwort_setzen(
+    v: Verbindung, ids: list[int], tag: int, weg: bool = False, transport=None
+) -> None:
+    """Ein einzelnes dazu oder weg, alles andere am Dokument bleibt, wie es ist."""
+    auftrag_ = {"documents": ids, "method": "remove_tag" if weg else "add_tag"}
+    auftrag_["parameters"] = {"tag": tag}
+    with _abruf(v, transport, LANGE_S) as a:
+        a.antwort("POST", "/api/documents/bulk_edit/", "Dokumente ändern", json=auftrag_)

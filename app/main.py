@@ -30,6 +30,8 @@ MB = 1024 * 1024
 ANFRAGE_MAX = {"/finanzen/import": 10 * MB, "/dokumente/hochladen": 100 * MB}
 ANFRAGE_MAX["/essen/holen/foto"] = 13 * MB
 ANFRAGE_MAX["/essen/foto/"] = 26 * MB
+ANFRAGE_MAX["/projekte/hochladen/"] = 26 * MB
+ANFRAGE_MAX["/projekte/tagebuch/"] = 80 * MB  # bis zu sechs Fotos
 KOPFZEILEN = {
     "Content-Security-Policy": (
         "default-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; "
@@ -162,6 +164,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
         lernen,
         lernkarten,
         menue,
+        projektakte,
         projekte,
         start,
         suche,
@@ -176,6 +179,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
         finanzen,
         dokumente,
         investition,  # vor den Projekten, sonst hielten sie „plan“ für eine Nummer
+        projektakte,  # ebenso
         projekte,
         lernen,
         lernkarten,

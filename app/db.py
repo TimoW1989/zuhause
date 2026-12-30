@@ -627,6 +627,120 @@ MIGRATIONEN = (
     );
     CREATE INDEX essen_dazu_rezept ON essen_dazu (rezept_id);
     """,
+    # Projekte für große Vorhaben: Angebote vergleichen, Aufträge mit Nachträgen, Skonto und
+    # Einbehalt, Unterlagen aus Paperless, Tagebuch. Eine Rechnung ohne `angebot_id` und ohne
+    # `zusatz` ist nicht zugeordnet: Sie zählt wie bisher gegen das, was beauftragt ist
+    """
+    ALTER TABLE projekte_angebot ADD COLUMN lohn INTEGER;  -- im Preis enthalten; leer: unbekannt
+    ALTER TABLE projekte_angebot ADD COLUMN beginn TEXT;  -- frühester Termin
+    ALTER TABLE projekte_angebot ADD COLUMN bedingungen TEXT NOT NULL DEFAULT '';
+    ALTER TABLE projekte_angebot ADD COLUMN grund TEXT NOT NULL DEFAULT '';  -- warum dieses
+    ALTER TABLE projekte_angebot ADD COLUMN abnahme TEXT;  -- Termin oder Tag, an dem sie war
+    ALTER TABLE projekte_angebot ADD COLUMN gewaehr TEXT;
+    ALTER TABLE projekte_angebot ADD COLUMN gewaehr_gesehen INTEGER NOT NULL DEFAULT 0
+        CHECK (gewaehr_gesehen IN (0, 1));
+    CREATE TABLE projekte_merkmal (  -- eigener Punkt im Vergleich, je Gewerk
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        projekt_id INTEGER NOT NULL REFERENCES projekte_projekt (id) ON DELETE CASCADE,
+        gewerk TEXT NOT NULL,
+        name TEXT NOT NULL
+    );
+    CREATE INDEX projekte_merkmal_projekt ON projekte_merkmal (projekt_id);
+    CREATE TABLE projekte_wertung (  -- fehlt eine, ist der Punkt offen
+        angebot_id INTEGER NOT NULL REFERENCES projekte_angebot (id) ON DELETE CASCADE,
+        merkmal_id INTEGER NOT NULL REFERENCES projekte_merkmal (id) ON DELETE CASCADE,
+        stand TEXT NOT NULL CHECK (stand IN ('ja', 'nein', 'offen')),
+        aufschlag INTEGER NOT NULL DEFAULT 0,  -- geschätzt, wenn es fehlt
+        notiz TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY (angebot_id, merkmal_id)
+    );
+    CREATE INDEX projekte_wertung_merkmal ON projekte_wertung (merkmal_id);
+    CREATE TABLE projekte_nachtrag (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        projekt_id INTEGER NOT NULL REFERENCES projekte_projekt (id) ON DELETE CASCADE,
+        angebot_id INTEGER NOT NULL REFERENCES projekte_angebot (id) ON DELETE CASCADE,
+        merkmal_id INTEGER REFERENCES projekte_merkmal (id) ON DELETE SET NULL,  -- deckt es ab
+        datum TEXT NOT NULL,
+        was TEXT NOT NULL,
+        grund TEXT NOT NULL,
+        betrag INTEGER NOT NULL,  -- negativ: etwas entfällt
+        stand TEXT NOT NULL CHECK (stand IN ('angefragt', 'freigegeben', 'abgelehnt'))
+    );
+    CREATE INDEX projekte_nachtrag_projekt ON projekte_nachtrag (projekt_id);
+    CREATE INDEX projekte_nachtrag_angebot ON projekte_nachtrag (angebot_id);
+
+    ALTER TABLE projekte_rechnung
+        ADD COLUMN angebot_id INTEGER REFERENCES projekte_angebot (id) ON DELETE SET NULL;
+    ALTER TABLE projekte_rechnung ADD COLUMN zusatz INTEGER NOT NULL DEFAULT 0
+        CHECK (zusatz IN (0, 1));  -- gehört ausdrücklich zu keinem Auftrag
+    ALTER TABLE projekte_rechnung
+        ADD COLUMN schritt_id INTEGER REFERENCES projekte_schritt (id) ON DELETE SET NULL;
+    ALTER TABLE projekte_rechnung ADD COLUMN schluss INTEGER NOT NULL DEFAULT 0
+        CHECK (schluss IN (0, 1));  -- danach kommt zu diesem Auftrag nichts mehr
+    ALTER TABLE projekte_rechnung ADD COLUMN skonto INTEGER NOT NULL DEFAULT 0;  -- 1/1000 Prozent
+    ALTER TABLE projekte_rechnung ADD COLUMN skonto_bis TEXT;
+    -- Mit Skonto bezahlt: `betrag` und `lohn` sind das Gezahlte, der Abzug steht hier
+    ALTER TABLE projekte_rechnung ADD COLUMN abzug INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE projekte_rechnung ADD COLUMN abzug_lohn INTEGER NOT NULL DEFAULT 0;
+    -- Einbehalt ist ein eigener Teil derselben Rechnung mit eigenem Termin
+    ALTER TABLE projekte_rechnung
+        ADD COLUMN einbehalt_zu INTEGER REFERENCES projekte_rechnung (id) ON DELETE CASCADE;
+    CREATE INDEX projekte_rechnung_angebot ON projekte_rechnung (angebot_id);
+    CREATE INDEX projekte_rechnung_schritt ON projekte_rechnung (schritt_id);
+    CREATE INDEX projekte_rechnung_einbehalt ON projekte_rechnung (einbehalt_zu);
+    UPDATE projekte_rechnung SET angebot_id = (
+        SELECT MIN(a.id) FROM projekte_angebot a
+        WHERE a.projekt_id = projekte_rechnung.projekt_id AND a.angenommen
+            AND lower(a.firma) = lower(projekte_rechnung.firma)
+        GROUP BY a.projekt_id HAVING COUNT(*) = 1);
+
+    ALTER TABLE projekte_projekt ADD COLUMN schlagwort TEXT NOT NULL DEFAULT '';  -- in Paperless
+    CREATE TABLE projekte_unterlage (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        projekt_id INTEGER NOT NULL REFERENCES projekte_projekt (id) ON DELETE CASCADE,
+        nr INTEGER,  -- in Paperless; leer, solange es dort noch eingelesen wird
+        auftrag TEXT NOT NULL DEFAULT '',  -- Kennung des Einlesens
+        fehler TEXT NOT NULL DEFAULT '',
+        art TEXT NOT NULL,
+        titel TEXT NOT NULL,
+        absender TEXT NOT NULL,
+        datum TEXT,
+        gekennzeichnet INTEGER NOT NULL DEFAULT 0,  -- 1: von hier, 2: trug das Schlagwort schon
+        UNIQUE (projekt_id, nr)
+    );
+    CREATE INDEX projekte_unterlage_nr ON projekte_unterlage (nr);
+    INSERT OR IGNORE INTO projekte_unterlage (projekt_id, nr, art, titel, absender, datum)
+        SELECT x.projekt_id, x.nr, x.art, COALESCE(d.titel, 'Dokument ' || x.nr),
+            COALESCE(d.absender, x.firma), COALESCE(d.datum, x.datum)
+        FROM (
+            SELECT projekt_id, CAST(substr(link, 12) AS INTEGER) AS nr, 'rechnung' AS art, firma,
+                datum, link FROM projekte_rechnung
+            UNION ALL
+            SELECT projekt_id, CAST(substr(link, 12) AS INTEGER), 'angebot', firma, NULL, link
+                FROM projekte_angebot
+        ) x LEFT JOIN dokumente_dokument d ON d.id = x.nr
+        WHERE x.link GLOB '/dokumente/[1-9]*' AND substr(x.link, 12) NOT GLOB '*[^0-9]*'
+            AND x.nr < 2147483648;
+
+    CREATE TABLE projekte_eintrag (  -- Tagebuch
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        projekt_id INTEGER NOT NULL REFERENCES projekte_projekt (id) ON DELETE CASCADE,
+        datum TEXT NOT NULL,
+        text TEXT NOT NULL,
+        mangel INTEGER NOT NULL DEFAULT 0 CHECK (mangel IN (0, 1)),
+        frist TEXT,
+        erledigt TEXT,
+        zeit TEXT NOT NULL DEFAULT ''  -- wann abgehakt, UTC
+    );
+    CREATE INDEX projekte_eintrag_projekt ON projekte_eintrag (projekt_id);
+    CREATE TABLE projekte_foto (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        eintrag_id INTEGER NOT NULL REFERENCES projekte_eintrag (id) ON DELETE CASCADE,
+        art TEXT NOT NULL,
+        inhalt BLOB NOT NULL
+    );
+    CREATE INDEX projekte_foto_eintrag ON projekte_foto (eintrag_id);
+    """,
 )
 
 TAEGLICH, VOR_MIGRATION = 7, 3  # so viele Sicherungen bleiben

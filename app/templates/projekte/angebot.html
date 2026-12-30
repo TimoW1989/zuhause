@@ -5,14 +5,25 @@
 {% block ueberschrift %}{{ titel }}{% endblock %}
 {% block reiter %}{% endblock %}
 {% block seite %}
+{% include "projekte/fundstellen.html" %}
 <section class="karte"><form class="formular" method="post" action="/projekte/{{ 'angebote/' ~ x.id if x else p.id ~ '/angebote/neu' }}">
   {{ m.fehlermeldung(fehler) }}
   {{ f.text("firma", "Firma", werte.firma or "", pflicht=true) }}
   {{ g.geld("betrag", "Preis", werte.betrag or "", "Mit Mehrwertsteuer, damit der Vergleich stimmt") }}
   {{ f.text("gueltig", "Gültig bis", werte.gueltig or "", art="date", hilfe="Eine Woche vorher kommt eine Erinnerung") }}
   {{ f.text("wofuer", "Wofür?", werte.wofuer or "", laenge=40, hilfe="Nur nötig, wenn mehrere Firmen beteiligt sind, zum Beispiel Fliesen. Verglichen wird, was hier gleich heißt.") }}
+  {% if merkmale %}<fieldset class="formular punktliste"><legend>Was ist enthalten?</legend>
+    {% for x in merkmale %}{% set k = x.id | string %}<div class="punkt" role="group" aria-label="{{ x.name }}"><p><strong>{{ x.name }}</strong></p>
+      <div class="paar">{{ f.auswahl("stand-" ~ k, "Enthalten?", wertungen, werte["stand-" ~ k] or "offen") }}{{ g.geld("aufschlag-" ~ k, "Aufschlag, wenn es fehlt", werte["aufschlag-" ~ k] or "", pflicht=false) }}</div>
+      {{ f.text("merknotiz-" ~ k, "Anmerkung", werte["merknotiz-" ~ k] or "", laenge=200) }}</div>{% endfor %}
+    <p class="leise klein">Der Aufschlag ist eure Schätzung. Er zählt im Vergleich mit, solange der Punkt nicht mit „ja“ beantwortet ist.</p></fieldset>{% endif %}
+  <details{% if werte.lohn or werte.beginn or werte.bedingungen %} open{% endif %}><summary>Lohn, Termin und Zahlung</summary><div class="formular">
+    <div class="paar">{{ g.geld("lohn", "Davon Lohn", werte.lohn or "", pflicht=false) }}{{ f.text("beginn", "Frühester Termin", werte.beginn or "", art="date") }}</div>
+    {{ f.text("bedingungen", "Zahlungsbedingungen", werte.bedingungen or "", laenge=300, hilfe="Wie im Angebot, zum Beispiel 30/40/30 oder 2 % Skonto in 10 Tagen. Daraus entsteht später der Vorschlag für den Zahlungsplan.") }}
+  </div></details>
+  {% if x and x.angenommen %}{{ f.text("grund", "Warum dieses?", werte.grund or "", laenge=200) }}{% endif %}
   {{ f.text("link", "Link", werte.link or "", laenge=500, hilfe="Zum Beispiel zum Dokument") }}
   {{ g.notiz("notiz", "Notiz", werte.notiz or "", "Was ist dabei, was fehlt?") }}
   <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button><a class="knopf" href="/projekte/{{ p.id }}">Abbrechen</a></div>
-</form>{% if x %}{{ f.loeschen("/projekte/angebote/" ~ x.id ~ "/entfernen", "Das Angebot verschwindet.") }}{% endif %}</section>
+</form>{% if x %}{{ f.loeschen("/projekte/angebote/" ~ x.id ~ "/entfernen", "Das Angebot verschwindet" ~ (", geplante Zahlungen und Nachträge dazu auch. Rechnungen bleiben." if x.angenommen else ".")) }}{% endif %}</section>
 {% endblock %}

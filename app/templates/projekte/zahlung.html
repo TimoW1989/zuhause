@@ -12,7 +12,9 @@
   {{ f.text("was", "Wofür?", werte.was or "", pflicht=true, laenge=60, hilfe="Zum Beispiel Anzahlung oder Schlussrechnung") }}
   {{ f.text("firma", "An wen?", werte.firma or "", pflicht=true) }}
   {{ g.geld("betrag", "Betrag", werte.betrag or "") }}
+  {% if zu %}{{ f.auswahl("zu", "Gehört zu", [("", zu_leer)] + zu + [("0", "nichts davon, kommt zusätzlich")], werte.zu or "") }}{% endif %}
   {{ f.text("faellig", "Wann?", werte.faellig or "", art="date", hilfe="Ohne Datum zählt sie im Jahr des Vorhabens.") }}
+  {% if schritte | length > 1 %}{{ f.auswahl("schritt", "Oder nach welchem Schritt?", schritte, werte.schritt or "", "Ist der Schritt erledigt, erinnert „Zuhause“ an die Rechnung.") }}{% endif %}
   <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button>{% if x %}<a class="knopf" href="/projekte/rechnungen/{{ x.id }}?rechnung=1">Rechnung ist da</a>{% endif %}<a class="knopf" href="/projekte/{{ p.id }}">Abbrechen</a></div>
 </form>{% if x %}{{ f.loeschen("/projekte/rechnungen/" ~ x.id ~ "/entfernen", "Die geplante Zahlung verschwindet.") }}{% endif %}</section>
 {% endblock %}

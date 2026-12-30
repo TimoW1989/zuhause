@@ -5,14 +5,23 @@
 {% block ueberschrift %}{{ titel }}{% endblock %}
 {% block reiter %}{% endblock %}
 {% block seite %}
+{% include "projekte/fundstellen.html" %}
 <section class="karte"><form class="formular" method="post" action="/projekte/{{ 'rechnungen/' ~ x.id if x else p.id ~ '/rechnungen/neu' }}">
   {{ m.fehlermeldung(fehler) }}
-  {% if geplante %}<div class="feld"><label for="zu">Gehört zu</label><select id="zu" name="zu" aria-describedby="zu-hilfe"><option value="">keiner geplanten Zahlung</option>{% for r in geplante %}<option value="{{ r.id }}"{% if werte.zu == r.id | string %} selected{% endif %}>{{ r.was }}, {{ r.firma }}, {{ euro(r.betrag) }}</option>{% endfor %}</select><p class="leise klein" id="zu-hilfe">Die Rechnung ersetzt dann die geplante Zahlung, sonst zählen beide.</p></div>{% endif %}
+  {% if zu %}{{ f.auswahl("zu", "Gehört zu", [("", zu_leer)] + zu + [("0", "nichts davon, kommt zusätzlich")], werte.zu or "", "Eine geplante Zahlung wird durch die Rechnung ersetzt. So zählt nichts doppelt.") }}{% endif %}
   {{ f.text("firma", "Firma oder Laden", werte.firma or "", pflicht=true) }}
   {{ g.geld("betrag", "Betrag", werte.betrag or "") }}
   <div class="paar">{{ f.text("datum", "Rechnung vom", werte.datum or "", art="date", pflicht=true) }}{{ f.text("bezahlt", "Bezahlt am", werte.bezahlt or "", art="date") }}</div>
   <p class="leise klein">Noch nicht bezahlt? Das Feld einfach leer lassen.</p>
   {{ f.text("faellig", "Zahlen bis", werte.faellig or "", art="date", hilfe="Eine Woche vorher kommt eine Erinnerung.") }}
+  {% if zu or werte.skonto or werte.einbehalt %}<details{% if werte.skonto or werte.einbehalt or werte.schluss == "1" %} open{% endif %}><summary>Skonto, Einbehalt, Schlussrechnung</summary><div class="formular">
+    {% for firma, text in bedingungen %}<p class="leise klein">Im Angebot von {{ firma }}: {{ text }}</p>{% endfor %}
+    <div class="paar">{{ f.text("skonto", "Skonto in Prozent", werte.skonto or "", laenge=6) }}{{ f.text("skonto_bis", "Skonto bis", werte.skonto_bis or "", art="date") }}</div>
+    {{ g.haken("skonto_gezogen", "Skonto beim Zahlen abgezogen", werte.skonto_gezogen == "1", "Oben bleibt der volle Rechnungspreis stehen, der Abzug wird ausgerechnet.") }}
+    <div class="paar">{{ g.geld("einbehalt", "Davon einbehalten", werte.einbehalt or "", pflicht=false) }}{{ f.text("einbehalt_bis", "Auszahlen am", werte.einbehalt_bis or "", art="date") }}</div>
+    {{ f.text("einbehalt_bezahlt", "Einbehalt ausgezahlt am", werte.einbehalt_bezahlt or "", art="date", hilfe="Nur, was vereinbart ist, zum Beispiel bis Mängel behoben sind.") }}
+    {{ g.haken("schluss", "Das ist die Schlussrechnung", werte.schluss == "1", "Danach kommt zu diesem Auftrag nichts mehr, ein Rest zählt nicht weiter.") }}
+  </div></details>{% endif %}
   {{ g.geld("lohn", "Davon Lohn", werte.lohn or "", "Für die Steuer: Arbeit, Fahrt und Maschinen mit Mehrwertsteuer, ohne Material. Steht auf der Rechnung.", pflicht=false) }}
   {{ g.haken("ueberweisung", "Per Überweisung", werte.ueberweisung == "1", "Bar bezahlter Lohn zählt nicht für die Steuer.") }}
   {{ f.text("link", "Link", werte.link or "", laenge=500, hilfe="Zum Beispiel zum Dokument") }}

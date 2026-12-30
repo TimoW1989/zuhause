@@ -1,0 +1,17 @@
+{% extends "projekte/rahmen.html" %}
+{% block titel %}Zahlungsplan · {{ p.name }}{% endblock %}
+{% block zurueck %}{{ g.zurueck(p) }}{% endblock %}
+{% block ueberschrift %}Zahlungsplan{% endblock %}
+{% block reiter %}{% endblock %}
+{% block seite %}
+<section class="karte"><form class="formular breit" method="post" action="/projekte/{{ p.id }}/zahlungsplan">
+  <input type="hidden" name="angebot" value="{{ a.angebot.id }}">{{ m.fehlermeldung(fehler) }}
+  <p class="satz">{{ a.angebot.firma }}: {{ euro(summe) }}</p>
+  <p class="leise">{% if a.zahlungen %}So viel vom Auftrag steht noch in keiner Zahlung.{% elif gelesen %}Vorschlag aus den Zahlungsbedingungen: „{{ a.angebot.bedingungen }}“{% elif a.angebot.bedingungen %}In den Zahlungsbedingungen („{{ a.angebot.bedingungen }}“) stehen keine Abschläge, die sich sicher lesen lassen. Hier steht die übliche Aufteilung.{% else %}Übliche Aufteilung als Vorschlag. Es gilt, was im Vertrag steht.{% endif %} Jede Zahlung bekommt ein Datum oder folgt einem Schritt.</p>
+  {% for i in reihen %}{% set k = i | string %}<fieldset class="rate"><legend>{{ i }}. Zahlung</legend>
+    {{ f.text("prozent-" ~ k, "Prozent", w["prozent-" ~ k] or "", laenge=7) }}{{ f.text("was-" ~ k, "Wofür?", w["was-" ~ k] or "", laenge=60) }}
+    {{ f.text("faellig-" ~ k, "Termin", w["faellig-" ~ k] or "", art="date") }}{% if schritte | length > 1 %}{{ f.auswahl("schritt-" ~ k, "Oder nach Schritt", schritte, w["schritt-" ~ k] or "") }}{% endif %}</fieldset>{% endfor %}
+  <p class="leise klein">Zusammen 100 Prozent. Leere Zeilen zählen nicht, Rundungen gehen in die letzte Zahlung.</p>
+  <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Zahlungen anlegen</button><a class="knopf" href="/projekte/{{ p.id }}#kosten">Abbrechen</a></div>
+</form>{% if weitere %}<p class="abstand leise">Danach: {% for x in weitere %}<a href="/projekte/{{ p.id }}/zahlungsplan?angebot={{ x.angebot.id }}">{{ x.angebot.firma }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}</section>
+{% endblock %}

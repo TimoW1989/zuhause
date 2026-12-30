@@ -75,7 +75,7 @@ def eingabe(wert: int | None) -> str:
 def prozent(roh: str, name: str = "Zins", hoechstens: int = 30) -> int:
     """„3,45“ in Tausendstel Prozent (3450)."""
     text = roh.strip().removesuffix("%").strip().replace(",", ".")
-    if not re.fullmatch(r"\d{1,2}(\.\d{1,3})?", text):
+    if not re.fullmatch(r"\d{1,3}(\.\d{1,3})?", text):
         raise EingabeFehler(f"{name}: Bitte eine Zahl wie 3,45 eingeben.")
     ganze, _, rest = text.partition(".")
     wert = int(ganze) * 1000 + int(rest.ljust(3, "0"))

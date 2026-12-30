@@ -38,6 +38,12 @@
     {% if dok.absender %}<label class="wahl"><input type="checkbox" name="immer" value="1"{% if w.immer %} checked{% endif %}><span>Bereich und Steuerthema immer so für {{ dok.absender }}</span></label>{% endif %}
     <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button>{% if not e %}<button class="knopf" type="submit" name="weiter" value="1">Speichern und nächstes</button>{% endif %}</div>
   </div></form>
+  {% if projekt_wahl %}<section class="karte" aria-labelledby="t-projekt"><h2 id="t-projekt">Projekt</h2>
+    {% if gehoert_zu %}<p>Gehört zu {% for x, art in gehoert_zu %}<a href="/projekte/{{ x.id }}/unterlagen">{{ x.name }}</a> ({{ art }}){% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+    {% if not fort %}<details><summary>{{ "Zu einem weiteren Projekt" if gehoert_zu else "Einem Projekt zuordnen" }}</summary><form class="formular" method="post" action="/projekte/unterlagen"><input type="hidden" name="nr" value="{{ dok.id }}"><input type="hidden" name="von" value="dokument">
+      <div class="paar"><div class="feld"><label for="projekt">Projekt</label><select id="projekt" name="projekt">{% for x in projekt_wahl %}<option value="{{ x.id }}">{{ x.name }}</option>{% endfor %}</select></div>
+      <div class="feld"><label for="projekt-art">Als</label><select id="projekt-art" name="art">{% for k, t in projekt_arten %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></div></div>
+      <div><button class="knopf" type="submit">Zuordnen</button></div></form></details>{% endif %}</section>{% endif %}
   {% if weiter %}<details class="karte weiter"><summary>Übernehmen in einen anderen Bereich</summary>
     <p class="leise">Firma, Datum{{ ", Betrag" if e.betrag }} und der Link hierher sind dann schon eingetragen.</p>
     <ul class="punkte">{% for titel, wege in weiter %}<li class="umbruch"><span class="text">{{ titel }}</span><span class="knopfleiste">{% for name, ziel in wege %}<a class="knopf" href="{{ ziel }}">{{ name }}</a>{% endfor %}</span></li>{% endfor %}</ul></details>{% endif %}

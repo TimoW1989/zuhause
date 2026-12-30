@@ -50,6 +50,9 @@ class Paperless:
         self.mit_all = True  # wie in Version 9 der Schnittstelle
         self.auftrag: dict = {"status": "SUCCESS", "result": "Success", "related_document": "7"}
         self.hochgeladen: list[bytes] = []
+        self.tags = {1: "Steuer"}
+        self.tag_regeln: list[dict] = []  # wie angelegt
+        self.tags_erlaubt = True
         in_tagen = lambda n: f"{heute + timedelta(days=n):%d.%m.%Y}"  # noqa: E731
         self.dokumente = [
             self._dok(1, "Abschlag Strom", 1, heute, f"Rechnungsbetrag: 84,50 EUR, zahlbar bis "
@@ -72,6 +75,7 @@ class Paperless:
             "created": datum.isoformat(),
             "added": f"{datum}T06:00:00+01:00",
             "content": text,
+            "tags": [1] if nr == 3 else [],
         }
 
     def antwort(self, r: httpx.Request) -> httpx.Response:
@@ -95,7 +99,30 @@ class Paperless:
             return httpx.Response(200, content=inhalt, headers={"content-type": art})
         if pfad == "/api/documents/":
             return self._liste(p)
+        if pfad in ("/api/tags/", "/api/documents/bulk_edit/") and not self.tags_erlaubt:
+            return httpx.Response(403)
+        if pfad == "/api/tags/":
+            return self._tags(r, p)
+        if pfad == "/api/documents/bulk_edit/":
+            d = json.loads(r.content)
+            for dok in self.dokumente:
+                if dok["id"] in d["documents"]:
+                    tag = d["parameters"]["tag"]
+                    ohne = [t for t in dok["tags"] if t != tag]
+                    dok["tags"] = [*ohne, tag] if d["method"] == "add_tag" else ohne
+            return httpx.Response(200, json={"result": "OK"})
         return httpx.Response(404)
+
+    def _tags(self, r: httpx.Request, p: dict) -> httpx.Response:
+        if r.method == "POST":
+            neu = json.loads(r.content)
+            self.tag_regeln.append(neu)
+            nr = max(self.tags) + 1
+            self.tags[nr] = neu["name"]
+            return httpx.Response(201, json={"id": nr, "name": neu["name"]})
+        name = p["name__iexact"].lower()
+        zeilen = [{"id": k, "name": n} for k, n in self.tags.items() if n.lower() == name]
+        return httpx.Response(200, json={"count": len(zeilen), "results": zeilen})
 
     def _liste(self, p: dict) -> httpx.Response:
         def passt(d: dict) -> bool:

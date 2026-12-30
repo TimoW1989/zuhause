@@ -63,7 +63,9 @@ class Vorhaben:
     dringend: str = "kann"
     jahr: int | None = None
     schaetzung: Paar | None = None
-    zusagen: int = 0  # Summe der angenommenen Angebote
+    zusagen: int = 0  # das kostet es mindestens: Aufträge und was sonst schon feststeht
+    auftrag: int = 0  # davon beauftragt, mit freigegebenen Nachträgen; nur zum Anzeigen
+    risiko: int = 0  # angefragte Nachträge und Fehlendes, zählt nur im teuren Fall
     vergeben: bool = False  # für jedes Gewerk ist eines angenommen
     zahlungen: tuple[Zahlung, ...] = ()
     foerderung: int = 0
@@ -94,7 +96,7 @@ class Vorhaben:
             return (self.verplant, self.verplant)
         von, bis = (0, 0) if self.vergeben else self.schaetzung or (0, 0)
         unten = max(self.zusagen, self.verplant)
-        return (max(von, unten), max(bis, unten))
+        return (max(von, unten), max(bis, unten + self.risiko))
 
     @property
     def unbekannt(self) -> bool:

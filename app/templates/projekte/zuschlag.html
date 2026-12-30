@@ -1,0 +1,14 @@
+{% extends "projekte/rahmen.html" %}
+{% block titel %}Zuschlag für {{ x.a.firma }} · {{ p.name }}{% endblock %}
+{% block zurueck %}{{ g.zurueck(p) }}{% endblock %}
+{% block ueberschrift %}Zuschlag für {{ x.a.firma }}{% endblock %}
+{% block reiter %}{% endblock %}
+{% block seite %}
+<section class="karte"><form class="formular" method="post" action="/projekte/zuschlag/{{ x.a.id }}">
+  <dl class="angaben-reihe"><div><dt>Auftragssumme</dt><dd>{{ euro(x.a.betrag) }}</dd></div>{% if x.aufschlag %}<div><dt>Geschätzt dazu, weil es fehlt</dt><dd>{{ euro(x.aufschlag) }}</dd></div>{% endif %}</dl>
+  {% if x.fehlt %}<p class="meldung meldung-warnung">Noch nicht geklärt: {{ x.fehlt | join(", ") }}.</p>{% endif %}
+  <p class="leise">{% if andere %}{{ andere | map(attribute="firma") | join(", ") }} {{ "gilt" if andere | length == 1 else "gelten" }} dann als abgesagt. {% endif %}Kosten und Investitionsplan rechnen mit der Auftragssumme. Das lässt sich zurücknehmen.</p>
+  {{ f.text("grund", "Warum dieses?", x.a.grund, laenge=200, hilfe="Freiwillig, zum Nachlesen") }}
+  <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit" name="weiter" value="1">Erteilen und Zahlungen planen</button><button class="knopf" type="submit">Nur erteilen</button><a class="knopf" href="/projekte/{{ p.id }}/vergleich">Abbrechen</a></div>
+</form></section>
+{% endblock %}

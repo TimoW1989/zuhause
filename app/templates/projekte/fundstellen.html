@@ -1,0 +1,3 @@
+{% if fundstellen %}<section class="karte" aria-labelledby="t-fund"><h2 id="t-fund">Im Dokument gefunden</h2>
+  <p class="leise">Tipp auf den richtigen Betrag oder trag ihn selbst ein. Von allein übernimmt „Zuhause“ keinen.</p>
+  <ul class="punkte">{% for text, stelle, ziel in fundstellen %}<li><span class="text"><span>{{ text }}</span><span class="leise klein">{{ stelle }}</span></span><a class="knopf" href="{{ ziel }}" aria-label="{{ text }} übernehmen">Übernehmen</a></li>{% endfor %}</ul></section>{% endif %}
