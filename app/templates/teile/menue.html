@@ -4,6 +4,7 @@
   <div class="blatt-kopf">{% if b.ziel in hinten %}<button class="rund zurueck-pfeil" type="button" data-menue-zurueck aria-label="Zurück zu „Mehr“"><span class="pfeil" aria-hidden="true"></span></button>{% endif %}<h2>{{ b.name }}</h2></div>
   <ul class="blatt-liste">{% for name, ziel, zeichen in seiten[b.ziel] %}{{ punkt(name, ziel, zeichen, zahlen.get(ziel)) }}{% endfor %}</ul>
   {% if b.ziel in knoepfe %}{% set name, ziel = knoepfe[b.ziel] %}<a class="knopf knopf-haupt" href="{{ ziel }}">{{ symbol("plus") }}{{ name }}</a>{% endif %}
+  {% if b.ziel == "/einstellungen" %}<form method="post" action="/abmelden"><button class="knopf" type="submit">Abmelden</button></form>{% endif %}
 </section>
 {% endfor %}
 {% if weitere %}<section data-menue="/mehr" aria-label="Mehr">

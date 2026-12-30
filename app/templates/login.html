@@ -19,5 +19,6 @@
     {{ m.feld("passwort", "Passwort", art="password", auto="current-password") }}
     <button class="knopf knopf-haupt" type="submit">Anmelden</button>
   </form>
+  {% if leselink %}<p class="leise">Ohne eigenen Zugang: Öffne noch einmal den persönlichen Link, den du für „{{ leselink }}“ bekommen hast.</p>{% endif %}
 </div>
 {% endblock %}

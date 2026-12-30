@@ -72,7 +72,18 @@ def einrichten(
 def _login(request: Request, status: int = 200, **werte):
     with request.app.state.db.lesen() as con:
         ohne_passwort = passkey.gibt_es(con, passkey.wo(request)[0])
-    return render(request, "login.html", status, ohne_passwort=ohne_passwort, **werte)
+    # Wer nur einen Leselink hat, landet nach dessen Ablauf auch hier
+    leselink = next(
+        (
+            b.name
+            for b in request.app.state.bausteine
+            if b.leser and werte.get("weiter", "").startswith(f"{b.basis}/")
+        ),
+        "",
+    )
+    return render(
+        request, "login.html", status, ohne_passwort=ohne_passwort, leselink=leselink, **werte
+    )
 
 
 @router.get("/login")

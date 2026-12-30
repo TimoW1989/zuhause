@@ -7,4 +7,5 @@
   <button class="knopf knopf-haupt" type="submit">Suchen</button>
 </form>
 <ul class="kacheln">{% for m in menue if m.klasse != "nur-klein" and m.ziel != "/" %}<li><a href="{{ m.ziel }}"><span class="zeichen">{{ symbol(m.symbol) }}</span>{{ m.name }}</a></li>{% endfor %}</ul>
+<form method="post" action="/abmelden"><button class="knopf" type="submit">Abmelden</button></form>
 {% endblock %}

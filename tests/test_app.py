@@ -209,6 +209,17 @@ def test_abmelden_ohne_anmeldung(leer):
     assert leer.post("/abmelden").status_code == 303
 
 
+def test_abmelden_steht_auch_unter_mehr(c):
+    for pfad in ("/mehr", "/teile/menue", "/einstellungen/zugang"):
+        assert 'action="/abmelden"' in c.get(pfad).text
+
+
+def test_anmeldung_erklaert_den_leselink(c):
+    c.cookies.clear()
+    assert "persönlichen Link" not in c.get("/login?weiter=/lernen").text
+    assert "für „Beispiel“" in c.get("/login?weiter=/beispiel/ansicht").text
+
+
 # --- Personen ----------------------------------------------------------------------------------
 
 
