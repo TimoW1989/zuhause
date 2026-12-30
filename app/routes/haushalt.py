@@ -987,7 +987,7 @@ def artikel_dazu(request: Request, w: dict = Depends(eingaben)):
         vorhanden = _stand(request, v, kennungen).get(liste, [])
         if any(x.offen and x.name.casefold() == name.casefold() for x in vorhanden):
             raise EingabeFehler(f"„{name}“ steht dort schon auf der Liste.")
-        homeassistant.artikel_dazu(v, liste, name, transport)
+        homeassistant.artikel_dazu(v, liste, name, transport=transport)
 
     return _einkauf_aendern(request, w, tun, name[:ARTIKEL_MAX])
 
@@ -1012,7 +1012,7 @@ def _nachricht_seite(request: Request, ich: Person, werte=None, fehler=None):
     v, handys, ha_fehler = _verbindung(request), [], ""
     with request.app.state.db.lesen() as con:
         werte = werte or h.nachricht_einstellung(con, ich.id)
-        lernen = "lernen" in einstellungen.aktive_bereiche(con, request.app.state.bereiche)
+        aktive = einstellungen.aktive_bereiche(con, request.app.state.bereiche)
     beispiel, rueckblick = morgen.text(request.app.state, ich.id, heute()), ""
     if v:
         try:
@@ -1033,7 +1033,8 @@ def _nachricht_seite(request: Request, ich: Person, werte=None, fehler=None):
         werte=werte,
         fehler=fehler or ha_fehler,
         beispiel=beispiel,
-        mit_lernen=lernen,
+        mit_lernen="lernen" in aktive,
+        mit_essen="essen" in aktive,
         rueckblick=rueckblick,
         rueckblick_uhr=h.RUECKBLICK_UHR,
     )
@@ -1054,6 +1055,7 @@ def nachricht_speichern(
         "handy": handy,
         "uhr": uhr,
         "lernen": w.get("lernen") == "1",
+        "essen": w.get("essen") == "1",
         "morgens": w.get("morgens", "1") == "1",
         "rueckblick": w.get("rueckblick") == "1",
         "rueckblick_uhr": w.get("rueckblick_uhr") or h.RUECKBLICK_UHR,

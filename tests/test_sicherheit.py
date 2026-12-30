@@ -10,9 +10,10 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from starlette.routing import Mount, Route
 
-from app import dokumente, finanzen, haushalt, lernen, projekte
+from app import dokumente, essen, finanzen, haushalt, lernen, projekte, rezeptauftrag
 from app.dienste.paperless import Dok
 from app.einstellungen import alle_bereiche
+from app.rezeptseite import Fund
 from app.web import heute
 from tests.attrappe_paperless import PAPERLESS
 from tests.attrappen import HA, IMMICH, MODELL, TOKEN
@@ -38,6 +39,7 @@ TEXTE = {
     "tun": "entfernen",
     "was": "vertraege",
     "name": "angebote",
+    "tag": heute().isoformat(),
 }
 
 
@@ -95,6 +97,12 @@ def fuellen(c) -> None:
         rechnung = {"firma": "Fliesen", "betrag": "10", "datum": tag.isoformat()}
         projekte.rechnung_speichern(con, 1, None, rechnung, tag)
         lernen.plan_uebernehmen(con, 1, "linux")
+        r = {"name": "Suppe", "portionen": "2", "zutaten": "1 Lauch", "anleitung": "Kochen."}
+        essen.speichern(con, None, essen.pruefen(r))
+        essen.planen(con, tag, 1)
+        fund = Fund("Brei", ("100 g Hafer",), ("Rühren.",), 2, "", None, False, ())
+        mehr = {"text": "Brei mit 100 g Hafer", "rezept": fund.als_json(), "modell": 1}
+        rezeptauftrag._anlegen(con, "text", **mehr)
     c.post("/einstellungen/links", data={"name": "x", "adresse": "x.example", "symbol": "haus"})
     c.post("/einstellungen/ansehen", data={"bereich": "beispiel", "name": "Oma"})
 
@@ -219,6 +227,8 @@ def test_links_fuehren_nie_zu_skripten(voll, adresse):
         ("/finanzen/vertraege/neu", f),
         ("/projekte/1/angebote/neu", a),
         ("/projekte/1/rechnungen/neu", {**a, "datum": "2027-01-01"}),
+        ("/essen/holen", {"link": adresse}),
+        ("/essen/rezepte/neu", {"name": "x", "portionen": "2", "zutaten": "x", "link": adresse}),
     ):
         assert voll.post(pfad, data=daten).status_code == 422, pfad
 
@@ -231,6 +241,7 @@ def test_kein_html_aus_eingaben(voll):
     fest = {"person": ("name_schluessel", "passwort_hash", "sitzung")}
     spalten = ("name", "notiz", "anbieter", "titel", "absender", "firma", "wofuer", "wunsch")
     spalten += ("verbaut", "ziel", "etappe", "inhalt", "frage", "antwort", "enthaelt")
+    spalten += ("zutaten", "anleitung", "text", "fehler")
     with voll.app.state.db.schreiben() as con:
         tabellen = [z[0] for z in con.execute("SELECT name FROM sqlite_master WHERE type='table'")]
         for t in tabellen:

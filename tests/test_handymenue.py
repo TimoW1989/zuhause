@@ -12,7 +12,7 @@ HTMX = {"HX-Request": "true"}
 
 @pytest.fixture
 def m(c):
-    bereiche = ["haushalt", "finanzen", "dokumente", "projekte", "lernen"]
+    bereiche = ["haushalt", "essen", "finanzen", "dokumente", "projekte", "lernen"]
     c.post("/einstellungen/bereiche", data={"bereich": bereiche})
     return c
 

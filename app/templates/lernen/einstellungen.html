@@ -12,8 +12,8 @@
   </div></section>
   <section class="karte"><div class="kopfzeile"><h2>Sprachmodell</h2><span class="leise klein">{{ "verbunden" if modell else "nicht verbunden" }}</span></div><div class="formular">
     <p>{{ anzahl }} {{ "Anfrage" if anzahl == 1 else "Anfragen" }} in diesem Monat{% if not modell and person.verwalter %}. <a href="/einstellungen/verbindungen">Verbinden</a>{% endif %}</p>
-    {{ m.feld("grenze", "Höchstens so viele Anfragen im Monat", werte.grenze, art="number", hilfe="Gilt für alle zusammen. Ein Lernplan oder eine Lektion braucht eine Anfrage, selten zwei.") }}
-    <p class="leise klein">An den Anbieter gehen nur Thema, Ziel, Vorwissen und die Titel der Lektionen, nie Namen oder andere Daten.</p>
+    {{ m.feld("grenze", "Höchstens so viele Anfragen im Monat", werte.grenze, art="number", hilfe="Gilt für alle zusammen, auch für Rezepte unter Essen. Ein Lernplan oder eine Lektion braucht eine Anfrage, selten zwei.") }}
+    <p class="leise klein">Beim Lernen gehen an den Anbieter nur Thema, Ziel, Vorwissen und die Titel der Lektionen, nie Namen oder andere Daten.</p>
   </div></section>
   <div><button class="knopf knopf-haupt" type="submit">Speichern</button></div>
 </form>

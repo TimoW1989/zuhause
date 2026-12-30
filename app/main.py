@@ -28,6 +28,7 @@ MB = 1024 * 1024
 # Anfang der Adresse → so groß darf eine Anfrage sein. Formulare liest die App zum Teil vor der
 # Anmeldung ein, ohne Grenze liefe der Speicher voll.
 ANFRAGE_MAX = {"/finanzen/import": 10 * MB, "/dokumente/hochladen": 100 * MB}
+ANFRAGE_MAX["/essen/holen/foto"] = 13 * MB
 KOPFZEILEN = {
     "Content-Security-Policy": (
         "default-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; "
@@ -152,6 +153,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
         astro,
         dokumente,
         einstellungen,
+        essen,
         finanzen,
         haushalt,
         lernen,
@@ -165,6 +167,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
         anmeldung,
         start,
         haushalt,
+        essen,
         finanzen,
         dokumente,
         projekte,

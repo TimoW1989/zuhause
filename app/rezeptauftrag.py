@@ -125,9 +125,10 @@ def _bild_holen(adressen, transport) -> tuple[str, bytes] | None:
 
 def von_seite(state, roh: str) -> int:
     """Holt die Seite und legt einen Entwurf an, auch wenn dort kein Rezept zu lesen war."""
-    link = adresse_pruefen(roh if "://" in roh else f"https://{roh.strip()}")
-    if not roh.strip():
+    roh = roh.strip()
+    if not roh:
         raise EingabeFehler("Bitte einen Link eingeben.")
+    link = adresse_pruefen(roh if "://" in roh else f"https://{roh}")
     try:
         a = fremdseite.holen(link, state.transport)
     except DienstFehler as e:

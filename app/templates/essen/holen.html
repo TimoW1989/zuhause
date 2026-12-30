@@ -1,0 +1,34 @@
+{% extends "essen/rahmen.html" %}
+{% block titel %}Rezept holen{% endblock %}
+{% block zurueck %}<p><a class="zurueck" href="/essen/rezepte">Zurück zu allen Rezepten</a></p>{% endblock %}
+{% block ueberschrift %}Rezept holen{% endblock %}
+{% block reiter %}{% endblock %}
+{% block seite %}
+{% if wo in ("text", "foto") and not (modell and uebrig) %}{{ m.fehlermeldung(fehler) }}{% endif %}
+<section class="karte" aria-labelledby="t-link"><h2 id="t-link">Per Link</h2>
+  {% if wo == "link" %}{{ m.fehlermeldung(fehler) }}{% endif %}
+  <form class="formular" method="post" action="/essen/holen">
+    <div class="feld"><label for="link">Link zum Rezept</label><input id="link" name="link" type="text" inputmode="url" value="{{ eingabe if wo == 'link' }}" placeholder="https://" autocomplete="off" autocapitalize="none" spellcheck="false" required></div>
+    <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Rezept holen</button><a class="knopf" href="/essen/rezepte/neu">Von Hand eintragen</a></div>
+  </form></section>
+{% if modell and uebrig %}
+<div class="zwei">
+<section class="karte" aria-labelledby="t-text"><h2 id="t-text">Aus Text</h2>
+  {% if wo == "text" %}{{ m.fehlermeldung(fehler) }}{% endif %}
+  <form class="formular" method="post" action="/essen/holen/text">
+    <div class="feld"><label for="text">Text des Rezepts</label><textarea id="text" name="text" rows="6" required aria-describedby="text-hilfe">{{ eingabe if wo == "text" }}</textarea>
+    <p class="leise klein" id="text-hilfe">Zum Beispiel aus einer Nachricht oder der Beschreibung eines Videos. Der Text geht an den Anbieter eures Sprachmodells, eure Namen und E-Mail-Adressen nimmt das Dashboard vorher heraus.</p></div>
+    <div><button class="knopf" type="submit">Text lesen lassen</button></div>
+  </form></section>
+<section class="karte" aria-labelledby="t-foto"><h2 id="t-foto">Vom Foto</h2>
+  {% if wo == "foto" %}{{ m.fehlermeldung(fehler) }}{% endif %}
+  <form class="formular" method="post" action="/essen/holen/foto" enctype="multipart/form-data">
+    <div class="feld"><label for="foto">Foto aus dem Kochbuch oder vom Zettel</label><input id="foto" name="foto" type="file" accept="image/jpeg,image/png,image/webp" required aria-describedby="foto-hilfe">
+    <p class="leise klein" id="foto-hilfe">Das Foto geht an den Anbieter eures Sprachmodells, ohne Aufnahmeort. Hier wird es danach nicht aufgehoben. Achte darauf, dass nur das Rezept zu sehen ist.</p></div>
+    <div><button class="knopf" type="submit">Foto lesen lassen</button></div>
+  </form></section>
+</div>
+<p class="leise klein">Text und Foto brauchen je eine Anfrage, in diesem Monat {{ "ist noch eine" if uebrig == 1 else "sind noch " ~ uebrig }} frei. Links gehen meist ohne.</p>
+{% elif modell %}<p class="meldung meldung-warnung">Die Obergrenze an Anfragen für diesen Monat ist erreicht. Per Link und von Hand geht es weiter, Text und Fotos wieder im nächsten Monat.</p>
+{% else %}<p class="leise">Mit einem Sprachmodell liest das Dashboard Rezepte auch aus Text und vom Foto.{% if person.verwalter %} <a href="/einstellungen/verbindungen">Verbinden</a>{% endif %}</p>{% endif %}
+{% endblock %}

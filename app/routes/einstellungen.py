@@ -428,7 +428,9 @@ def _verbindungen(
     with state.db.lesen() as con:
         aktive = e.aktive_bereiche(con, state.bereiche)
         # Mehrere Bereiche können denselben Dienst brauchen
-        noetig = dict.fromkeys(b.dienst for b in state.bereiche if b.dienst and b.kennung in aktive)
+        noetig = dict.fromkeys(
+            d for b in state.bereiche if b.kennung in aktive for d in (b.dienst, b.auch) if d
+        )
         stand = {d: e.verbindung(con, d, state.settings.secret_key) for d in noetig}
         muell, weitere = e.lesen(con, "kalender_muell", ""), e.lesen(con, "kalender", [])
         energie = e.lesen(con, "energie", None)

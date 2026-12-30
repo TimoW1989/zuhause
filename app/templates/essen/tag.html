@@ -1,0 +1,6 @@
+{% extends "essen/rahmen.html" %}
+{% block titel %}{{ tagname(tag) }}{% endblock %}
+{% block zurueck %}<p><a class="zurueck" href="/essen?ab={{ tag }}">Zurück zur Woche</a></p>{% endblock %}
+{% block ueberschrift %}{{ tagname(tag) }}{% endblock %}
+{% block reiter %}{% endblock %}
+{% block seite %}<section class="karte" aria-label="{{ tagname(tag) }}">{% include "teile/essen_tag.html" %}</section>{% endblock %}

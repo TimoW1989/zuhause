@@ -719,7 +719,7 @@ def test_nachricht_einstellen(ha, attrappen):
     daten = {"handy": "mobile_app_handy", "uhr": "06:30"}
     assert ha.post("/haushalt/nachricht", data={**daten, "probe": "1"}).status_code == 303
     assert "06:30" in _nachrichten(attrappen)[0]
-    daten |= {"lernen": False, "adresse": "http://testserver/"}
+    daten |= {"lernen": False, "essen": False, "adresse": "http://testserver/"}
     daten |= {"morgens": True, "rueckblick": False, "rueckblick_uhr": "18:00"}
     with ha.app.state.db.lesen() as con:
         assert haushalt.nachricht_einstellung(con, ALEX) == daten

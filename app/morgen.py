@@ -10,7 +10,7 @@ import logging
 from datetime import date
 from itertools import chain, zip_longest
 
-from app import anstehend, einstellungen, haushalt, lernen
+from app import anstehend, einstellungen, essen, haushalt, lernen
 from app.dienste.abruf import DienstFehler
 from app.routes.start import muellhinweise, termine_holen
 
@@ -52,13 +52,20 @@ def _lernen(con, pid: int, heute: date) -> str:
     return f"Lernen: etwa {h.minuten} {'Minute' if h.minuten == 1 else 'Minuten'}"
 
 
-def zusammenstellen(gruppen: list[list[str]], lernzeile: str = "") -> str:
+def _essen(con, heute: date) -> str:
+    g = essen.gericht(con, heute, heute)
+    return f"Heute gibt es: {g.name}" if g and g.rezept else ""
+
+
+def zusammenstellen(gruppen: list[list[str]], *feste: str) -> str:
+    """`feste` hat jemand eigens gewünscht, sie stehen immer da."""
+    feste = [x for x in feste if x]
     reihe = [x for x in chain.from_iterable(zip_longest(*gruppen)) if x]
-    platz = PUNKTE - bool(lernzeile)
+    platz = PUNKTE - len(feste)
     if len(reihe) > platz:
         weitere = len(reihe) - platz
         reihe = [*reihe[:platz], f"und {weitere} weitere{'r Punkt' if weitere == 1 else ''}"]
-    return "\n".join([*reihe, lernzeile] if lernzeile else reihe)
+    return "\n".join([*reihe, *feste])
 
 
 def text(state, pid: int, heute: date) -> str:
@@ -67,6 +74,9 @@ def text(state, pid: int, heute: date) -> str:
     with state.db.lesen() as con:
         aktive = einstellungen.aktive_bereiche(con, state.bereiche)
         aufgaben = haushalt.faelliges(con, pid, heute)
-        mit = haushalt.nachricht_einstellung(con, pid).get("lernen", True)
-        lernzeile = _lernen(con, pid, heute) if mit and "lernen" in aktive else ""
-        return zusammenstellen([tonnen, termine, aufgaben, _fristen(con, heute, aktive)], lernzeile)
+        wahl = haushalt.nachricht_einstellung(con, pid)
+        mahlzeit = _essen(con, heute) if wahl.get("essen") and "essen" in aktive else ""
+        mit_lernen = wahl.get("lernen", True) and "lernen" in aktive
+        lernzeile = _lernen(con, pid, heute) if mit_lernen else ""
+        gruppen = [tonnen, termine, aufgaben, _fristen(con, heute, aktive)]
+        return zusammenstellen(gruppen, mahlzeit, lernzeile)

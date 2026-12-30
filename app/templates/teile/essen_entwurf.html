@@ -1,0 +1,38 @@
+{% import "essen/makros.html" as g %}
+{% from "teile/makros.html" import fehlermeldung %}
+{% macro achtung(text) %}<span class="achtung">Prüfen: {{ text }}</span>{% endmacro %}
+<div class="stapel" id="entwurf"{% if x.laeuft %} hx-get="/teile/essen/holen/{{ x.id }}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+{{ fehlermeldung(meldung) }}
+{% if x.laeuft %}<section class="karte" role="status"><h2>Das Rezept wird gelesen</h2><p class="leise">Das dauert meist unter einer Minute. Du kannst die Seite verlassen, es läuft weiter.</p><noscript><p class="abstand"><a class="knopf" href="/essen/holen/{{ x.id }}">Nachsehen</a></p></noscript></section>
+{% elif x.fund %}
+{% if x.art == "foto" %}<p class="meldung meldung-warnung" role="status"><b>Vom Foto gelesen, ohne Gegenprobe.</b> Zu einem Foto gibt es keinen Text, mit dem das Dashboard vergleichen könnte. Bitte prüfe jede Menge am Original.</p>
+{% elif befund and befund.anzahl %}<p class="meldung meldung-warnung" role="status"><b>{{ "Eine Angabe steht" if befund.anzahl == 1 else befund.anzahl ~ " Angaben stehen" }} so nicht im Original.</b> Sie sind unten markiert. Der Rest stimmt mit dem Text überein.</p>
+{% elif befund %}<p class="meldung" role="status">Vom Sprachmodell gelesen. Alle Mengen und Zutaten stehen so im Original.</p>{% endif %}
+<section class="karte" aria-labelledby="t-fund">
+  <div class="gericht-kopf">{% if x.bild_art %}<img class="gericht-bild" src="/essen/holen/{{ x.id }}/bild" alt="">{% endif %}<div class="text"><h2 id="t-fund">{{ fund.name }}</h2><p class="leise">{% if fund.minuten %}{{ g.minuten(fund.minuten) }}, {% endif %}{{ fund.schritte | length }} {{ "Schritt" if fund.schritte | length == 1 else "Schritte" }}</p>
+    {% if befund and befund.name %}{{ achtung("der Name steht so nicht im Original") }}{% endif %}
+    {% if befund and befund.minuten %}{{ achtung("die Dauer steht so nicht im Original") }}{% endif %}
+    {% if befund and befund.portionen %}{{ achtung("„" ~ fund.portionen ~ " Portionen“ steht so nicht im Original") }}{% endif %}</div></div>
+  <p class="leise abstand">{% if p %}Bitte kurz prüfen, umgerechnet auf {{ g.portionen(p) }}{% if p != fund.portionen %} (im Original {{ fund.portionen }}){% endif %}:{% else %}Bitte kurz prüfen, Mengen wie im Original:{% endif %}</p>
+  <ul class="zutaten">{% for z, original in zutaten %}{% set zweifel = befund.zutaten.get(loop.index0) if befund else none %}{% if z.titel %}<li class="zwischen">{{ z.name }}</li>{% else %}<li{% if zweifel %} class="zweifel"{% endif %}><b>{{ z.text }}</b><span>{{ z.name }}{% if zweifel %}{{ achtung(zweifel ~ (", gelesen wurde " ~ original.text if original.text and original.text != z.text else "")) }}{% endif %}</span></li>{% endif %}{% endfor %}</ul>
+  {% if fund.schritte %}<details{% if befund and befund.schritte %} open{% endif %}><summary>Zubereitung ansehen</summary><ol class="anleitung">{% for s in fund.schritte %}<li{% if s.endswith(":") %} class="zwischen"{% endif %}>{{ s }}{% if befund and befund.schritte.get(loop.index0) %}{{ achtung(befund.schritte[loop.index0]) }}{% endif %}</li>{% endfor %}</ol></details>
+  {% else %}<p class="leise">Eine Zubereitung war nicht dabei. Du kannst sie später ergänzen.</p>{% endif %}
+  {% if x.modell and x.text %}<details><summary>Original zum Vergleichen</summary><p class="notiz original">{{ x.text }}</p></details>{% endif %}
+  <form class="formular abstand" method="post" action="/essen/holen/{{ x.id }}/speichern">
+    {% if not fund.portionen %}<div class="feld"><label for="portionen">Für wie viele Portionen ist das?</label><input id="portionen" name="portionen" type="number" inputmode="numeric" min="1" max="99" required aria-describedby="portionen-hilfe"><p class="leise klein" id="portionen-hilfe">{% if fund.portionen_text %}Dort steht „{{ fund.portionen_text }}“.{% else %}Dort steht dazu nichts.{% endif %} Damit rechnet der Einkauf.</p></div>{% endif %}
+    <label class="wahl"><input type="checkbox" name="vegetarisch" value="1"{% if fund.vegetarisch %} checked{% endif %}><span>Vegetarisch</span></label>
+    <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button><a class="knopf" href="/essen/rezepte/neu?entwurf={{ x.id }}">Erst ändern</a><button class="knopf" type="submit" formaction="/essen/holen/{{ x.id }}/verwerfen" formnovalidate>Verwerfen</button></div>
+  </form>
+</section>
+{% else %}<section class="karte" aria-labelledby="t-leer"><h2 id="t-leer">Das hat nicht geklappt</h2>
+  <p role="status">{{ x.fehler }}</p>
+  {% if x.art == "foto" %}<p class="abstand">Du kannst es mit einem anderen Foto versuchen oder das Rezept von Hand eintragen.</p>
+  {% elif x.text and modell and uebrig %}<p class="abstand">Euer Sprachmodell kann {{ "die Seite" if x.art == "seite" else "den Text" }} lesen. Dabei geht nur der Text des Rezepts hinaus. Das braucht eine von noch {{ uebrig }} Anfragen in diesem Monat.</p>
+  {% elif x.text and modell %}<p class="abstand">Die Obergrenze an Anfragen für diesen Monat ist erreicht, das Sprachmodell liest deshalb nicht mit.</p>
+  {% elif x.link %}<p class="abstand">Du kannst es von Hand eintragen, der Link bleibt dabei.</p>{% endif %}
+  <div class="knopfleiste abstand">
+    {% if x.text and modell and uebrig %}<form method="post" action="/essen/holen/{{ x.id }}/lesen"><button class="knopf knopf-haupt" type="submit">{{ "Vom Sprachmodell lesen lassen" if not x.modell else "Noch einmal versuchen" }}</button></form>{% endif %}
+    {% if x.art == "foto" %}<a class="knopf" href="/essen/holen">Anderes Foto</a>{% endif %}
+    <a class="knopf" href="/essen/rezepte/neu?entwurf={{ x.id }}">Von Hand eintragen</a></div>
+</section>{% endif %}
+</div>

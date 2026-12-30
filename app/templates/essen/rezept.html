@@ -1,0 +1,25 @@
+{% extends "essen/rahmen.html" %}
+{% macro zahl(ziel, zeichen, name, kennung) %}{% if 1 <= ziel <= hoechstens %}<a class="rund" id="{{ kennung }}" href="/essen/rezepte/{{ r.id }}?p={{ ziel }}" hx-get="/essen/rezepte/{{ r.id }}?p={{ ziel }}" hx-select="#gericht" hx-target="#gericht" hx-swap="outerHTML" hx-replace-url="true" aria-label="{{ name }}">{{ zeichen }}</a>{% else %}<span class="rund aus" aria-hidden="true">{{ zeichen }}</span>{% endif %}{% endmacro %}
+{% block titel %}{{ r.name }}{% endblock %}
+{% block zurueck %}<p><a class="zurueck" href="/essen/rezepte">Zurück zu allen Rezepten</a></p>{% endblock %}
+{% block ueberschrift %}{{ r.name }}{% endblock %}
+{% block neben %}<a class="knopf" href="/essen/rezepte/{{ r.id }}/bearbeiten">Ändern</a>{% endblock %}
+{% block reiter %}{% endblock %}
+{% block seite %}
+<p class="leise">{% if r.minuten %}{{ g.minuten(r.minuten) }} · {% endif %}{% if r.vegetarisch %}vegetarisch · {% endif %}zuletzt: {{ zuletzt(r.zuletzt) }}{% if r.link %} · <a class="tippziel" href="{{ r.link }}" rel="noreferrer noopener" target="_blank">{{ quelle(r.link) }}</a>{% endif %}</p>
+<div id="gericht" class="gericht">
+  <section class="karte" aria-labelledby="t-zutaten">
+    <div class="kopfzeile zutaten-kopf"><h2 id="t-zutaten">Zutaten</h2><div class="portionen" role="group" aria-label="Portionen">{{ zahl(p - 1, "−", "Weniger Portionen", "weniger") }}<b aria-live="polite">{{ g.portionen(p) }}</b>{{ zahl(p + 1, symbol("plus"), "Mehr Portionen", "mehr") }}</div></div>
+    {{ g.zutaten(zutaten) }}
+    {% if p != r.portionen %}<p class="leise klein abstand">Umgerechnet. Im Rezept: {{ g.portionen(r.portionen) }}.</p>{% endif %}
+  </section>
+  <div class="stapel">
+    {% if r.bild %}<img class="rezeptbild" src="/essen/rezepte/{{ r.id }}/bild?v={{ r.bild }}" alt="">{% endif %}
+    <section class="karte" aria-labelledby="t-schritte"><h2 id="t-schritte">Zubereitung</h2>
+      {% if r.anleitung %}<ol class="anleitung">{% for s in r.schritte %}{% if s.endswith(":") %}<li class="zwischen">{{ s[:-1] }}</li>{% else %}<li>{{ s }}</li>{% endif %}{% endfor %}</ol>
+      {% else %}<p class="leise">Hier steht noch keine Zubereitung. <a href="/essen/rezepte/{{ r.id }}/bearbeiten">Eintragen</a></p>{% endif %}
+    </section>
+    <div class="knopfleiste">{% if r.anleitung %}<a class="knopf knopf-haupt" href="/essen/rezepte/{{ r.id }}/kochen?p={{ p }}">{{ symbol("topf") }}Kochen</a>{% endif %}<a class="knopf" href="/essen/rezepte/{{ r.id }}/planen?p={{ p }}" data-blatt="/teile/essen/rezepte/{{ r.id }}/planen?p={{ p }}" data-name="Wann gibt es das?">{{ symbol("kalender") }}In den Plan</a></div>
+  </div>
+</div>
+{% endblock %}

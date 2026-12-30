@@ -1,0 +1,8 @@
+<section class="karte" aria-labelledby="t-essen">
+  <div class="kopfzeile"><h2 id="t-essen">{{ "Heute gibt es" if g else "Essen" }}</h2><a href="/essen">Woche</a></div>
+  {% if g %}<p class="satz">{{ g.name }}</p>
+  {% if g.rezept %}<div class="knopfleiste">{% if g.rezept.anleitung %}<a class="knopf knopf-haupt" href="/essen/rezepte/{{ g.rezept.id }}/kochen?p={{ g.portionen }}">{{ symbol("topf") }}Kochen</a>{% endif %}<a class="knopf" href="/essen/rezepte/{{ g.rezept.id }}?p={{ g.portionen }}">Rezept</a></div>{% endif %}
+  {% elif leer %}<p class="leise">Noch gibt es kein Rezept.</p><p class="abstand"><a class="knopf" href="/essen/holen">Erstes Rezept holen</a></p>
+  {% else %}<p class="leise">Für heute ist nichts geplant. <a href="/essen/tag/{{ heute }}">Gericht aussuchen</a></p>{% endif %}
+  {% if morgen %}<p class="leise klein abstand">Morgen: {{ morgen.name }}</p>{% endif %}
+</section>

@@ -149,9 +149,18 @@ def artikel(
         raise DienstFehler(f"{NAME} liefert die Listen gerade nicht.") from None
 
 
-def artikel_dazu(v: Verbindung, liste: str, name: str, transport=None) -> None:
+def nimmt_menge(v: Verbindung, liste: str, transport=None) -> bool:
+    """Ob die Liste neben dem Artikel ein eigenes Feld für die Menge hat, wie bei Bring."""
     with _abruf(v, transport) as a:
-        a.antwort("POST", "/api/services/todo/add_item", json={"entity_id": liste, "item": name})
+        z = a.json("GET", f"/api/states/{liste}", dict)
+    kann = (z.get("attributes") or {}).get("supported_features")
+    return isinstance(kann, int) and bool(kann & 64)  # SET_DESCRIPTION_ON_ITEM
+
+
+def artikel_dazu(v: Verbindung, liste: str, name: str, menge: str = "", transport=None) -> None:
+    daten = {"entity_id": liste, "item": name} | ({"description": menge} if menge else {})
+    with _abruf(v, transport) as a:
+        a.antwort("POST", "/api/services/todo/add_item", json=daten)
 
 
 def artikel_setzen(v: Verbindung, liste: str, kennung: str, offen: bool, transport=None) -> None:

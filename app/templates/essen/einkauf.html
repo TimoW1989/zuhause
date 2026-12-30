@@ -1,0 +1,6 @@
+{% extends "essen/rahmen.html" %}
+{% block titel %}Einkauf{% endblock %}
+{% block ueberschrift %}{{ "Einkauf für die Woche" if diese else "Einkauf für die nächste Woche" if montag == naechste else "Einkauf ab " ~ tagname(montag) }}{% endblock %}
+{% block seite %}{% include "teile/essen_einkauf.html" %}
+<nav class="wochenwahl" aria-label="Woche wählen">{% if diese %}<a class="knopf" href="/essen/einkauf?ab={{ naechste }}">Nächste Woche</a>{% else %}<a class="knopf" href="/essen/einkauf">Diese Woche</a>{% endif %}</nav>
+{% endblock %}

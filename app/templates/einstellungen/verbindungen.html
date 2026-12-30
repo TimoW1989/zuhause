@@ -6,7 +6,7 @@
   <div class="kopfzeile"><h2 id="t-{{ d }}">{{ name }}</h2><span class="leise klein">{{ "verbunden" if adresse else "noch nicht verbunden" }}</span></div>
   <form method="post" action="/einstellungen/verbindungen/{{ d }}" class="formular">
     {% if betroffen == d %}{{ m.fehlermeldung(fehler) }}{% endif %}
-    {% if d == "sprachmodell" %}<p class="leise">Schreibt Lernpläne und Lektionen. Es geht auch ohne. An den Anbieter gehen nur Thema, Ziel, Vorwissen und die Titel der Lektionen, nie Namen oder andere Daten. „Prüfen“ stellt eine kleine Anfrage.</p>{% endif %}
+    {% if d == "sprachmodell" %}<p class="leise">Schreibt Lernpläne und Lektionen und liest Rezepte, die eine Seite nicht maschinenlesbar mitliefert. Es geht auch ohne. An den Anbieter gehen beim Lernen nur Thema, Ziel, Vorwissen und die Titel der Lektionen, beim Essen nur der Text oder das Foto des Rezepts, nie Namen oder andere Daten. „Prüfen“ stellt eine kleine Anfrage.</p>{% endif %}
     {{ m.feld("adresse", "Adresse", eingabe if betroffen == d else adresse or ("https://openrouter.ai/api/v1" if d == "sprachmodell" else ""), kennung=d ~ "-adresse") }}
     {{ m.feld("schluessel", was, art="password", auto="off", hilfe=("Gespeichert. Nur ausfüllen, wenn er sich ändert." if adresse else hilfe), pflicht=not adresse, kennung=d ~ "-schluessel") }}
     {% if d == "sprachmodell" %}{{ m.feld("modell", "Modellname", modell, hilfe="Genau so, wie ihn der Anbieter nennt, bei OpenRouter in der Form anbieter/modell.", kennung="sprachmodell-modell") }}{% endif %}

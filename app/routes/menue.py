@@ -20,6 +20,11 @@ UNTERSEITEN = {
         ("Eure Woche", "/haushalt/woche", "kalender"),
         ("Nachrichten aufs Handy", "/haushalt/nachricht", "glocke"),
     ),
+    "essen": (
+        ("Diese Woche", "/essen", "kalender"),
+        ("Rezepte", "/essen/rezepte", "buch"),
+        ("Einkauf", "/essen/einkauf", "korb"),
+    ),
     "finanzen": (
         ("Übersicht", "/finanzen", "tabelle"),
         ("Budget", "/finanzen/budget", "euro"),
@@ -47,6 +52,7 @@ UNTERSEITEN = {
 # Der häufigste Handgriff gleich dazu
 KNOPF = {
     "haushalt": ("Neue Aufgabe", "/haushalt/neu"),
+    "essen": ("Rezept holen", "/essen/holen"),
     "finanzen": ("Ausgabe eintragen", "/finanzen/budget"),
     "dokumente": ("Hochladen", "/dokumente/hochladen"),
 }

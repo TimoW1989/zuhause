@@ -40,6 +40,7 @@ class Bereich:
     # die Kachel lädt `/teile/<kennung>`
     kachel: str = ""
     takt: str = "15m"  # so oft lädt die Kachel neu
+    auch: str | None = None  # nutzt zusätzlich diese Verbindung
 
 
 # Die Reihenfolge gilt auch für Menü und Startseite
@@ -52,6 +53,15 @@ BEREICHE = (
         "homeassistant",  # nur für Einkaufsliste und Nachricht, der Rest geht ohne
         symbol="besen",
         kachel="oben",
+    ),
+    Bereich(
+        "essen",
+        "Essen",
+        "Wochenplan, Rezepte und der Einkauf daraus; ein Sprachmodell ist möglich, nicht nötig",
+        "homeassistant",  # nur für die Einkaufsliste
+        symbol="topf",
+        kachel="oben",
+        auch="sprachmodell",
     ),
     Bereich("finanzen", "Finanzen", "was frei bleibt, Verträge, Budget und Kredit", symbol="euro"),
     Bereich(

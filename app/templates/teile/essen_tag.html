@@ -1,0 +1,21 @@
+{% import "essen/makros.html" as g %}
+{% from "teile/makros.html" import fehlermeldung %}
+{% macro zeile(r) %}<li><form method="post" action="/essen/tag/{{ tag }}"><input type="hidden" name="rezept" value="{{ r.id }}"><button class="gerichtzeile" type="submit">{{ g.bild(r, "klein-bild") }}<span class="text"><span class="name">{{ r.name }}</span><span class="leise klein">{% if r.minuten %}{{ g.minuten(r.minuten) }}, {% endif %}zuletzt: {{ zuletzt(r.zuletzt) }}</span></span></button></form></li>{% endmacro %}
+<div class="essen-tag">
+{{ fehlermeldung(fehler) }}
+{% if gericht %}
+  <div class="gericht-kopf">{% if gericht.rezept %}{{ g.bild(gericht.rezept, "klein-bild") }}{% endif %}<div class="text"><p class="name">{{ gericht.name }}</p><p class="leise klein">{% if gericht.rezept %}{{ g.portionen(gericht.portionen) }}{% else %}nichts zu kochen{% endif %}</p></div></div>
+  {% if gericht.rezept %}
+  <div class="knopfleiste">{% if gericht.rezept.anleitung %}<a class="knopf knopf-haupt" href="/essen/rezepte/{{ gericht.rezept.id }}/kochen?p={{ gericht.portionen }}">{{ symbol("topf") }}Kochen</a>{% endif %}<a class="knopf" href="/essen/rezepte/{{ gericht.rezept.id }}?p={{ gericht.portionen }}">Rezept</a></div>
+  <form class="portionswahl" method="post" action="/essen/tag/{{ tag }}"><input type="hidden" name="rezept" value="{{ gericht.rezept.id }}"><label for="portionen-tag">Portionen</label><input id="portionen-tag" name="portionen" type="number" inputmode="numeric" min="1" max="99" value="{{ gericht.portionen }}" required><button class="knopf" type="submit">Ändern</button></form>
+  {% endif %}
+  <form method="post" action="/essen/tag/{{ tag }}"><button class="knopf" type="submit" name="leer" value="1">Aus dem Plan nehmen</button></form>
+{% endif %}
+{% if sofort %}<h2 class="leise klein">{{ "Lieber etwas anderes?" if gericht else "Vorschläge, lange nicht gekocht zuerst" }}</h2>
+<ul class="gerichtliste">{% for r in sofort %}{{ zeile(r) }}{% endfor %}</ul>
+{% if weitere %}<details><summary>{{ "Ein weiteres Rezept" if weitere | length == 1 else weitere | length ~ " weitere Rezepte" }}</summary><ul class="gerichtliste">{% for r in weitere %}{{ zeile(r) }}{% endfor %}</ul></details>{% endif %}
+{% elif not gericht or not gericht.rezept %}<p class="leise">Noch kein Rezept zum Aussuchen.</p><p><a class="knopf" href="/essen/holen">Rezept holen</a></p>{% endif %}
+{% if not gericht %}<form method="post" action="/essen/tag/{{ tag }}"><input type="hidden" name="text" value="{{ kein_kochen }}"><button class="knopf" type="submit">{{ kein_kochen }}</button></form>{% endif %}
+<details><summary>Etwas anderes eintragen</summary>
+  <form class="eigenes" method="post" action="/essen/tag/{{ tag }}"><label class="nur-sr" for="eigenes">Was gibt es?</label><input id="eigenes" name="text" maxlength="80" placeholder="Zum Beispiel: bei Freunden" autocomplete="off" required><button class="knopf" type="submit">Eintragen</button></form></details>
+</div>

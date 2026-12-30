@@ -14,6 +14,7 @@
     <label class="wahl"><input type="checkbox" name="morgens" value="1"{% if werte.get("morgens", true) %} checked{% endif %}><span>Jeden Morgen, was ansteht</span></label>
     {{ f.text("uhr", "Uhrzeit am Morgen", werte.uhr, art="time", pflicht=true) }}
     {% if mit_lernen %}<label class="wahl"><input type="checkbox" name="lernen" value="1"{% if werte.get("lernen", true) %} checked{% endif %}><span>Morgens auch ans Lernen erinnern</span></label>{% endif %}
+    {% if mit_essen %}<label class="wahl"><input type="checkbox" name="essen" value="1"{% if werte.essen %} checked{% endif %}><span>Morgens auch, was es heute zu essen gibt</span></label>{% endif %}
     <label class="wahl"><input type="checkbox" name="rueckblick" value="1"{% if werte.rueckblick %} checked{% endif %}><span>Sonntags ein Rückblick auf die Woche</span></label>
     {{ f.text("rueckblick_uhr", "Uhrzeit am Sonntag", werte.rueckblick_uhr or rueckblick_uhr, art="time", pflicht=true) }}
     <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button><button class="knopf" type="submit" name="probe" value="1">Speichern und Probe schicken</button></div>

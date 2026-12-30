@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% import "haushalt/makros.html" as f %}
+{% import "essen/makros.html" as g %}
+{% import "teile/makros.html" as m %}
+{% block titel %}Essen{% endblock %}
+{% block stil %}<link rel="stylesheet" href="/static/css/haushalt.css"><link rel="stylesheet" href="/static/css/essen.css">{% endblock %}
+{% block inhalt %}
+{% block zurueck %}{% endblock %}
+<div class="kopfzeile haushalt-kopf"><h1>{% block ueberschrift %}Essen{% endblock %}</h1>{% block neben %}{% endblock %}</div>
+{% block reiter %}<nav class="reiter unterseiten" aria-label="Essen"><ul>
+  {% for k, n, ziel in (("woche", "Woche", ""), ("rezepte", "Rezepte", "/rezepte"), ("einkauf", "Einkauf", "/einkauf")) %}<li><a href="/essen{{ ziel }}"{% if k == reiter %} aria-current="page"{% endif %}>{{ n }}</a></li>
+  {% endfor %}
+</ul></nav>{% endblock %}
+{% block seite %}{% endblock %}
+{% endblock %}

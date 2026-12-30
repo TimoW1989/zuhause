@@ -1,0 +1,17 @@
+{% macro formular() %}<form method="post" action="/essen/einkauf/setzen" hx-post="/essen/einkauf/setzen" hx-target="#essen-einkauf" hx-swap="outerHTML"><input type="hidden" name="woche" value="{{ montag }}">{% endmacro %}
+<div class="stapel" id="essen-einkauf">
+{% if offen %}
+<p class="leise">{{ "Ab heute geplant." if diese else "Alles, was für diese Woche geplant ist." }} Tippe an, was ihr schon habt.</p>
+<div class="einkaufsgruppen">{% for name, zeilen in gruppen if zeilen %}<section class="karte" aria-labelledby="t-gruppe-{{ loop.index }}"><h2 id="t-gruppe-{{ loop.index }}">{{ name }}</h2>
+  <ul class="artikelliste">{% for z in zeilen %}<li>{{ formular() }}<input type="hidden" name="zutat" value="{{ z.schluessel }}"><input type="hidden" name="an" value="{{ 0 if z.an else 1 }}"><button class="artikel posten{{ ' posten-aus' if not z.an }}" id="posten-{{ z.schluessel | replace(' ', '_') }}" type="submit" aria-pressed="{{ 'true' if z.an else 'false' }}"><span class="kaestchen">{{ symbol("haken") }}</span><span class="text"><span class="name">{{ z.name }}</span><span class="leise klein">{% if z.menge %}{{ z.menge }}, {% endif %}für {{ z.tage }}</span></span></button></form></li>{% endfor %}</ul></section>{% endfor %}</div>
+{% if verbunden and listen %}<form class="schicken" method="post" action="/essen/einkauf/schicken"><input type="hidden" name="woche" value="{{ montag }}">
+  {% if listen | length > 1 %}<div class="feld"><label for="ziel">Auf welche Liste?</label><select id="ziel" name="liste">{% for x in listen %}<option value="{{ x.kennung }}">{{ x.name }}</option>{% endfor %}</select></div>{% else %}<input type="hidden" name="liste" value="{{ listen[0].kennung }}">{% endif %}
+  <button class="knopf knopf-haupt" type="submit"{% if not anzahl %} disabled{% endif %}>{{ symbol("korb") }}{{ "Nichts ausgewählt" if not anzahl else ("Ein" if anzahl == 1 else anzahl) ~ " Artikel auf die " ~ ("Einkaufsliste" if listen | length > 1 else "Liste " ~ listen[0].name) }}</button></form>
+{% elif verbunden %}<p class="meldung meldung-warnung">Damit der Einkauf auf eurer Bring-Liste landet, fehlt noch die Auswahl der Liste.{% if haushalt %} <a href="/haushalt/einkauf?auswahl=1">Listen auswählen</a>{% else %} Sie steht im Bereich „Haushalt“, der gerade ausgeschaltet ist.{% endif %}</p>
+{% else %}<p class="meldung meldung-warnung">Damit der Einkauf auf eurer Bring-Liste landet, fehlt noch die Verbindung zu Home Assistant.{% if person.verwalter %} <a href="/einstellungen/verbindungen">Verbinden</a>{% endif %}</p>{% endif %}
+{% elif not fertig %}<section class="karte"><p>Für {{ "den Rest dieser Woche" if diese else "diese Woche" }} ist kein Gericht geplant.</p><p class="abstand"><a class="knopf knopf-haupt" href="/essen{{ '' if diese else '?ab=' ~ montag }}">Woche planen</a></p></section>
+{% endif %}
+{% if fertig %}<details class="karte abgehakt" id="schon-verschickt"{% if not offen %} open{% endif %}><summary>Schon auf der Einkaufsliste ({{ fertig | length }})</summary>
+  <p class="leise klein">Kommt ein Gericht dazu, steht hier oben nur, was noch fehlt.</p>
+  <ul class="punkte">{% for z in fertig %}<li><span class="text"><span>{{ z.name }}</span><span class="leise klein">{% if z.menge %}{{ z.menge }}, {% endif %}für {{ z.tage }}</span></span>{{ formular() }}<input type="hidden" name="zutat" value="{{ z.schluessel }}"><button class="knopf" type="submit" name="wieder" value="1" aria-label="{{ z.name }} noch einmal anbieten">Noch einmal</button></form></li>{% endfor %}</ul></details>{% endif %}
+</div>

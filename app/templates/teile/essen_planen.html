@@ -1,0 +1,3 @@
+{% import "essen/makros.html" as g %}
+<div class="essen-tag"><p><b>{{ r.name }}</b>, {{ g.portionen(p) }}</p>
+<ul class="gerichtliste">{% for t, belegt in tage %}<li><form method="post" action="/essen/tag/{{ t }}"><input type="hidden" name="rezept" value="{{ r.id }}"><input type="hidden" name="portionen" value="{{ p }}"><button class="gerichtzeile" type="submit"><span class="text"><span class="name">{{ tagname(t) }}</span><span class="leise klein">{% if belegt %}ersetzt: {{ belegt.name }}{% else %}noch frei{% endif %}</span></span></button></form></li>{% endfor %}</ul></div>

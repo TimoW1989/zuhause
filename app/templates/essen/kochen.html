@@ -1,0 +1,19 @@
+{% extends "essen/rahmen.html" %}
+{% block titel %}{{ r.name }} kochen{% endblock %}
+{% block inhalt %}
+<div class="kochen" id="kochen" data-rezept="{{ r.id }}">
+<div class="kochen-kopf"><div><h1>{{ r.name }}</h1><p class="leise">{{ g.portionen(p) }}</p></div><a class="rund" href="/essen/rezepte/{{ r.id }}?p={{ p }}" aria-label="Kochansicht schließen"><span class="kreuz" aria-hidden="true"></span></a></div>
+<ul class="wecker" id="wecker" aria-label="Wecker" hidden></ul>
+{% for s in schritte %}<section class="kochschritt" id="schritt-{{ loop.index }}" tabindex="-1" aria-labelledby="t-schritt-{{ loop.index }}">
+  <h2 id="t-schritt-{{ loop.index }}">Schritt {{ loop.index }} von {{ loop.length }}{% if s.titel %}: {{ s.titel }}{% endif %}</h2>
+  <progress value="{{ loop.index }}" max="{{ loop.length }}" aria-hidden="true"></progress>
+  <p class="gross">{{ s.text }}</p>
+  {% if s.dauern %}<div class="knopfleiste stellen" hidden>{% for d in s.dauern %}<button class="knopf" type="button" data-minuten="{{ d }}">{{ symbol("glocke") }}{{ g.minuten(d) }} stellen</button>{% endfor %}</div>{% endif %}
+  {% if s.zutaten %}<div class="karte"><h3>Dafür brauchst du</h3>{{ g.zutaten(s.zutaten) }}</div>{% endif %}
+</section>
+{% else %}<p>Hier steht noch keine Zubereitung. <a href="/essen/rezepte/{{ r.id }}/bearbeiten">Eintragen</a></p>{% endfor %}
+<details class="karte alle-zutaten"><summary>Alle Zutaten</summary>{{ g.zutaten(zutaten) }}</details>
+{% if schritte %}<div class="kochen-fuss" hidden><button class="knopf" type="button" data-richtung="-1">Zurück</button><button class="knopf knopf-haupt" type="button" data-richtung="1">Weiter</button><a class="knopf knopf-haupt" href="/essen" hidden>Fertig</a></div>{% endif %}
+</div>
+<script src="/static/kochen.js" defer></script>
+{% endblock %}
