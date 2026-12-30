@@ -56,6 +56,8 @@ class Baustein:
     energie: str | None = None  # Seite mit dem Verlauf, Ziel der Energie-Kachel
     dienst: str | None = None  # braucht diese Verbindung
     neu_verbunden: Callable[[], None] | None = None  # die Verbindung hat sich geändert
+    # eigene Seiten und Einträge: Text → [{"titel", "text", "ziel"}], nur aus der eigenen Datenbank
+    suche: Callable[[str], list[dict]] | None = None
 
     @property
     def basis(self) -> str:

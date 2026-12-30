@@ -66,12 +66,19 @@ def erstellen(basis, data_dir, https, verbindung):
         punkte = [{"titel": "Zähler ablesen", "text": "bis Sonntag", "ziel": "/ablesen"}]
         return {"wert": "120 €", "text": "voraussichtliches Guthaben", "punkte": punkte}
 
+    def suche(text):
+        if getattr(app.state, "kaputt", False):
+            raise RuntimeError("kaputt")
+        seiten = [{"titel": "Zähler <1>", "text": "Seite", "ziel": "/zaehler"}]
+        return [x for x in seiten if text.casefold() in x["titel"].casefold()]
+
     return {
         "name": "Beispiel",
         "text": "ein Baustein zum Testen",
         "symbol": "tabelle",
         "app": app,
         "stand": stand,
+        "suche": suche,
         "leser": Leser(),
         "dienst": "homeassistant",
         "neu_verbunden": lambda: app.state.verbunden.append(verbindung("homeassistant")),

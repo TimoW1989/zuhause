@@ -1,5 +1,7 @@
 """Suche über alle Bereiche und die gemeinsame Liste „Steht an“."""
 
+from dataclasses import replace
+
 import pytest
 
 from app import lernen, suche
@@ -35,6 +37,19 @@ def test_links_und_bereiche(c):
     )
     seite = c.get("/suche?q=ASTRO").text
     assert "http://forum.example" in seite and seite.count('href="/astro"') >= 2
+
+
+def test_baustein_sucht_mit(c, caplog):
+    assert "Nichts gefunden" in c.get("/suche?q=zähler").text, "ausgeschaltet"
+    _an(c, "beispiel")
+    seite = c.get("/suche?q=ZÄHLER").text
+    assert 'href="/beispiel/zaehler"' in seite and "Zähler &lt;1&gt;" in seite
+    (b,) = c.app.state.bausteine
+    b.app.state.kaputt = True
+    assert 'href="/beispiel/"' in c.get("/suche?q=beispiel").text, "der Rest geht weiter"
+    assert "Suche im Baustein beispiel" in caplog.text
+    c.app.state.bausteine = [replace(b, suche=None)]  # ein älterer Baustein kann es noch nicht
+    assert "Nichts gefunden" in c.get("/suche?q=zähler").text
 
 
 def test_lernen_zeigt_nur_eigenes(c):

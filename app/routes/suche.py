@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, Depends, Request
 
 from app import einstellungen, suche
@@ -10,7 +12,25 @@ from app.routes import haushalt
 from app.suche import Treffer
 from app.web import angemeldet, menue, render
 
+log = logging.getLogger("zuhause")
 router = APIRouter(dependencies=[Depends(angemeldet)])
+
+
+def _bausteine(request: Request, text: str, aktive: list[str]) -> dict[str, list[Treffer]]:
+    out = {}
+    for b in request.app.state.bausteine:
+        if b.suche is None or b.kennung not in aktive:
+            continue
+        try:
+            treffer = [
+                Treffer(t["titel"], t["text"], b.basis + t["ziel"], b.name) for t in b.suche(text)
+            ]
+        except Exception:  # fremder Code, die übrige Suche bleibt brauchbar
+            log.exception("Suche im Baustein %s fehlgeschlagen", b.kennung)
+            continue
+        if treffer:
+            out[b.name] = treffer[: suche.JE_BEREICH]
+    return out
 
 
 @router.get("/suche")
@@ -36,6 +56,7 @@ def seite(request: Request, q: str = "", person: Person = Depends(angemeldet)):
         gruppen = {
             **({"Einkauf": einkauf[: suche.JE_BEREICH]} if einkauf else {}),
             **gruppen,
+            **_bausteine(request, text, aktive),
             **{k: v for k, v in (("Links", links), ("Bereiche", bereiche)) if v},
         }
         # Die eigene Suche eines Bereichs führt ohne seine Verbindung in eine Sackgasse
