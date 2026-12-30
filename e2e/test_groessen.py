@@ -1208,6 +1208,12 @@ def test_plan_verschieben_am_pc(browser, server, zustand):
     s, fehler, jahr = kontext.new_page(), [], heute().year
     s.on("pageerror", lambda e: fehler.append(str(e)))
     s.on("console", lambda m: fehler.append(m.text) if m.type == "error" else None)
+
+    def ruhig():
+        """Neues hört erst einen Augenblick nach dem Einsetzen zu, schneller ist nur ein Test."""
+        neu = ".htmx-added, .htmx-swapping, .htmx-settling, .htmx-request"
+        expect(s.locator(neu)).to_have_count(0)
+
     try:
         s.goto("/projekte/plan?teil=jahre")
         if "/entsperren" in s.url:
@@ -1224,30 +1230,39 @@ def test_plan_verschieben_am_pc(browser, server, zustand):
         platz = vorher.index("Einfahrt pflastern")
         expect(namen.nth(platz - 1)).to_have_text("Einfahrt pflastern")
         expect(hoch).to_be_focused()
+        ruhig()
         s.get_by_role("button", name="Einfahrt pflastern nach unten").click()
         expect(namen).to_have_text(vorher)
         # Ziehen: auf eine Zeile und auf ein Jahr
         zeile = s.locator("[data-zieh]").filter(has_text="Einfahrt pflastern")
+        ruhig()
         zeile.drag_to(s.locator("[data-zieh]").first, source_position={"x": 12, "y": 12})
         expect(namen.first).to_have_text("Einfahrt pflastern")
+        ruhig()
         zeile.drag_to(s.locator(f"#j-{jahr + 4}"), source_position={"x": 12, "y": 12})
         meldung = s.locator(".plan-jahre [role=status]")
         expect(meldung).to_contain_text(f"„Einfahrt pflastern“ steht jetzt in {jahr + 4}")
+        ruhig()
         s.get_by_role("button", name="Rückgängig").click()
         expect(meldung).to_contain_text("Zurückgenommen")
+        ruhig()
         wahl = s.get_by_label("Jahr: Einfahrt pflastern", exact=True)
         expect(wahl).to_have_value(str(jahr + 5))
         wahl.select_option(str(jahr + 3))
         expect(s.locator(f"#j-{jahr + 3}")).to_contain_text("Einfahrt pflastern")
+        ruhig()
         s.get_by_role("button", name="Einfahrt pflastern ein Jahr später").click()
         expect(meldung).to_contain_text(f"steht jetzt in {jahr + 4}")
+        ruhig()
         s.get_by_label("Jahr: Einfahrt pflastern", exact=True).select_option(str(jahr + 5))
         expect(s.locator(f"#j-{jahr + 5}")).to_contain_text("Einfahrt pflastern")
+        ruhig()
         s.get_by_role("button", name=re.compile("finanzieren$")).first.click()
         expect(meldung).to_contain_text("finanziert: jetzt")
         assert not fehler
         if BILDER:  # das Bild selbst setzt einen Stil in die Seite, den die Sperre meldet
             s.screenshot(path=f"{BILDER}/plan-finanziert-pc-light.png", full_page=True)
+        ruhig()
         s.get_by_role("button", name="Rückgängig").click()
         expect(meldung).to_contain_text("Zurückgenommen")
         assert s.evaluate("window.geblieben")
