@@ -4,6 +4,7 @@
 {% block ueberschrift %}Rezept holen{% endblock %}
 {% block reiter %}{% endblock %}
 {% block seite %}
+{{ g.entwuerfe(entwuerfe, quelle, "holen") }}
 {% if wo in ("text", "foto") and not (modell and uebrig) %}{{ m.fehlermeldung(fehler) }}{% endif %}
 <section class="karte" aria-labelledby="t-link"><h2 id="t-link">Per Link</h2>
   {% if wo == "link" %}{{ m.fehlermeldung(fehler) }}{% endif %}

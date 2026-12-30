@@ -69,7 +69,7 @@ Zutaten stehen als Text im Rezept, eine je Zeile. Gerechnet wird erst beim Anzei
 
 **Weitergeben** (`app/rezeptpdf.py`): Das PDF setzt der Server mit fpdf2, ohne Netz, mit Grenzen für Seiten und Zeit. Darin steht nur das Rezept, keine Namen, keine Adresse des Dashboards, kein „zuletzt gekocht“. Einen öffentlichen Link gibt es nicht. Die Schrift kennt nur westeuropäische Zeichen, anderes wird ersetzt. Vom Home-Bildschirm gestartet läuft alles über das Teilen-Menü, weil iOS ein PDF sonst ohne Weg zurück zeigt.
 
-**Einkauf:** Je Woche und Zutat merkt sich das Dashboard, welcher Bedarf schon verschickt ist. Ein zweiter Tipp schickt nichts, ein neues Gericht nur, was noch fehlt.
+**Einkauf:** Je Woche und Zutat merkt sich das Dashboard, welcher Bedarf schon verschickt ist. Ein zweiter Tipp schickt nichts, ein neues Gericht nur, was noch fehlt. Steht der eigene Eintrag noch offen und unverändert auf der Liste, bekommt er stattdessen die Gesamtmenge (`app/nachkauf.py`). Erkannt wird er an der Kennung aus Home Assistant; was jemand von Hand eingetragen oder geändert hat, bleibt.
 
 ## Startseite und Suche
 

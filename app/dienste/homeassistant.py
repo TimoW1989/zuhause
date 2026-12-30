@@ -149,18 +149,31 @@ def artikel(
         raise DienstFehler(f"{NAME} liefert die Listen gerade nicht.") from None
 
 
-def nimmt_menge(v: Verbindung, liste: str, transport=None) -> bool:
-    """Ob die Liste neben dem Artikel ein eigenes Feld für die Menge hat, wie bei Bring."""
+AENDERBAR, MIT_MENGE = 4, 64  # UPDATE_TODO_ITEM, SET_DESCRIPTION_ON_ITEM
+
+
+def merkmale(v: Verbindung, liste: str, transport=None) -> int:
+    """Was die Liste kann: Einträge ändern, ein eigenes Feld für die Menge wie bei Bring."""
     with _abruf(v, transport) as a:
         z = a.json("GET", f"/api/states/{liste}", dict)
     kann = (z.get("attributes") or {}).get("supported_features")
-    return isinstance(kann, int) and bool(kann & 64)  # SET_DESCRIPTION_ON_ITEM
+    return kann if isinstance(kann, int) else 0
 
 
 def artikel_dazu(v: Verbindung, liste: str, name: str, menge: str = "", transport=None) -> None:
     daten = {"entity_id": liste, "item": name} | ({"description": menge} if menge else {})
     with _abruf(v, transport) as a:
         a.antwort("POST", "/api/services/todo/add_item", json=daten)
+
+
+def artikel_aendern(
+    v: Verbindung, liste: str, kennung: str, name: str = "", menge: str = "", transport=None
+) -> None:
+    """Ein neuer Name, eine neue Menge oder beides. Leeres bleibt, wie es ist."""
+    daten = {"entity_id": liste, "item": kennung}
+    daten |= ({"rename": name} if name else {}) | ({"description": menge} if menge else {})
+    with _abruf(v, transport) as a:
+        a.antwort("POST", "/api/services/todo/update_item", json=daten)
 
 
 def artikel_setzen(v: Verbindung, liste: str, kennung: str, offen: bool, transport=None) -> None:

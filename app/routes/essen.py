@@ -9,9 +9,8 @@ from urllib.parse import urlencode, urlsplit
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
 
-from app import einstellungen, essen, essen_kategorien, rezeptauftrag, rezeptpdf
+from app import einstellungen, essen, essen_kategorien, nachkauf, rezeptauftrag, rezeptpdf
 from app import zutaten as zt
-from app.dienste import homeassistant
 from app.dienste.abruf import DienstFehler
 from app.einstellungen import EingabeFehler
 from app.routes import haushalt
@@ -151,34 +150,47 @@ def woche(request: Request, ab: str = ""):
     )
 
 
-def _tag_inhalt(request: Request, tag: date, fehler: str = "") -> dict:
+def _tag_inhalt(request: Request, tag: date, fehler: str = "", q: str = "") -> dict:
+    q = " ".join(q.split())[:100]
     with request.app.state.db.lesen() as con:
         g = essen.gericht(con, tag, heute())
         dazu = essen.dazu(con, tag, tag, heute()).get(tag, [])
-        alle = essen.vorschlaege(con, tag, heute())
-    frei = [r for r in alle if r.fuer_die_woche]
-    schon = {x.rezept.id for x in dazu}
-    andere = [r for r in alle if not r.fuer_die_woche and r.id not in schon]
+        frei = [r for r in essen.vorschlaege(con, tag, heute()) if r.fuer_die_woche]
+        geplant = essen.tage_im_plan(con, tag, heute())
+        alle = essen.rezepte(con, heute())
+    hier = {x.rezept.id for x in (*dazu, g) if x and x.rezept}
+    andere = [r for r in alle if not r.fuer_die_woche and r.id not in hier]
+    # Reste oder Lieblingsessen: Was die Woche schon einmal hat, steht weiter hinten mit dabei
+    noch_einmal = [r for r in alle if r.fuer_die_woche and r.id in geplant and r.id not in hier]
+    weitere = [*frei[SOFORT:], *noch_einmal]
+    treffer = essen.filtern(alle, heute(), "", q) if q else []
     return {
+        "q": q,
+        "suchen": len(alle) > SOFORT,
+        "treffer": treffer[:SEITE],
+        "treffer_mehr": len(treffer) - SEITE,
+        "hier": hier,
+        "geplant": geplant,
+        "wochentage": lambda ts: essen.aufzaehlen([WOCHENTAGE[t.weekday()] for t in ts]),
         "dazu": dazu,
-        "andere": sorted(andere, key=lambda r: r.name.casefold()),
+        "andere": andere,
         "tag": tag,
         "gericht": g,
         "sofort": frei[:SOFORT],
-        "weitere": sorted(frei[SOFORT:], key=lambda r: r.name.casefold()),
+        "weitere": sorted(weitere, key=lambda r: r.name.casefold()),
         "kein_kochen": essen.KEIN_KOCHEN,
         "fehler": fehler,
     }
 
 
 @router.get("/essen/tag/{tag}")
-def tag_seite(request: Request, tag: str):
-    return _seite(request, "tag", reiter="woche", **_tag_inhalt(request, _tag(tag)))
+def tag_seite(request: Request, tag: str, q: str = ""):
+    return _seite(request, "tag", reiter="woche", **_tag_inhalt(request, _tag(tag), q=q))
 
 
 @router.get("/teile/essen/tag/{tag}")
-def tag_teil(request: Request, tag: str):
-    return _teil(request, "essen_tag", **_tag_inhalt(request, _tag(tag)))
+def tag_teil(request: Request, tag: str, q: str = ""):
+    return _teil(request, "essen_tag", blatt=True, **_tag_inhalt(request, _tag(tag), q=q))
 
 
 @router.post("/essen/tag/{tag}")
@@ -223,10 +235,13 @@ def kachel(request: Request):
 @router.get("/essen/rezepte")
 def rezepte(request: Request, q: str = "", filter: str = "", kategorie: str = "", bis: str = ""):
     a = auswahl(request, q, filter, kategorie)
+    with request.app.state.db.lesen() as con:
+        entwuerfe = rezeptauftrag.offene(con)
     anzahl = max(_zahl(bis) or SEITE, SEITE)
     return _seite(
         request,
         "rezepte",
+        entwuerfe=entwuerfe,
         filter=FILTER,
         zeigen=a["rezepte"][:anzahl],
         weitere=len(a["rezepte"]) - anzahl,
@@ -272,7 +287,7 @@ def auswahl(request: Request, q: str, filter: str, kategorie: str) -> dict:
     }
 
 
-def _formular(request: Request, r=None, x=None, werte=None, fehler: str = ""):
+def _formular(request: Request, r=None, x=None, werte=None, fehler: str = "", gleich=None):
     """Neu, ändern oder einen geholten Entwurf (`x`) von Hand fertig machen."""
     with request.app.state.db.lesen() as con:
         kategorien = essen_kategorien.alle(con)
@@ -293,8 +308,8 @@ def _formular(request: Request, r=None, x=None, werte=None, fehler: str = ""):
                 **{f"k-{k.id}": "1" for k in _kategorie_vorschlag(f, kategorien)},
             }
     werte = {"portionen": essen.NORMAL} if werte is None else werte
-    status = 422 if fehler else 200
-    mehr = {"kategorien": kategorien, "werte": werte, "fehler": fehler}
+    status = 422 if fehler or gleich else 200
+    mehr = {"kategorien": kategorien, "werte": werte, "fehler": fehler, "gleich": gleich}
     return _seite(request, "formular", status, r=r, x=x, **mehr)
 
 
@@ -314,6 +329,11 @@ def _entwurf(con, roh: str) -> rezeptauftrag.Import | None:
     if not (roh.isascii() and roh.isdigit() and len(roh) < 19):
         return None
     return rezeptauftrag.holen(con, int(roh))
+
+
+def _gleiches(con, werte: dict, w: dict):
+    """Ein Rezept, das es schon gibt, solange niemand „Trotzdem speichern“ getippt hat."""
+    return None if w.get("trotzdem") == "1" else essen.gibt_es(con, werte["name"], werte["link"])
 
 
 def _speichern(con, werte: dict, w: dict, x: rezeptauftrag.Import | None) -> int:
@@ -337,16 +357,16 @@ def neu(request: Request, entwurf: str = ""):
 @router.post("/essen/rezepte/neu")
 def anlegen(request: Request, w: dict = Depends(eingaben)):
     with request.app.state.db.schreiben() as con:
-        x, fehler = _entwurf(con, w.get("entwurf", "")), ""
-        if x is None and w.get("entwurf"):  # von einem zweiten Tipp schon gespeichert
-            rid = None
-        else:
+        x, fehler, gleich, rid = _entwurf(con, w.get("entwurf", "")), "", None, None
+        if x or not w.get("entwurf"):  # sonst hat ihn ein zweiter Tipp schon gespeichert
             try:
-                rid = _speichern(con, essen.pruefen(w), w, x)
+                werte = essen.pruefen(w)
+                gleich = _gleiches(con, werte, w)
+                rid = None if gleich else _speichern(con, werte, w, x)
             except EingabeFehler as f:
-                rid, fehler = None, str(f)
-    if fehler:
-        return _formular(request, x=x, werte=w, fehler=fehler)
+                fehler = str(f)
+    if fehler or gleich:
+        return _formular(request, x=x, werte=w, fehler=fehler, gleich=gleich)
     if rid is None:
         return _zu("/essen/rezepte")
     hinweis(request, "Rezept gespeichert.")
@@ -468,10 +488,12 @@ def _holen_seite(request: Request, status: int = 200, fehler: str = "", wo: str 
     state = request.app.state
     with state.db.lesen() as con:
         verbunden, uebrig = rezeptauftrag.moeglich(con, state.settings.secret_key)
+        entwuerfe = rezeptauftrag.offene(con)
     return _seite(
         request,
         "holen",
         status,
+        entwuerfe=entwuerfe,
         modell=verbunden,
         uebrig=uebrig,
         fehler=fehler,
@@ -525,7 +547,8 @@ def _entwurf_inhalt(request: Request, iid: int, fehler: str = "") -> dict:
             raise HTTPException(404, "Diesen Entwurf gibt es nicht mehr.")
         verbunden, uebrig = rezeptauftrag.moeglich(con, state.settings.secret_key)
         kategorien = essen_kategorien.alle(con)
-    ctx = {"x": x, "modell": verbunden, "uebrig": uebrig, "meldung": fehler}
+        gleich = essen.gibt_es(con, x.fund.name, x.link) if x.fund else None
+    ctx = {"x": x, "modell": verbunden, "uebrig": uebrig, "meldung": fehler, "gleich": gleich}
     if f := x.fund:
         passend = _kategorie_vorschlag(f, kategorien)
         original = any(k.original for k in passend)  # Gebackenes bleibt, wie es dort steht
@@ -580,7 +603,10 @@ def entwurf_speichern(request: Request, iid: int, w: dict = Depends(eingaben)):
                 "link": x.link,
             }
             try:
-                rid = _speichern(con, essen.pruefen(felder), w, x)
+                werte = essen.pruefen(felder)
+                if gleich := _gleiches(con, werte, w):
+                    raise EingabeFehler(f"„{gleich['name']}“ gibt es schon.")
+                rid = _speichern(con, werte, w, x)
             except EingabeFehler as e:
                 fehler = str(e)
     if fehler:
@@ -592,10 +618,10 @@ def entwurf_speichern(request: Request, iid: int, w: dict = Depends(eingaben)):
 
 
 @router.post("/essen/holen/{iid}/verwerfen")
-def entwurf_verwerfen(request: Request, iid: int):
+def entwurf_verwerfen(request: Request, iid: int, w: dict = Depends(eingaben)):
     with request.app.state.db.schreiben() as con:
         rezeptauftrag.verwerfen(con, iid)
-    return _zu("/essen/holen")
+    return _zu("/essen/rezepte" if w.get("von") == "rezepte" else "/essen/holen")
 
 
 @router.get("/essen/holen/{iid}/bild")
@@ -665,23 +691,9 @@ def einkauf_schicken(request: Request, w: dict = Depends(eingaben)):
         return zurueck
     liste, name = ziel["kennung"], ziel["name"]
     try:
-        getrennt = homeassistant.nimmt_menge(v, liste, state.transport)
-
-        def text(z: essen.Zeile) -> tuple[str, str]:
-            """Artikel und Menge. Kann die Liste keine Mengen, steht sie hinter dem Artikel."""
-            if getrennt or not z.menge:
-                return z.name, z.menge
-            return f"{z.name} ({z.menge})", ""
-
-        def schicken(z: essen.Zeile) -> None:
-            homeassistant.artikel_dazu(v, liste, *text(z), state.transport)
-
-        def steht_schon(zeilen: list[essen.Zeile]) -> set[str]:
-            stand = homeassistant.artikel(v, [liste], state.transport).get(liste, [])
-            da = {(a.name, a.zusatz) for a in stand if a.offen}
-            return {z.kennung for z in zeilen if text(z) in da}
-
-        anzahl = essen.verschicken(state.db, montag, heute(), schicken, steht_schon)
+        weg = nachkauf.Lieferung(state.db, v, liste, montag, state.transport)
+        anzahl = essen.verschicken(state.db, montag, heute(), weg.schicken, weg.steht_schon)
+        weg.abschliessen()
     except essen.Abgebrochen as e:
         weit = f" {e.geschafft} von {e.alle} Artikeln sind angekommen." if e.geschafft else ""
         text = f"{e}{weit} Der Rest steht noch hier, du kannst es gleich noch einmal versuchen."

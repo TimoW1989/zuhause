@@ -63,6 +63,7 @@ OHNE = "ohne"  # Einheit für Zutaten ohne Menge
 
 ZAHL = (
     r"(?:\d{1,5}\s+\d{1,3}/\d{1,3}|\d{1,3}/\d{1,3}"
+    r"|[1-9]\d{0,2}(?:\.\d{3})+,\d{1,4}(?!\d)"  # 1.234,56
     r"|\d{1,3}(?:\.\d{3})+(?![\d,])|\d{1,6}(?:[.,]\d{1,4})?)"
 )
 _MENGE = re.compile(
@@ -108,7 +109,7 @@ def glatt(text: str) -> str:
 
 
 def zahl(text: str) -> float | None:
-    """„1/2“, „1 1/2“, „1,5“, „1.500“ (tausendfünfhundert)."""
+    """„1/2“, „1 1/2“, „1,5“, „1.500“ (tausendfünfhundert), „1.234,56“."""
     if "/" in text:
         *ganz, bruch = text.split()
         oben, unten = bruch.split("/")
@@ -117,6 +118,8 @@ def zahl(text: str) -> float | None:
         return (int(ganz[0]) if ganz else 0) + int(oben) / int(unten)
     if re.fullmatch(r"[1-9]\d{0,2}(?:\.\d{3})+", text):
         return float(text.replace(".", ""))
+    if "." in text and "," in text:
+        text = text.replace(".", "")
     return float(text.replace(",", "."))
 
 
