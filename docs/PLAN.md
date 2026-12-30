@@ -24,7 +24,7 @@ Eine Startseite für den Haushalt, nutzbar auf Handy, iPad und PC, auch als Star
 1. **Grundgerüst (gebaut):** Einrichtung, Anmeldung, Startseite, Links, Foto des Tages, Müllabfuhr, Steckstelle für Bausteine
 2. **Astro und Energie (gebaut):** Bewertung der Nacht, beste Stunden, Mond, Objekte passend zum Teleskop, Wochenblick, Nachricht aufs Handy; Kachel mit Sonne, Haus, Akku und Netz
 3. **Haushalt (gebaut):** Aufgaben nach Termin oder nach frei angelegten Bereichen (Räume, Garten, Auto, Papierkram) mit Stand von frisch bis fällig, mehrere Aufgaben auf einmal eintragen, feste Wochentage, Monatsfenster, Checklisten, ohne Termin, überspringen, „Wie viel am Tag?“ je Person, Pause für Urlaub oder einen Bereich, Geräte mit Garantie, Einkaufsliste aus Home Assistant, Nachricht am Morgen, Wochenrückblick (geschafft, liegen geblieben, was kommt) mit freiwilliger Nachricht am Sonntag. Bewusst ohne Punkte und Ranglisten
-4. **Lernen (gebaut):** zehn Minuten am Tag, Themen frei wählbar, zwei Startpläne, auf Wunsch Inhalte vom Sprachmodell
+4. **Lernen (gebaut):** Stufenplan je Thema mit geprüften Quellen, Lektionen, Projekten und Prüfungen, Karteikarten nach dem Vorbild von Anki, allein oder zu zweit, auf Wunsch Recherche und Texte vom Sprachmodell
 5. **Dokumente (gebaut):** neue Post aus Paperless einordnen, Regeln, Fristen und Beträge bestätigen, Unterlagen je Bereich, Steuermappe
 6. **Finanzen (gebaut):** was im Monat frei bleibt, Vorschau mit Rücklage, Budget, Verträge und Fristen, Sparziele, Kredit, Vermögen, Vorschläge aus dem Kontoauszug
 7. **Hausprojekte (gebaut):** Ideen, Schritte mit Vorlagen, Angebote, Kosten, Lohnanteil für die Steuer, Gewährleistung, Investitionsplan über sechs Jahre
@@ -43,7 +43,13 @@ Sie passen nur zu einem bestimmten Haus und liegen deshalb in einem eigenen, pri
 
 ## Lernen
 
-Themen und Lernstand gehören einer Person. „Steht an“ gilt für beide, deshalb hat Lernen eine eigene Kachel; in der Suche findet jede Person nur ihre eigenen Themen.
+Der Lernstand gehört immer einer Person. Ein Thema kann gemeinsam sein: Plan, Lektionen und Quellen sind dann geteilt, Notizen, Karten im Stapel und eigene Karten nicht. Lernen hat eine eigene Kachel; unter „Steht an“ kommt nur ein fertiger Plan, der auf die Freigabe wartet, und nur bei der Person, die ihn bestellt hat.
+
+**Recherche** (`app/recherche.py`) in drei Schritten, jeder gesichert: Ein günstiges Modell sucht im Netz, `app/quellenpruefung.py` prüft jede Quelle selbst (Webseite erreichbar und Titel passend, YouTube über oEmbed, Bücher über die DNB), ein stärkeres Modell schreibt ohne Suche den Plan als JSON. Geprüft wird vor dem Planen, damit der Plan nur Bestätigtes nennen kann. Suchen geht nur mit OpenRouter; andere Anbieter schreiben Pläne ohne Quellen. Seiten, die automatische Abrufe ablehnen, fallen weg, das wird nicht umgangen.
+
+**Kosten** (`app/ki.py`): Vor jeder Anfrage steht die Schätzung im Buch, danach der genannte Betrag. Preise kommen aus der Modellliste des Anbieters und stehen nie im Programm. Geldgrenze und Anfragengrenze gelten für Lernen und Rezepte zusammen. Bei OpenRouter verlangt das Dashboard zuerst Anbieter ohne Speicherung (`zdr`), sonst wenigstens solche, die keine Daten sammeln; für die Suchmaschine dahinter gilt das nicht.
+
+**Karten** (`app/lernkarten.py`): Den Zeitplan rechnet FSRS (Paket `fsrs`) in ganzen Tagen und ohne Zufall, damit der Knopf genau den Termin nennt, der dann gilt. Zwei Abfragen derselben Karte kommen nie am selben Tag. Keine Serien, Punkte oder Ranglisten.
 
 ## Dokumente
 
@@ -55,7 +61,7 @@ Alles bleibt in Paperless, „Zuhause“ merkt sich nur Nummer, Titel, Absender,
 
 Zutaten stehen als Text im Rezept, eine je Zeile. Gerechnet wird erst beim Anzeigen (`app/zutaten.py`). „Zuletzt gekocht“ ergibt sich aus dem Wochenplan. Das heutige Gericht hat eine eigene Kachel und steht deshalb nicht noch einmal unter „Steht an“; in die Nachricht am Morgen kommt es auf Wunsch.
 
-**Rezept holen** (`app/rezeptauftrag.py`): Zuerst liest das Dashboard, was die Seite maschinenlesbar mitliefert (JSON-LD, sonst Mikrodaten). Fehlt das, liest auf Knopfdruck das Sprachmodell den Text; Monatsgrenze und Zähler teilt es sich mit dem Lernen. Gespeichert wird erst nach dem Prüfschritt. Mengen und Zutaten vom Modell werden dort mit dem Originaltext verglichen und sonst markiert, bei Fotos gibt es keinen Vergleich. Nicht gespeicherte Entwürfe verschwinden, sobald nach sieben Tagen wieder etwas geholt wird.
+**Rezept holen** (`app/rezeptauftrag.py`): Zuerst liest das Dashboard, was die Seite maschinenlesbar mitliefert (JSON-LD, sonst Mikrodaten). Fehlt das, liest auf Knopfdruck das Sprachmodell den Text; Grenzen und Kosten teilt es sich mit dem Lernen. Gespeichert wird erst nach dem Prüfschritt. Mengen und Zutaten vom Modell werden dort mit dem Originaltext verglichen und sonst markiert, bei Fotos gibt es keinen Vergleich. Nicht gespeicherte Entwürfe verschwinden, sobald nach sieben Tagen wieder etwas geholt wird.
 
 **Fremde Adressen** (`app/dienste/fremdseite.py`): nur http und https auf den üblichen Ports, nur öffentliche Adressen, verbunden wird genau mit der geprüften, jede Weiterleitung wird neu geprüft. Bilder gehen durch `app/bilder.py`, das alles außer dem Bild und seiner Ausrichtung entfernt.
 

@@ -15,7 +15,7 @@ Vor dem ersten Start steht nur `SECRET_KEY` fest, alles andere fragt der Assiste
 | Home Assistant | langlebiger Zugriffstoken, am besten von einem eigenen Benutzer ohne Verwalterrechte |
 | Immich | API-Schlüssel mit den Rechten `memory.read`, `asset.read` und `asset.view` |
 | Paperless (nur für Dokumente) | API-Token aus „Mein Profil“, ab Version 2.16. Das Konto braucht Rechte zum Ansehen und Hinzufügen von Dokumenten und zum Ansehen von Korrespondenten und Aufgaben. Öffnen eure Geräte Paperless unter einer anderen Adresse als der Server, trägst du diese als „Adresse für Links“ ein |
-| Sprachmodell (nur für Lernen, freiwillig) | API-Schlüssel eines Anbieters mit OpenAI-kompatibler Schnittstelle, am besten mit Ausgabenlimit. Ein eigener Dienst ohne Anmeldung nimmt irgendein Wort als Schlüssel |
+| Sprachmodell (für Lernen und Rezepte, freiwillig) | API-Schlüssel eines Anbieters mit OpenAI-kompatibler Schnittstelle, am besten mit Ausgabenlimit. Im Netz suchen kann nur OpenRouter. Ein eigener Dienst ohne Anmeldung nimmt irgendein Wort als Schlüssel |
 
 Die Schlüssel liegen verschlüsselt in der Datenbank und werden nach dem Speichern nicht wieder angezeigt.
 
@@ -29,7 +29,11 @@ Unter „Einstellungen → Astro“ stehen Standort, Teleskop und die Nachricht 
 
 ## Lernen
 
-Funktioniert ohne Sprachmodell: mit den Startplänen, eigenen Lektionen, Links und Karten. Mit Sprachmodell entstehen Lernplan und Lektionen im Hintergrund, höchstens eine Lektion je Thema im Voraus. An den Anbieter gehen nur Thema, Ziel, Vorwissen und die Titel der Lektionen. Unter „Lernen → Einstellungen“ stehen die Anfragen im Monat mit Obergrenze (Vorgabe 100, gilt für alle), die Karten am Tag und die Kachel auf der Startseite.
+Funktioniert ohne Sprachmodell: mit den Startplänen, eigenen Lektionen, Links und Karten. Mit Sprachmodell entstehen Lernplan und Lektionen im Hintergrund, höchstens eine Lektion je Thema im Voraus. An den Anbieter gehen Thema, Ziel, Vorwissen, Inhalte der Lektionen, Quellen und Fragen an den Tutor, nie Namen oder Lernstände; der genaue Wortlaut ist vor jedem Auftrag zu sehen. Unter „Einstellungen → Verbindungen“ lässt sich je Aufgabe (Quellen sammeln, Plan schreiben, Lektionen und Tutor) ein eigenes Modell wählen, leer gilt das allgemeine.
+
+Unter „Lernen → Einstellungen“ stehen die Grenzen im Monat für alle zusammen (Vorgabe 5 Dollar und 100 Anfragen) und für jede Person die Karten am Tag, die gewünschte Behaltensquote und die Kachel auf der Startseite.
+
+Karten lassen sich je Thema als Textdatei mit Anki austauschen. Bilder, Töne und der Lernstand gehen nicht mit.
 
 Weitere Startpläne sind Dateien in `app/lernplaene`.
 
