@@ -232,8 +232,13 @@ def voraus(state, person: int, tid: int) -> None:
 
 def lektion_ungefaehr(state) -> float | None:
     """Was eine Lektion ungefähr kostet, auch wenn noch nicht feststeht, welche."""
-    platzhalter = [{"role": "user", "content": " " * 4500}]
-    return ki.schaetzen(state, "lektion", platzhalter, LEKTION_ERWARTET, dazu=2000 * AUSZUEGE)
+    ein, aus, _ = lektion_umfang()
+    return ki.schaetzen(state, "lektion", [], aus, dazu=ein)
+
+
+def lektion_umfang() -> tuple[int, int, int]:
+    """Erwartete Token hinein und heraus, Suchen."""
+    return 1500 + 2000 * AUSZUEGE, LEKTION_ERWARTET, 0
 
 
 def abbrechen(con: sqlite3.Connection, tid: int) -> None:

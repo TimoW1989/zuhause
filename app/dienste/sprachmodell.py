@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from datetime import date
 from urllib.parse import urlsplit
 
 from app.dienste.abruf import Abruf, DienstFehler
@@ -28,6 +29,8 @@ KEIN_ANBIETER = (
     " es ohne Speichern der Daten an."
 )
 WERKZEUGE_MAX = 30  # mehr erlaubt OpenRouter nicht
+MODELLE_MAX = 3000  # so viele Einträge einer Modellliste werden gelesen
+OPENROUTER = "https://openrouter.ai/api/v1"
 
 
 @dataclass(frozen=True)
@@ -53,6 +56,20 @@ class Preis:
     ein: float
     aus: float
     suche: float | None
+
+
+@dataclass(frozen=True)
+class Modell:
+    """Ein Eintrag der Modellliste. `None` heißt: Der Anbieter sagt dazu nichts."""
+
+    kennung: str
+    name: str
+    preis: Preis | None = None
+    bilder: bool | None = None
+    werkzeuge: bool | None = None
+    ablauf: date | None = None
+    erschienen: float = 0
+    ziel: str = ""  # nur bei „immer das neueste“: worauf es gerade zeigt
 
 
 def ist_openrouter(v: Verbindung) -> bool:
@@ -191,22 +208,73 @@ def fragen(
     return anfragen(v, modell, nachrichten, transport, zeit).text
 
 
-def preise(v: Verbindung, transport=None) -> dict[str, Preis | None]:
-    """Die Modelle des Anbieters mit Preis, falls er ihn nennt. Kostet nichts."""
-    kopf = {"Authorization": f"Bearer {v.schluessel}"}
-    with Abruf(NAME, v, kopf, transport, 6) as a:
-        daten = a.json("GET", "/models", dict)
-    out: dict[str, Preis | None] = {}
+def _kennung(wert) -> str:
+    """Kennungen und Namen sind fremder Text. Was `modell_pruefen` ablehnt, fällt weg."""
+    try:
+        return modell_pruefen(wert) if isinstance(wert, str) else ""
+    except EingabeFehler:
+        return ""
+
+
+def _name(wert, ersatz: str) -> str:
+    """„Anthropic: Claude Haiku 5.5“ ohne den Anbieter, ohne Steuerzeichen, begrenzt."""
+    if not isinstance(wert, str):
+        return ersatz
+    text = " ".join("".join(z if z.isprintable() else " " for z in wert[:300]).split())
+    return text.rpartition(": ")[2][:60].strip() or ersatz
+
+
+def _tag(wert) -> date | None:
+    try:
+        return date.fromisoformat(wert[:10]) if isinstance(wert, str) else None
+    except ValueError:
+        return None
+
+
+def _kann(liste, was: str) -> bool | None:
+    return was in liste if isinstance(liste, list) else None
+
+
+def _modell(m: dict) -> Modell | None:
+    kennung = _kennung(m.get("id"))
+    if not kennung:
+        return None
+    p, bau, ziel = (
+        x if isinstance(x, dict) else {}
+        for x in (m.get("pricing"), m.get("architecture"), m.get("alias_target"))
+    )
+    ein, aus = _zahl(p.get("prompt")), _zahl(p.get("completion"))
+    bekannt = ein is not None and aus is not None
+    return Modell(
+        kennung,
+        _name(m.get("name"), kennung),
+        Preis(ein, aus, _zahl(p.get("web_search"))) if bekannt else None,
+        bilder=_kann(bau.get("input_modalities"), "image"),
+        werkzeuge=_kann(m.get("supported_parameters"), "tools"),
+        ablauf=_tag(m.get("expiration_date")),
+        erschienen=_zahl(m.get("created")) or 0,
+        ziel=_kennung(ziel.get("slug")),
+    )
+
+
+def modelle(v: Verbindung, transport=None) -> dict[str, Modell]:
+    """Die Modelle des Anbieters, soweit er etwas über sie sagt. Kostet nichts.
+
+    Ohne Schlüssel geht es bei OpenRouter auch: Die Liste ist dort öffentlich.
+    """
+    kopf = {"Authorization": f"Bearer {v.schluessel}"} if v.schluessel else {}
+    try:
+        with Abruf(NAME, v, kopf, transport, 6) as a:
+            daten = a.json("GET", "/models", dict)
+    except RecursionError:
+        raise DienstFehler("Unter dieser Adresse antwortet kein Sprachmodell.", 200) from None
     liste = daten.get("data")
-    for m in liste if isinstance(liste, list) else ():
-        if not isinstance(m, dict) or not isinstance(m.get("id"), str):
-            continue
-        p = m.get("pricing")
-        p = p if isinstance(p, dict) else {}
-        ein, aus = _zahl(p.get("prompt")), _zahl(p.get("completion"))
-        bekannt = ein is not None and aus is not None
-        out[m["id"]] = Preis(ein, aus, _zahl(p.get("web_search"))) if bekannt else None
-    return out
+    gelesen = (
+        _modell(m)
+        for m in (liste[:MODELLE_MAX] if isinstance(liste, list) else ())
+        if isinstance(m, dict)
+    )
+    return {m.kennung: m for m in gelesen if m}
 
 
 def pruefen(v: Verbindung, modell: str, transport=None) -> Antwort:

@@ -15,7 +15,7 @@ Vor dem ersten Start steht nur `SECRET_KEY` fest, alles andere fragt der Assiste
 | Home Assistant | langlebiger Zugriffstoken, am besten von einem eigenen Benutzer ohne Verwalterrechte |
 | Immich | API-Schlüssel mit den Rechten `memory.read`, `asset.read` und `asset.view` |
 | Paperless (nur für Dokumente) | API-Token aus „Mein Profil“, ab Version 2.16. Das Konto braucht Rechte zum Ansehen und Hinzufügen von Dokumenten und zum Ansehen von Korrespondenten und Aufgaben. Öffnen eure Geräte Paperless unter einer anderen Adresse als der Server, trägst du diese als „Adresse für Links“ ein |
-| Sprachmodell (für Lernen und Rezepte, freiwillig) | API-Schlüssel eines Anbieters mit OpenAI-kompatibler Schnittstelle, am besten mit Ausgabenlimit. Im Netz suchen kann nur OpenRouter. Ein eigener Dienst ohne Anmeldung nimmt irgendein Wort als Schlüssel |
+| Sprachmodell (für Lernen und Rezepte, freiwillig) | API-Schlüssel von OpenRouter, am besten mit Ausgabenlimit; passende Modelle sind schon ausgewählt. Über „Anderer Anbieter“ geht auch jede andere OpenAI-kompatible Schnittstelle, zum Beispiel Ollama. Im Netz suchen kann nur OpenRouter. Ein eigener Dienst ohne Anmeldung nimmt irgendein Wort als Schlüssel |
 
 Die Schlüssel liegen verschlüsselt in der Datenbank und werden nach dem Speichern nicht wieder angezeigt.
 
@@ -29,7 +29,7 @@ Unter „Einstellungen → Astro“ stehen Standort, Teleskop und die Nachricht 
 
 ## Lernen
 
-Funktioniert ohne Sprachmodell: mit den Startplänen, eigenen Lektionen, Links und Karten. Mit Sprachmodell entstehen Lernplan und Lektionen im Hintergrund, höchstens eine Lektion je Thema im Voraus. An den Anbieter gehen Thema, Ziel, Vorwissen, Inhalte der Lektionen, Quellen und Fragen an den Tutor, nie Namen oder Lernstände; der genaue Wortlaut ist vor jedem Auftrag zu sehen. Unter „Einstellungen → Verbindungen“ lässt sich je Aufgabe (Quellen sammeln, Plan schreiben, Lektionen und Tutor) ein eigenes Modell wählen, leer gilt das allgemeine.
+Funktioniert ohne Sprachmodell: mit den Startplänen, eigenen Lektionen, Links und Karten. Mit Sprachmodell entstehen Lernplan und Lektionen im Hintergrund, höchstens eine Lektion je Thema im Voraus. An den Anbieter gehen Thema, Ziel, Vorwissen, Inhalte der Lektionen, Quellen und Fragen an den Tutor, nie Namen oder Lernstände; der genaue Wortlaut ist vor jedem Auftrag zu sehen. Unter „Einstellungen → Verbindungen“ lässt sich je Aufgabe (Rezepte, Quellen sammeln, Plan schreiben, Lektionen und Tutor) ein Modell mit geschätztem Preis auswählen. „Immer das neueste der Reihe“ wechselt beim Anbieter von selbst auf das Nachfolgemodell. Eine feste Version bleibt; gibt es etwas Neueres, läuft sie ab oder ändert sich der Preis spürbar, steht dort ein Hinweis, gewechselt wird nur per Knopf.
 
 Unter „Lernen → Einstellungen“ stehen die Grenzen im Monat für alle zusammen (Vorgabe 5 Dollar und 100 Anfragen) und für jede Person die Karten am Tag, die gewünschte Behaltensquote und die Kachel auf der Startseite.
 

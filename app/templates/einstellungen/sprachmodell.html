@@ -1,0 +1,39 @@
+{# Eigene Datei: Bei OpenRouter ein Dropdown je Aufgabe, bei anderen Anbietern Textfelder #}
+{% for h in ki.hinweise %}<div class="meldung meldung-warnung modellhinweis">
+  <p><strong>{{ h.titel }}</strong></p>
+  {% for satz in h.saetze %}<p>{{ satz }}</p>{% endfor %}
+  {% if h.nachfolger or h.preis_geaendert %}<div class="knopfleiste">
+    {% if h.nachfolger %}<form method="post" action="/einstellungen/verbindungen/sprachmodell/wechseln"><input type="hidden" name="von" value="{{ h.modell }}"><input type="hidden" name="auf" value="{{ h.nachfolger.kennung }}"><button class="knopf" type="submit">Auf {{ h.nachfolger.name }} wechseln</button></form>{% endif %}
+    {% if h.preis_geaendert %}<form method="post" action="/einstellungen/verbindungen/sprachmodell/wechseln"><input type="hidden" name="von" value="{{ h.modell }}"><button class="knopf" type="submit">Preis ist in Ordnung</button></form>{% endif %}
+  </div>{% endif %}
+</div>{% endfor %}
+<form method="post" action="/einstellungen/verbindungen/sprachmodell" class="formular">
+  {% if betroffen == d %}{{ m.fehlermeldung(fehler) }}{% endif %}
+  <p class="leise">Schreibt Lernpläne und Lektionen und liest Rezepte, die eine Seite nicht maschinenlesbar mitliefert. Es geht auch ohne.</p>
+  {% if adresse and not ki.passt and betroffen != d %}<p class="meldung">Die bisherige Verbindung gilt weiter, bis du hier eine neue speicherst.</p>{% endif %}
+  {% if ki.openrouter %}<input type="hidden" name="adresse" value="{{ ki.adresse }}">
+  {{ m.feld("schluessel", "Schlüssel von OpenRouter", art="password", hilfe=("Gespeichert. Nur ausfüllen, wenn er sich ändert." if ki.passt else "Auf openrouter.ai unter „Keys“ anlegen, am besten mit einem Ausgabenlimit."), pflicht=not ki.passt, kennung="sprachmodell-schluessel") }}
+  {% if not ki.liste %}<p class="meldung">Die Modellliste ist gerade nicht erreichbar, deshalb fehlen die Preise. Deine Auswahl bleibt erhalten.</p>{% endif %}
+  {% for f in ki.felder %}<div class="feld modellfeld">
+    <label for="sprachmodell-{{ f.kennung }}">{{ f.name }}</label>
+    <select id="sprachmodell-{{ f.kennung }}" name="{{ f.kennung }}" aria-describedby="sprachmodell-{{ f.kennung }}-hilfe">
+      {% for titel, zeilen in f.gruppen %}<optgroup label="{{ titel }}">{% for k, text in zeilen %}<option value="{{ k }}"{% if k == f.gewaehlt %} selected{% endif %}>{{ text }}</option>{% endfor %}</optgroup>
+      {% endfor %}<option value="anderes"{% if f.gewaehlt == "anderes" %} selected{% endif %}>Anderes Modell</option></select>
+    <p class="leise klein" id="sprachmodell-{{ f.kennung }}-hilfe">{{ f.hilfe }}</p>
+    <div class="anderes">{{ m.feld(f.kennung ~ "_anderes", "Kennung des anderen Modells", f.text, pflicht=false, hilfe="Wie bei OpenRouter: anbieter/modell. Gilt nur mit „Anderes Modell“.", kennung="sprachmodell-" ~ f.kennung ~ "-anderes") }}</div>
+  </div>
+  {% endfor %}
+  {% else %}{{ m.feld("adresse", "Adresse", ki.adresse, hilfe="Eine Schnittstelle wie bei OpenAI, bei Ollama endet sie auf /v1.", kennung="sprachmodell-adresse") }}
+  {{ m.feld("schluessel", "API-Schlüssel", art="password", hilfe=("Gespeichert. Nur ausfüllen, wenn er sich ändert." if ki.passt else "Ein eigener Dienst ohne Anmeldung nimmt irgendein Wort."), pflicht=not ki.passt, kennung="sprachmodell-schluessel") }}
+  {% if ki.liste %}<datalist id="sprachmodell-liste">{% for k in ki.liste %}<option value="{{ k }}"></option>{% endfor %}</datalist>{% endif %}
+  {% for k, name, wert in ki.felder %}<div class="feld">
+    <label for="sprachmodell-{{ k }}">{{ "Modellname" if k == "modell" else "Modell: " ~ name }}</label>
+    <input id="sprachmodell-{{ k }}" name="{{ k }}" type="text" value="{{ wert }}" autocomplete="off" autocapitalize="none" spellcheck="false"{% if ki.liste %} list="sprachmodell-liste"{% endif %}{% if k == "modell" %} required{% endif %} aria-describedby="sprachmodell-{{ k }}-hilfe">
+    <p class="leise klein" id="sprachmodell-{{ k }}-hilfe">{{ "Genau so, wie ihn der Anbieter nennt. Gilt für Rezepte und für alles, was unten leer bleibt." if k == "modell" else "Leer: der Modellname oben." }}</p>
+  </div>
+  {% endfor %}{% endif %}
+  <div class="knopfleiste"><button class="knopf{{ ' knopf-haupt' if not ki.passt }}" type="submit">Prüfen und speichern</button>
+  {% if ki.passt %}<button class="knopf" type="submit" formaction="/einstellungen/verbindungen/sprachmodell/trennen" formnovalidate>Trennen</button>{% endif %}</div>
+  <p class="leise klein">„Prüfen“ stellt eine kleine Anfrage an das Modell für Rezepte. An den Anbieter gehen beim Lernen nur Thema, Ziel, Vorwissen, Inhalte der Lektionen und deine Fragen dazu, beim Essen nur der Text oder das Foto des Rezepts, nie Namen oder andere Daten. Im Netz nach Quellen suchen kann nur OpenRouter.</p>
+  <p class="klein">{% if ki.openrouter %}<a class="tippen" href="/einstellungen/verbindungen?anbieter=anderer">Anderer Anbieter, zum Beispiel Ollama</a>{% else %}<a class="tippen" href="/einstellungen/verbindungen?anbieter=openrouter">OpenRouter verwenden</a>{% endif %}</p>
+</form>
