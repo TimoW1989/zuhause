@@ -12,7 +12,7 @@ from app import anstehend, einstellungen, energie, finanzen, schutz
 from app.config import TZ
 from app.dienste import homeassistant, immich
 from app.dienste.abruf import DienstFehler
-from app.web import angemeldet, heute, render
+from app.web import aktuelle_person, angemeldet, heute, render
 
 log = logging.getLogger("zuhause")
 router = APIRouter(dependencies=[Depends(angemeldet)])
@@ -191,6 +191,8 @@ def anstehend_teil(request: Request):
     tag, state = heute(), request.app.state
     v, kennungen, muell = _kalender(request)
     termine = v and state.speicher.vorhanden(("termine", v.adresse, *kennungen, tag))
+    ich = aktuelle_person(request)
+    anstehend.PERSON.set(ich.id if ich else None)
     with state.db.lesen() as con:
         aktive = einstellungen.aktive_bereiche(con, state.bereiche)
         punkte = muellhinweise(termine or [], muell, tag) + anstehend.alle(con, tag, aktive)

@@ -23,7 +23,7 @@ Eine Startseite für den Haushalt, nutzbar auf Handy, iPad und PC, auch als Star
 
 1. **Grundgerüst (gebaut):** Einrichtung, Anmeldung, Startseite, Links, Foto des Tages, Müllabfuhr, Steckstelle für Bausteine
 2. **Astro und Energie (gebaut):** Bewertung der Nacht, beste Stunden, Mond, Objekte passend zum Teleskop, Wochenblick, Nachricht aufs Handy; Kachel mit Sonne, Haus, Akku und Netz
-3. **Haushalt (gebaut):** Putzen, Wartung, Auto, Erinnerungen in einer Liste, Geräte mit Garantie, Einkaufsliste aus Home Assistant, Nachricht am Morgen
+3. **Haushalt (gebaut):** Aufgaben nach Termin oder nach frei angelegten Bereichen (Räume, Garten, Auto, Papierkram) mit Stand von frisch bis fällig, mehrere Aufgaben auf einmal eintragen, feste Wochentage, Monatsfenster, Checklisten, ohne Termin, überspringen, „Wie viel am Tag?“ je Person, Pause für Urlaub oder einen Bereich, Geräte mit Garantie, Einkaufsliste aus Home Assistant, Nachricht am Morgen. Bewusst ohne Punkte und Ranglisten
 4. **Lernen (gebaut):** zehn Minuten am Tag, Themen frei wählbar, zwei Startpläne, auf Wunsch Inhalte vom Sprachmodell
 5. **Dokumente (gebaut):** neue Post aus Paperless einordnen, Regeln, Fristen und Beträge bestätigen, Unterlagen je Bereich, Steuermappe
 6. **Finanzen (gebaut):** was im Monat frei bleibt, Vorschau mit Rücklage, Budget, Verträge und Fristen, Sparziele, Kredit, Vermögen, Vorschläge aus dem Kontoauszug

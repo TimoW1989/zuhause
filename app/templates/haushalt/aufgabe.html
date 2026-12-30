@@ -6,19 +6,27 @@
 <form class="formular" method="post" action="{{ '/haushalt/aufgaben/' ~ a.id if a else '/haushalt/neu' }}">
   {{ m.fehlermeldung(fehler) }}
   {{ f.text("name", "Was ist zu tun?", werte.name, pflicht=true) }}
-  <div class="paar">{{ f.text("faellig", "Fällig am", werte.faellig, art="date", pflicht=true) }}
-  {{ f.auswahl("art", "Art", arten, werte.art) }}</div>
+  <div class="paar">{{ f.auswahl("bereich", "Bereich", bereiche, werte.bereich or "") }}
+  {{ f.text("faellig", "Fällig am", werte.faellig, art="date", hilfe="Leer: ohne Termin") }}</div>
   <fieldset><legend>Wiederholen alle</legend>
     <div class="paar"><input name="anzahl" aria-label="Anzahl" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" placeholder="1" value="{{ werte.anzahl or '' }}">
     <select name="einheit" aria-label="Zeitraum"><option value="">einmalig</option>{% for k, e in einheiten.items() %}<option value="{{ k }}"{% if k == werte.einheit %} selected{% endif %}>{{ e[2] }}</option>{% endfor %}</select></div></fieldset>
   {% if leute | length > 1 %}
   <div class="feld"><label for="zustaendig">Wer macht das?</label>
-    <select id="zustaendig" name="zustaendig"><option value="egal">egal, wer gerade Zeit hat</option>
+    <select id="zustaendig" name="zustaendig"><option value="egal">egal, wer gerade Zeit hat</option><option value="beide"{% if werte.zustaendig == "beide" %} selected{% endif %}>beide zusammen</option>
       {% for art, davor in (("person", "immer "), ("wechsel", "im Wechsel, als Nächstes ")) %}{% for p in leute %}{% set w = art ~ "-" ~ p.id %}<option value="{{ w }}"{% if w == werte.zustaendig %} selected{% endif %}>{{ davor }}{{ p.name }}</option>{% endfor %}{% endfor %}</select></div>
   {% endif %}
-  <details{% if fehler or werte.notiz %} open{% endif %}><summary>Mehr einstellen</summary><div class="formular">
-    {{ f.auswahl("zaehlt", "Der nächste Termin zählt ab", ((() if a else (("", "passend zur Art"),)) + (("erledigen", "dem Tag, an dem es erledigt ist"), ("termin", "dem Fälligkeitstermin"))), werte.zaehlt or "", hilfe="Beim Putzen meist ab dem Erledigen, beim TÜV ab dem Termin.") }}
-    {{ f.auswahl("vorlauf", "Unter „Steht an“ zeigen", (() if a else (("", "passend zur Art"),)) + vorlauf, werte.vorlauf or "") }}
+  {% set tage = wochentage | selectattr(0, "in", gewaehlte_tage) | list %}
+  <details{% if fehler or werte.notiz or werte.punkte or werte.monat_von or tage %} open{% endif %}><summary>Mehr einstellen</summary><div class="formular">
+    <fieldset class="tagewahl"><legend>Feste Wochentage</legend><div>{% for i, n in wochentage %}<label><input type="checkbox" name="wt-{{ i }}" value="1"{% if i in gewaehlte_tage %} checked{% endif %}><span title="{{ n }}"><span aria-hidden="true">{{ n[:2] }}</span><span class="nur-sr">{{ n }}</span></span></label>{% endfor %}</div>
+      <p class="leise klein">Dann gilt statt des Abstands: jede Woche an diesen Tagen.</p></fieldset>
+    <fieldset><legend>Nur in den Monaten</legend><div class="paar"><select name="monat_von" aria-label="Erster Monat">{% for k, t in monate %}<option value="{{ k }}"{% if k | string == werte.monat_von | string %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+      <select name="monat_bis" aria-label="Letzter Monat">{% for k, t in monate %}<option value="{{ k }}"{% if k | string == werte.monat_bis | string %} selected{% endif %}>{{ "bis" if not k else "bis " ~ t }}</option>{% endfor %}</select></div>
+      <p class="leise klein">Etwa Rasen mähen von April bis Oktober. Außerhalb ruht die Aufgabe.</p></fieldset>
+    <div class="feld"><label for="punkte">Checkliste</label><textarea id="punkte" name="punkte" rows="3" aria-describedby="punkte-hilfe">{{ werte.punkte or "" }}</textarea><p class="leise klein" id="punkte-hilfe">Ein Unterpunkt je Zeile. Nach dem Erledigen beginnt die Liste von vorn.</p></div>
+    {{ f.auswahl("aufwand", "Aufwand", aufwand, werte.aufwand or "15", hilfe="Zählt für „Wie viel am Tag?“.") }}
+    {{ f.auswahl("zaehlt", "Der nächste Termin zählt ab", ((() if a else (("", "passend"),)) + (("erledigen", "dem Tag, an dem es erledigt ist"), ("termin", "dem Fälligkeitstermin"))), werte.zaehlt or "", hilfe="Beim Putzen meist ab dem Erledigen, beim TÜV ab dem Termin.") }}
+    {{ f.auswahl("vorlauf", "Unter „Steht an“ zeigen", (() if a else (("", "passend"),)) + vorlauf, werte.vorlauf or "") }}
     {% if geraete | length > 1 %}{{ f.auswahl("geraet", "Gehört zu", geraete, werte.geraet or "") }}{% endif %}
     {{ f.notiz(werte.notiz or "") }}
   </div></details>
@@ -31,12 +39,16 @@
 <div class="zwei">
 <div class="stapel">
 <section class="karte" aria-label="Stand">
-  <p class="satz">{% if a.faellig %}{{ wann(a.faellig)[0] | upper }}{{ wann(a.faellig)[1:] }}{% else %}Erledigt{% endif %}</p>
-  <p class="leise">{{ a.rhythmus[0] | upper }}{{ a.rhythmus[1:] }}{% if a.wer %}, {{ "als Nächstes " if a.zustaendig == "wechsel" }}{{ a.wer }}{% endif %}{% if a.geraet %}, gehört zu <a href="/haushalt/geraete/{{ a.geraet_id }}">{{ a.geraet }}</a>{% endif %}</p>
+  <p class="satz">{% if a.faellig %}{{ wann(a.faellig)[0] | upper }}{{ wann(a.faellig)[1:] }}{% elif a.offen %}Ohne Termin{% else %}Erledigt{% endif %}</p>
+  {% set takt = "Einmalig" if a.ohne_termin else a.rhythmus[0] | upper ~ a.rhythmus[1:] %}
+  <p class="leise">{{ takt }}{% if a.wer %}, {{ "als Nächstes " if a.zustaendig == "wechsel" }}{{ a.wer }}{% endif %}{% if a.bereich %}, im Bereich <a href="/haushalt/bereiche/{{ a.bereich_id }}">{{ a.bereich }}</a>{% endif %}{% if a.geraet %}, gehört zu <a href="/haushalt/geraete/{{ a.geraet_id }}">{{ a.geraet }}</a>{% endif %}</p>
+  {{ f.balken(a.frische(heute), zustand) }}
+  {% if a.faellig and a.ruht(heute, pause) %}<p class="leise abstand">Pause: Solange steht das nicht unter „Steht an“.</p>{% endif %}
   {% if a.notiz %}<p class="notiz abstand">{{ a.notiz }}</p>{% endif %}
-  {% if a.faellig %}
-  <form class="abstand" method="post" action="{{ ziel }}/erledigt?faellig={{ a.faellig }}"><input type="hidden" name="zurueck" value="{{ ziel }}"><button class="knopf knopf-haupt" type="submit">{{ symbol("haken") }}Erledigt</button></form>
-  <details><summary>Verschieben</summary><form class="knopfleiste" method="post" action="{{ ziel }}/spaeter?faellig={{ a.faellig }}"><input type="hidden" name="zurueck" value="{{ ziel }}">{{ f.spaeter_knoepfe(spaeter, a.faellig, heute) }}</form></details>
+  {% if a.liste and a.offen %}<form id="checkliste" class="abstand" method="post" action="{{ ziel }}/punkt" aria-label="Checkliste"><ul class="artikelliste">{% for i, t, ja in a.liste %}<li><button class="artikel{{ ' fertig' if ja }}" type="submit" name="nr" value="{{ i }}" aria-pressed="{{ 'true' if ja else 'false' }}"><span class="abhaken">{{ symbol("haken") }}</span><span>{{ t }}</span></button></li>{% endfor %}</ul></form>{% endif %}
+  {% if a.offen %}
+  <form class="abstand" method="post" action="{{ ziel }}/erledigt?faellig={{ a.faellig or 'ohne' }}"><input type="hidden" name="zurueck" value="{{ ziel }}"><button class="knopf knopf-haupt" type="submit">{{ symbol("haken") }}Erledigt</button></form>
+  {% if a.faellig %}<details><summary>{{ "Verschieben oder überspringen" if a.anzahl else "Verschieben" }}</summary><form class="knopfleiste" method="post" action="{{ ziel }}/spaeter?faellig={{ a.faellig }}"><input type="hidden" name="zurueck" value="{{ ziel }}">{{ f.spaeter_knoepfe(spaeter, a.faellig, heute) }}{% if a.anzahl %}<button class="knopf" type="submit" name="tage" value="aus">Diesmal überspringen</button>{% endif %}</form>{% if a.anzahl %}<p class="leise klein abstand">Überspringen setzt den nächsten Termin, ohne dass es als erledigt zählt.</p>{% endif %}</details>{% endif %}
   <details{% if eintragen %} open{% endif %}><summary>An einem anderen Tag{% if leute | length > 1 %} oder von jemand anderem{% endif %} erledigt</summary>
     <form class="formular" method="post" action="{{ ziel }}/eintragen">{{ m.fehlermeldung(eintragen.f if eintragen) }}
       {{ f.text("tag", "Erledigt am", eintragen.tag if eintragen else heute, art="date", pflicht=true) }}
@@ -45,7 +57,7 @@
   {% endif %}
 </section>
 <section class="karte" aria-labelledby="t-verlauf"><h2 id="t-verlauf">Verlauf</h2>
-  {% if eintraege %}<ul class="punkte">{% for e in eintraege %}<li><span class="text"><span>{{ datum(e.tag) }}</span>{% if e.person %}<span class="leise klein">{{ e.person }}</span>{% endif %}</span>{% if e.id == letzter %}<form method="post" action="/haushalt/verlauf/{{ e.id }}/zurueck"><input type="hidden" name="zurueck" value="{{ ziel }}"><button class="knopf" type="submit">Rückgängig</button></form>{% endif %}</li>{% endfor %}</ul>
+  {% if eintraege %}<ul class="punkte">{% for e in eintraege %}<li><span class="text"><span>{{ datum(e.tag) }}</span><span class="leise klein">{{ "übersprungen" if e.art == "uebersprungen" else "zusammen" if e.art == "zusammen" else e.person }}</span></span>{% if e.id == letzter %}<form method="post" action="/haushalt/verlauf/{{ e.id }}/zurueck"><input type="hidden" name="zurueck" value="{{ ziel }}"><button class="knopf" type="submit">Rückgängig</button></form>{% endif %}</li>{% endfor %}</ul>
   {% else %}<p class="leise">Noch nie eingetragen.</p>{% endif %}</section>
 </div>
 <section class="karte" aria-labelledby="t-aendern"><h2 id="t-aendern">Ändern</h2>{{ formular() }}{{ f.loeschen(ziel ~ "/entfernen", "Die Aufgabe und ihr Verlauf verschwinden.") }}</section>

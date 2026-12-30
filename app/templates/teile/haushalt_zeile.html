@@ -1,0 +1,15 @@
+{# Eine Aufgabe zum Abhaken. `ziel` ist die Liste, die htmx danach ersetzt; im Bereich mit Stand statt Bereichsname. #}
+{% macro zeile(z, ziel, bereich=none) %}
+{% set a = z.a %}{% set adresse = "/haushalt/aufgaben/" ~ a.id %}
+{% macro woher() %}{% if bereich is not none %}<input type="hidden" name="bereich" value="{{ bereich }}"><input type="hidden" name="zurueck" value="/haushalt/bereiche/{{ bereich }}">{% endif %}{% endmacro %}
+{% if z.eintrag %}<li class="aufgabe aufgabe-fertig"><span class="abhaken">{{ symbol("haken") }}</span><span class="text"><a href="{{ adresse }}">{{ a.name }}</a><span class="leise klein">{{ "übersprungen" if z.uebersprungen else "erledigt" }}{% if a.faellig %}, wieder {{ wann(a.faellig) }}{% endif %}</span>
+    {% if bereich is not none and a.offen %}{{ f.balken(a.frische(heute), zustand) }}{% endif %}</span>
+  <form method="post" action="/haushalt/verlauf/{{ z.eintrag }}/zurueck" hx-post="/haushalt/verlauf/{{ z.eintrag }}/zurueck" hx-target="{{ ziel }}" hx-swap="outerHTML">{{ woher() }}<button class="knopf" id="a{{ a.id }}" type="submit" aria-label="Rückgängig: {{ a.name }}">Rückgängig</button></form></li>
+{% elif not a.offen %}<li class="aufgabe aufgabe-fertig"><span class="abhaken">{{ symbol("haken") }}</span><span class="text"><a href="{{ adresse }}">{{ a.name }}</a><span class="leise klein">erledigt</span></span></li>
+{% else %}{% set tun = adresse ~ "/erledigt?faellig=" ~ (z.faellig or "ohne") %}<li class="aufgabe">
+  <form method="post" action="{{ tun }}" hx-post="{{ tun }}" hx-target="{{ ziel }}" hx-swap="outerHTML">{{ woher() }}<button class="abhaken" id="a{{ a.id }}" type="submit" aria-label="{{ a.name }} erledigt" title="Erledigt">{{ symbol("haken") }}</button></form>
+  <span class="text"><a href="{{ adresse }}">{{ a.name }}</a><span class="leise klein">{% if z.faellig %}<span{% if z.faellig < heute %} class="ueberfaellig"{% endif %}>{{ wann(z.faellig) }}</span>{% else %}ohne Termin{% endif %}{% if bereich is none %}{% if a.bereich %}, {{ a.bereich }}{% endif %}{% elif a.anzahl %}, {{ a.rhythmus }}{% endif %}{% if a.geraet and a.geraet != a.bereich %}, {{ a.geraet }}{% endif %}{% if a.wer %}, {{ a.wer }}{% endif %}{% if a.liste %}, {{ a.liste | selectattr(2) | list | length }} von {{ a.liste | length }} Punkten{% endif %}</span>
+    {% if bereich is not none %}{{ f.balken(a.frische(heute), zustand) }}{% endif %}</span>
+  {% if z.faellig and z.faellig <= heute %}<details><summary>Später<span class="nur-sr">: {{ a.name }}</span></summary>
+    <form class="knopfleiste" method="post" action="{{ adresse }}/spaeter?faellig={{ z.faellig }}" hx-post="{{ adresse }}/spaeter?faellig={{ z.faellig }}" hx-target="{{ ziel }}" hx-swap="outerHTML">{{ woher() }}{{ f.spaeter_knoepfe(spaeter, z.faellig, heute) }}{% if a.anzahl %}<button class="knopf" type="submit" name="tage" value="aus">Diesmal überspringen</button>{% endif %}</form></details>{% endif %}</li>{% endif %}
+{% endmacro %}

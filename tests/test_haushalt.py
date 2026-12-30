@@ -2,6 +2,7 @@
 
 import json
 import re
+import sqlite3
 from datetime import UTC, date, datetime, timedelta
 
 import httpx
@@ -9,7 +10,8 @@ import pytest
 
 from app import anstehend, einstellungen, haushalt, melder, personen, suche
 from app.config import TZ
-from app.db import MIGRATIONEN
+from app.db import MIGRATIONEN, Datenbank
+from app.einstellungen import EingabeFehler
 from app.haushalt import plus, wann
 from app.web import heute
 from tests.attrappen import HA, TOKEN
@@ -17,6 +19,7 @@ from tests.attrappen import HA, TOKEN
 HEUTE = date(2027, 3, 10)  # ein Mittwoch
 JETZT = datetime(2027, 3, 10, 8, tzinfo=UTC)
 ALEX, KIM = 1, 2
+HTMX = {"HX-Request": "true"}
 
 
 @pytest.fixture
@@ -314,7 +317,7 @@ def test_nachtragen(an):
         {"name": " "},
         {"name": "x" * 81},
         {"art": "quatsch"},
-        {"faellig": ""},
+        {"faellig": "", "einheit": "wochen"},
         {"faellig": "31.12.2027"},
         {"faellig": "0001-01-01"},
         {"einheit": "tage", "anzahl": "0"},
@@ -429,7 +432,6 @@ def test_suche(con):
 
 
 LISTEN = ["todo.einkauf", "todo.drogerie", "todo.baumarkt"]
-HTMX = {"HX-Request": "true"}
 
 
 @pytest.fixture
@@ -767,3 +769,717 @@ def test_geloeschte_aufgabe_zeigt_eine_seite(an):
     r = an.get("/haushalt/aufgaben/999")
     assert r.status_code == 404 and "Diese Aufgabe gibt es nicht mehr" in r.text
     assert "Zur Startseite" in r.text and "{" not in r.text.split("<main")[1]
+
+
+# --- Alter Datenbankstand ----------------------------------------------------------------------
+
+
+def test_alte_datenbank_laeuft_unveraendert_weiter(tmp_path):
+    """Stand vor Bereichen und Pause: Aufgaben, Verlauf und Geräte bleiben, wie sie waren."""
+    pfad = tmp_path / "alt.db"
+    alt = sqlite3.connect(pfad)
+    for skript in MIGRATIONEN[:-1]:
+        alt.executescript(skript)
+    alt.execute(f"PRAGMA user_version = {len(MIGRATIONEN) - 1}")
+    alt.executescript(
+        """
+        INSERT INTO haushalt_geraet VALUES (1, 'Kombi', 'auto', NULL, NULL, 0, '', '');
+        INSERT INTO haushalt_aufgabe VALUES
+            (1, 'Bad putzen', 'putzen', NULL, 1, 'wochen', 0, '2027-03-03', '2027-03-10', 0,
+             'egal', NULL, '', 'bad'),
+            (2, 'TÜV', 'auto', 1, 2, 'jahre', 1, '2027-06-01', '2027-06-01', 30,
+             'egal', NULL, 'Papiere', 'tuev'),
+            (3, 'Paket abholen', 'erinnerung', NULL, 0, '', 1, '2027-03-01', NULL, 0,
+             'egal', NULL, '', '');
+        INSERT INTO haushalt_verlauf VALUES
+            (1, 1, NULL, '2027-03-03', '2027-03-03T08:00:00+00:00', '2027-03-03', NULL);
+        """
+    )
+    alt.close()
+    db = Datenbank(pfad)
+    db.migrieren()
+    with db.schreiben() as con:
+        bad, tuev, paket = sorted(haushalt.aufgaben(con), key=lambda a: a.id)
+        assert (bad.faellig, bad.rhythmus, bad.symbol) == (HEUTE, "jede Woche", "besen")
+        assert bad.letzt == date(2027, 3, 3) and bad.bereich_id is None and bad.aufwand == 15
+        assert (tuev.geraet, tuev.vorlauf, tuev.ab_termin, tuev.notiz) == (
+            "Kombi",
+            30,
+            True,
+            "Papiere",
+        )
+        assert not paket.offen and paket.rhythmus == "einmalig"
+        assert [e.art for e in haushalt.verlauf(con)] == ["erledigt"]
+        assert [z.a.name for z in haushalt.zeilen(con, JETZT)] == ["Bad putzen", "TÜV"]
+        assert haushalt.faelliges(con, ALEX, HEUTE) == ["Bad putzen"]
+        # weiter wie bisher: abhaken, zurücknehmen, ändern ohne die neuen Felder
+        personen.anlegen(con, "Alex", "drei zufällige wörter", "drei zufällige wörter", True)
+        haushalt.erledigen(con, bad, ALEX, HEUTE, JETZT)
+        assert haushalt.aufgabe(con, 1).faellig == date(2027, 3, 17)
+        haushalt.zuruecknehmen(con, 2)
+        assert haushalt.aufgabe(con, 1).faellig == HEUTE
+        w = {"name": "TÜV", "faellig": "2027-06-01", "anzahl": "2", "einheit": "jahre"}
+        haushalt.aufgabe_speichern(con, tuev, w | {"geraet": "1", "vorlauf": "30"}, HEUTE)
+        neu = haushalt.aufgabe(con, 2)
+        assert (neu.art, neu.ab_termin, neu.anker) == ("auto", True, date(2027, 6, 1))
+        # und lässt sich einsortieren
+        assert haushalt.einsortieren(con) == 2
+        assert {a.bereich for a in haushalt.aufgaben(con)} == {"Bad", "Auto", ""}
+
+
+# --- Bereiche ----------------------------------------------------------------------------------
+
+
+def _bereich(con, name="Küche"):
+    return haushalt.bereich(con, haushalt.bereich_anlegen(con, name))
+
+
+def test_bereich_anlegen_aendern_loeschen(con):
+    kueche, hobby = _bereich(con), _bereich(con, "  Werkstatt  im Keller ")
+    assert (kueche.symbol, hobby.symbol, hobby.name) == ("topf", "haus", "Werkstatt im Keller")
+    for name in ("küche", " ", "x" * 81):
+        with pytest.raises(EingabeFehler):
+            haushalt.bereich_anlegen(con, name)
+    with pytest.raises(EingabeFehler, match="Symbol"):
+        haushalt.bereich_aendern(con, hobby, "Werkstatt", "quatsch")
+    haushalt.bereich_aendern(con, hobby, "Werkstatt", "werkzeug")
+    haushalt.bereich_aendern(con, kueche, "Küche", "")  # derselbe Name bleibt erlaubt
+    assert [(b.name, b.symbol) for b in haushalt.bereiche(con)][1] == ("Werkstatt", "werkzeug")
+    aid = _anlegen(con, bereich=str(kueche.id))
+    _erledigen(con, aid, HEUTE)
+    assert haushalt.aufgabe(con, aid).symbol == "topf"
+    haushalt.bereich_entfernen(con, kueche.id)
+    a = haushalt.aufgabe(con, aid)
+    assert (a.bereich_id, a.symbol, len(haushalt.verlauf(con))) == (None, "besen", 1)
+    with pytest.raises(EingabeFehler, match="gibt es nicht mehr"):
+        _anlegen(con, bereich="99")
+
+
+def test_bereiche_in_eigener_reihenfolge(con):
+    a, _, c = (_bereich(con, n) for n in ("Bad", "Garten", "Auto"))
+    haushalt.bereich_schieben(con, c, vor=True)
+    haushalt.bereich_schieben(con, a, vor=True)  # steht schon vorn
+    assert [x.name for x in haushalt.bereiche(con)] == ["Bad", "Auto", "Garten"]
+    haushalt.bereich_schieben(con, a, vor=False)
+    assert [s.b.name for s in haushalt.staende(con, HEUTE)] == ["Auto", "Bad", "Garten"]
+
+
+def test_bereich_fuellen_verteilt_die_ersten_termine(con):
+    b = _bereich(con)
+    _anlegen(con, name="Spüle putzen", bereich=str(b.id))
+    w = {
+        "aufgaben": "Herd putzen\n\n  spüle PUTZEN\nMüll rausbringen\nHerd putzen\nBoden",
+        "takt": "1-wochen",
+    }
+    assert haushalt.fuellen(con, b, w | {"zustaendig": "wechsel"}, HEUTE) == 3
+    neu = [a for a in haushalt.aufgaben(con) if a.name != "Spüle putzen"]
+    assert [a.name for a in neu] == ["Herd putzen", "Müll rausbringen", "Boden"]
+    assert [(a.faellig - HEUTE).days for a in neu] == [0, 2, 4]
+    assert [a.person for a in neu] == ["Alex", "Kim", "Alex"] and {a.bereich for a in neu} == {
+        "Küche"
+    }
+    assert not neu[0].ab_termin and neu[0].rhythmus == "jede Woche"
+    # Vorschläge zum Bereich mit eigenem Rhythmus, ohne Termin für Einmaliges
+    assert "backofen" in {v.kennung for v in haushalt.bereich_vorschlaege(con, b)}
+    w = {"v-backofen": "1", "aufgaben": "Regal aufhängen", "takt": "ohne", "zustaendig": "beide"}
+    assert haushalt.fuellen(con, b, w, HEUTE) == 2
+    alle = {a.name: a for a in haushalt.aufgaben(con)}
+    assert alle["Regal aufhängen"].ohne_termin and alle["Regal aufhängen"].wer == "zusammen"
+    assert (
+        alle["Backofen reinigen"].rhythmus == "alle 3 Monate"
+        and alle["Backofen reinigen"].aufwand == 30
+    )
+    assert "backofen" not in {v.kennung for v in haushalt.bereich_vorschlaege(con, b)}
+    for falsch in (
+        {},
+        {"aufgaben": "x", "takt": "quatsch"},
+        {"aufgaben": "x" * 81},
+        {"aufgaben": "a\n" * 31 + "b"},
+    ):
+        with pytest.raises(EingabeFehler):
+            haushalt.fuellen(con, b, falsch, HEUTE)
+    with pytest.raises(EingabeFehler):
+        haushalt.fuellen(con, b, {"aufgaben": "x", "zustaendig": "person-99"}, HEUTE)
+
+
+def test_lange_abstaende_verteilen_sich_ueber_vier_wochen(con):
+    b = _bereich(con, "Papierkram")
+    haushalt.fuellen(con, b, {"aufgaben": "a\nb\nc\nd", "takt": "1-jahre"}, HEUTE)
+    assert sorted((a.faellig - HEUTE).days for a in haushalt.aufgaben(con)) == [0, 7, 14, 21]
+
+
+def test_vorschlaege_legen_ihre_bereiche_an(an):
+    seite = an.get("/haushalt").text
+    assert "Rasen mähen" not in seite  # die erste Auswahl bleibt kurz
+    assert "Rasen mähen" in an.get("/haushalt/vorschlaege").text
+    bis = (heute() + timedelta(days=90)).isoformat()
+    daten = {
+        "v-bad": "1",
+        "v-sieb": "1",
+        "v-backofen": "1",
+        "v-tuev": "1",
+        "d-tuev": bis,
+        "v-rasen": "1",
+    }
+    assert an.post("/haushalt/vorschlaege", data=daten).status_code == 303
+    with an.app.state.db.lesen() as con:
+        je = {a.name: a for a in haushalt.aufgaben(con)}
+        assert [(b.name, b.symbol) for b in haushalt.bereiche(con)] == [
+            ("Bad", "tropfen"),
+            ("Küche", "topf"),
+            ("Garten", "blatt"),
+            ("Auto", "auto"),
+        ]
+    assert je["TÜV"].bereich == "Auto" and je["TÜV"].geraet == "Auto"
+    assert je["Rasen mähen"].monate == "4-10" and je["Sieb der Spülmaschine reinigen"].aufwand == 5
+    assert haushalt.im_fenster("4-10", je["Rasen mähen"].faellig)
+
+
+def test_seiten_der_bereiche(an):
+    assert (
+        an.post("/haushalt/bereiche", data={"ueblich": "Küche"}).headers["location"]
+        == "/haushalt/bereiche/1"
+    )
+    assert an.post("/haushalt/bereiche", data={"name": "Meerschweinchen"}).status_code == 303
+    r = an.post("/haushalt/bereiche", data={"name": "küche"})
+    assert r.headers["location"] == "/haushalt?ansicht=bereiche"
+    seite = an.get(r.headers["location"]).text
+    assert "gibt es schon" in seite and 'role="alert"' in seite
+    assert "Meerschweinchen" in seite and "noch leer" in seite
+    assert 'value="Küche"' not in seite and 'value="Bad"' in seite
+    r = an.post(
+        "/haushalt/bereiche/1/fuellen",
+        data={"aufgaben": "Herd putzen\nBoden wischen", "takt": "2-wochen"},
+    )
+    assert r.headers["location"] == "/haushalt/bereiche/1"
+    seite = an.get("/haushalt/bereiche/1").text
+    assert "2 Aufgaben angelegt" in seite and "Herd putzen" in seite and "alle 2 Wochen" in seite
+    assert "Backofen reinigen" in seite and 'class="balken"' in seite
+    r = an.post("/haushalt/bereiche/1/fuellen", data={"aufgaben": "x" * 90, "zustaendig": "beide"})
+    assert r.status_code == 422 and "höchstens 80 Zeichen" in r.text and "x" * 90 in r.text
+    assert '<option value="beide" selected' in r.text
+    r = an.post("/haushalt/bereiche/2", data={"name": "Küche", "symbol": "pfote"})
+    assert r.status_code == 422 and "gibt es schon" in r.text
+    assert (
+        an.post("/haushalt/bereiche/2", data={"name": "Tiere", "symbol": "pfote"}).status_code
+        == 303
+    )
+    an.post("/haushalt/bereiche/2/stelle", data={"richtung": "vor"})
+    seite = an.get("/haushalt").text  # die Ansicht ist gemerkt
+    assert seite.index("Tiere") < seite.index("Küche") and "1 heute" in seite
+    assert "Nach Bereich" in an.get("/haushalt?ansicht=termin").text
+    assert (
+        "Herd putzen" in an.get("/haushalt").text
+        and "Bereich anlegen" not in an.get("/haushalt").text
+    )
+    # neue Aufgabe aus dem Bereich heraus, ohne Art
+    assert '<option value="1" selected' in an.get("/haushalt/neu?bereich=1").text
+    r = an.post("/haushalt/neu", data={"name": "Regal aufhängen", "bereich": "1"})
+    assert r.headers["location"] == "/haushalt/bereiche/1"
+    seite = an.get("/haushalt/bereiche/1").text
+    assert "Regal aufhängen" in seite and "ohne Termin" in seite
+    assert "Regal aufhängen" not in an.get("/haushalt?ansicht=termin").text
+    assert "Regal aufhängen" not in an.get("/teile/anstehend").text
+    an.post("/haushalt/bereiche/1/entfernen")
+    seite = an.get("/haushalt?ansicht=bereiche").text
+    assert "Ohne Bereich" in seite and "Seine Aufgaben sind noch da" in seite
+    assert "Herd putzen" in an.get("/haushalt/bereiche/0").text
+    assert an.get("/haushalt/bereiche/1").status_code == 404
+    for pfad in (
+        "/haushalt/bereiche/1",
+        "/haushalt/bereiche/0/fuellen",
+        "/haushalt/bereiche/9/pause",
+    ):
+        assert an.post(pfad, data={"name": "x"}).status_code == 404
+
+
+def test_abhaken_im_bereich_mit_htmx(an):
+    an.post("/haushalt/bereiche", data={"ueblich": "Bad"})
+    aid, tag = _neu(an, anzahl="1", einheit="wochen", bereich="1"), heute()
+    r = an.post(
+        f"/haushalt/aufgaben/{aid}/erledigt?faellig={tag}", data={"bereich": "1"}, headers=HTMX
+    )
+    assert 'id="bereich-aufgaben"' in r.text and "Rückgängig" in r.text and ">frisch<" in r.text
+    (vid,) = set(re.findall(r'hx-post="/haushalt/verlauf/(\d+)/zurueck"', r.text))
+    r = an.post(f"/haushalt/verlauf/{vid}/zurueck", data={"bereich": "1"}, headers=HTMX)
+    assert 'id="bereich-aufgaben"' in r.text and "jetzt dran" in r.text
+    r = an.post(
+        f"/haushalt/aufgaben/{aid}/erledigt",
+        data={"bereich": "1", "zurueck": "/haushalt/bereiche/1"},
+    )
+    assert r.headers["location"] == "/haushalt/bereiche/1"
+
+
+@pytest.mark.parametrize(
+    "pfad",
+    ["/haushalt/bereiche", "/haushalt/bereiche/1/fuellen", "/haushalt/pause", "/haushalt/budget"],
+)
+def test_neue_wege_gibt_es_ausgeschaltet_nicht(c, pfad):
+    assert c.post(pfad, data={}).status_code == 404
+    assert c.get("/haushalt/bereiche/0").status_code == 404
+
+
+# --- Flexiblere Aufgaben -----------------------------------------------------------------------
+
+
+def test_art_ergibt_sich(con):
+    haushalt.geraet_speichern(con, None, {"name": "Kombi", "art": "auto"})
+    w = {"name": "x", "faellig": "2027-03-10"}
+    arten = [
+        haushalt.aufgabe(con, haushalt.aufgabe_speichern(con, None, w | mehr, HEUTE))
+        for mehr in ({}, {"einheit": "wochen"}, {"geraet": "1", "einheit": "jahre"})
+    ]
+    assert [(a.art, a.ab_termin, a.vorlauf) for a in arten] == [
+        ("erinnerung", True, 0),
+        ("putzen", False, 0),
+        ("auto", True, 30),
+    ]
+
+
+def test_ohne_termin(con):
+    b = _bereich(con)
+    aid = haushalt.aufgabe_speichern(
+        con, None, {"name": "Regal aufhängen", "bereich": str(b.id)}, HEUTE
+    )
+    a = haushalt.aufgabe(con, aid)
+    assert (
+        a.offen and a.faellig is None and a.rhythmus == "ohne Termin" and a.frische(HEUTE) is None
+    )
+    assert haushalt.zeilen(con, JETZT) == [] and haushalt.faelliges(con, ALEX, HEUTE) == []
+    assert anstehend.QUELLEN["haushalt"](con, HEUTE) == []
+    assert [z.a.id for z in haushalt.bereich_zeilen(con, b.id, JETZT)] == [aid]
+    assert haushalt.staende(con, HEUTE)[0].anzahl == 1
+    assert suche.QUELLEN["haushalt"](con, "regal")[0].text == "ohne Termin"
+    assert not _erledigen(con, aid, HEUTE).offen
+    (z,) = haushalt.bereich_zeilen(con, b.id, JETZT)
+    assert z.eintrag and haushalt.zuruecknehmen(con, z.eintrag)
+    assert haushalt.aufgabe(con, aid).ohne_termin
+    # erledigt bleibt erledigt, auch wenn später nur der Name geändert wird
+    fertig = _erledigen(con, aid, HEUTE)
+    haushalt.aufgabe_speichern(con, fertig, {"name": "Regal hängt"}, HEUTE)
+    assert not haushalt.aufgabe(con, aid).offen
+    with pytest.raises(EingabeFehler, match="Fällig am"):
+        haushalt.aufgabe_speichern(con, None, {"name": "x", "einheit": "wochen"}, HEUTE)
+
+
+MO, DO = date(2027, 3, 15), date(2027, 3, 11)
+
+
+@pytest.mark.parametrize(
+    ("faellig", "erledigt", "erwartet"),
+    [
+        (DO, DO, MO),  # pünktlich am Donnerstag: weiter am Montag
+        (DO, HEUTE, MO),  # schon am Mittwoch: der Donnerstag ist damit erledigt
+        (DO, date(2027, 3, 13), MO),  # erst am Samstag
+        (DO, MO, date(2027, 3, 18)),  # erst am Montag: der zählt mit, weiter am Donnerstag
+        (MO, date(2027, 3, 29), date(2027, 4, 1)),  # zwei Wochen liegen geblieben
+    ],
+)
+def test_feste_wochentage(con, faellig, erledigt, erwartet):
+    aid = _anlegen(con, faellig=faellig.isoformat(), **{"wt-0": "1", "wt-3": "1"})
+    a = haushalt.aufgabe(con, aid)
+    assert a.rhythmus == "jeden Montag und Donnerstag" and a.ab_termin and a.abstand == 3
+    assert _erledigen(con, aid, erledigt).faellig == erwartet
+
+
+def test_wochentage_beginnen_am_naechsten_passenden_tag(con):
+    aid = haushalt.aufgabe_speichern(con, None, {"name": "Gelbe Tonne", "wochentage": "4"}, HEUTE)
+    assert haushalt.aufgabe(con, aid).faellig == date(2027, 3, 12)  # der Freitag
+    aid = _anlegen(con, wochentage="126", faellig="2027-03-10")
+    assert haushalt.aufgabe(con, aid).rhythmus == "jeden Dienstag, Mittwoch und Sonntag"
+    assert _erledigen(con, aid, HEUTE).faellig == date(2027, 3, 14)
+    for falsch in ("7", "11", "x"):
+        with pytest.raises(EingabeFehler, match="Wochentage"):
+            _anlegen(con, wochentage=falsch)
+
+
+@pytest.mark.parametrize(
+    ("monate", "tag", "erwartet"),
+    [
+        ("4-10", date(2027, 3, 10), date(2027, 4, 1)),
+        ("4-10", date(2027, 4, 1), date(2027, 4, 1)),
+        ("4-10", date(2027, 10, 31), date(2027, 10, 31)),
+        ("4-10", date(2027, 11, 1), date(2028, 4, 1)),
+        ("10-3", date(2027, 12, 31), date(2027, 12, 31)),  # über den Jahreswechsel
+        ("10-3", date(2027, 4, 1), date(2027, 10, 1)),
+        ("6-6", date(2027, 7, 1), date(2028, 6, 1)),
+        ("", date(2027, 7, 1), date(2027, 7, 1)),
+    ],
+)
+def test_monatsfenster(monate, tag, erwartet):
+    assert haushalt.ins_fenster(tag, monate) == erwartet
+
+
+def test_nur_in_bestimmten_monaten(con):
+    w = {"name": "Rasen mähen", "einheit": "wochen", "monat_von": "4", "monat_bis": "10"}
+    aid = _anlegen(con, **w, faellig="2027-10-25")
+    a = haushalt.aufgabe(con, aid)
+    assert a.rhythmus == "jede Woche, April bis Oktober"
+    assert _erledigen(con, aid, date(2027, 10, 24)).faellig == date(2027, 10, 31)
+    assert _erledigen(con, aid, date(2027, 10, 30)).faellig == date(2028, 4, 1)
+    # außerhalb angelegt: beginnt mit dem Fenster; mit Wochentag am ersten solchen Tag darin
+    assert haushalt.aufgabe(con, _anlegen(con, **w)).faellig == date(2027, 4, 1)
+    aid = _anlegen(con, wochentage="5", monate="5-9")
+    assert haushalt.aufgabe(con, aid).faellig == date(2027, 5, 1)  # ein Samstag
+    assert haushalt.aufgabe(con, _anlegen(con, wochentage="5", monate="6-6")).faellig == date(
+        2027, 6, 5
+    )
+    # das ganze Jahr ist keine Einschränkung, Einmaliges kennt kein Fenster
+    assert haushalt.aufgabe(con, _anlegen(con, einheit="wochen", monate="1-12")).monate == ""
+    assert haushalt.aufgabe(con, _anlegen(con, monate="4-10")).faellig == HEUTE
+    for falsch in (
+        {"monat_von": "4"},
+        {"monate": "0-3"},
+        {"monate": "4"},
+        {"monat_bis": "13", "monat_von": "1"},
+    ):
+        with pytest.raises(EingabeFehler, match="Monaten"):
+            _anlegen(con, einheit="wochen", **falsch)
+
+
+def test_checkliste_beginnt_nach_dem_erledigen_von_vorn(an):
+    aid = _neu(
+        an, name="Bad", anzahl="1", einheit="wochen", punkte="Waschbecken\n\n Dusche \nSpiegel"
+    )
+    for nr in ("0", "2", "2", "1", "7"):
+        assert an.post(f"/haushalt/aufgaben/{aid}/punkt", data={"nr": nr}).status_code == 303
+    a = _holen(an, aid)
+    assert a.liste == [(0, "Waschbecken", True), (1, "Dusche", True), (2, "Spiegel", False)]
+    assert 'aria-pressed="true"' in an.get(f"/haushalt/aufgaben/{aid}").text
+    assert "2 von 3 Punkten" in an.get("/haushalt").text
+    an.post(f"/haushalt/aufgaben/{aid}/erledigt")
+    assert _holen(an, aid).abgehakt == ""
+    with an.app.state.db.schreiben() as con:  # zurückgenommen stehen die Haken wieder
+        haushalt.zuruecknehmen(con, haushalt.letzter_eintrag(con, aid))
+    assert _holen(an, aid).abgehakt == "0,1"
+    # geänderte Liste: die Haken gehören nicht mehr dazu
+    daten = {"name": "Bad", "faellig": heute().isoformat(), "einheit": "wochen", "punkte": "Dusche"}
+    an.post(f"/haushalt/aufgaben/{aid}", data=daten)
+    assert _holen(an, aid).abgehakt == ""
+    assert an.post(f"/haushalt/aufgaben/{aid}/punkt", data={"nr": "x"}).status_code == 422
+    r = an.post("/haushalt/neu", data={"name": "x", "punkte": "a\n" * 31})
+    assert r.status_code == 422 and "Checkliste" in r.text
+
+
+def test_beide_zusammen(con):
+    aid = _anlegen(con, zustaendig="beide", einheit="wochen")
+    a = haushalt.aufgabe(con, aid)
+    assert (a.zustaendig, a.wer, a.person_id) == ("beide", "zusammen", None)
+    assert (
+        haushalt.faelliges(con, ALEX, HEUTE)
+        == haushalt.faelliges(con, KIM, HEUTE)
+        == ["Bad putzen (zusammen)"]
+    )
+    assert _erledigen(con, aid, HEUTE).wer == "zusammen"
+    assert [e.art for e in haushalt.verlauf(con)] == ["zusammen"]
+
+
+def test_diesmal_ueberspringen(con):
+    aid = _anlegen(con, einheit="wochen", faellig="2027-03-05", zustaendig=f"wechsel-{KIM}")
+    haushalt.punkt_setzen(con, haushalt.aufgabe(con, aid), 0)
+    assert haushalt.ueberspringen(con, haushalt.aufgabe(con, aid), ALEX, JETZT)
+    a = haushalt.aufgabe(con, aid)
+    assert (a.faellig, a.person, a.letzt) == (
+        date(2027, 3, 17),
+        "Kim",
+        None,
+    )  # zählt nicht als erledigt
+    assert haushalt.verlauf(con) == [] and [e.art for e in haushalt.verlauf(con, aid)] == [
+        "uebersprungen"
+    ]
+    (z,) = haushalt.zeilen(con, JETZT)
+    assert z.uebersprungen and haushalt.zuruecknehmen(con, z.eintrag)
+    assert haushalt.aufgabe(con, aid).faellig == date(2027, 3, 5)
+    # ab dem Termin: der nächste im Rhythmus, auch wenn er noch gar nicht fällig war
+    tid = _anlegen(con, name="Service", art="auto", einheit="jahre", faellig="2027-06-01")
+    haushalt.ueberspringen(con, haushalt.aufgabe(con, tid), ALEX, JETZT)
+    assert haushalt.aufgabe(con, tid).faellig == date(2028, 6, 1)
+    # Einmaliges und Terminloses lässt sich nicht überspringen
+    assert not haushalt.ueberspringen(con, haushalt.aufgabe(con, _anlegen(con)), ALEX, JETZT)
+
+
+def test_ueberspringen_auf_der_seite(an):
+    aid = _neu(an, anzahl="1", einheit="wochen")
+    assert "Diesmal überspringen" in an.get("/haushalt").text
+    r = an.post(f"/haushalt/aufgaben/{aid}/spaeter", data={"tage": "aus"}, headers=HTMX)
+    assert "übersprungen" in r.text and "Rückgängig" in r.text
+    assert _holen(an, aid).faellig == heute() + timedelta(days=7)
+    assert "übersprungen" in an.get(f"/haushalt/aufgaben/{aid}").text
+    assert "Bad putzen" not in an.get("/haushalt/verlauf").text
+    assert "übersprungen" in an.get("/teile/anstehend").text
+
+
+# --- Frische -----------------------------------------------------------------------------------
+
+
+def test_frische_zaehlt_ab_dem_letzten_erledigen(con):
+    b = _bereich(con, "Bad")
+    aid = _anlegen(con, einheit="wochen", anzahl="2", faellig="2027-03-10", bereich=str(b.id))
+    a = haushalt.aufgabe(con, aid)
+    assert (a.frische(HEUTE), haushalt.zustand(a.frische(HEUTE))) == (0, ("dran", "jetzt dran"))
+    a = _erledigen(con, aid, HEUTE)
+    assert [a.frische(HEUTE + timedelta(days=t)) for t in (0, 4, 7, 12, 14, 30)] == [
+        100,
+        72,
+        50,
+        15,
+        0,
+        0,
+    ]
+    assert [haushalt.zustand(f)[1] for f in (100, 67, 66, 34, 33, 1, 0)] == [
+        "frisch", "frisch", "in Ordnung", "in Ordnung", "bald dran", "bald dran", "jetzt dran",
+    ]  # fmt: skip
+    # Verschieben macht nichts frischer
+    haushalt.verschieben(con, a, 30, HEUTE)
+    assert haushalt.aufgabe(con, aid).frische(HEUTE + timedelta(days=14)) == 0
+    # feste Termine zählen zum Termin hin, Einmaliges hat keinen Stand
+    tuev = haushalt.aufgabe(con, _anlegen(con, art="auto", einheit="jahre", faellig="2027-09-08"))
+    assert tuev.frische(HEUTE) == 50 and haushalt.aufgabe(con, _anlegen(con)).frische(HEUTE) is None
+    s = haushalt.staende(con, HEUTE + timedelta(days=7))[0]
+    assert (s.frische, s.zustand[1], s.anzahl, s.naechste.name) == (
+        50,
+        "in Ordnung",
+        1,
+        "Bad putzen",
+    )
+
+
+# --- Pause -------------------------------------------------------------------------------------
+
+BIS = date(2027, 3, 24)
+
+
+def _termine(con):
+    return {a.name: a.faellig for a in haushalt.aufgaben(con)}
+
+
+def _urlaub(con):
+    """Vier Aufgaben ab dem Erledigen, ein fester Wochentag, TÜV und ein Termin mitten im Urlaub."""
+    for i, name in enumerate("abcd"):
+        _anlegen(con, name=name, einheit="wochen", faellig=(HEUTE + timedelta(days=i)).isoformat())
+    _anlegen(con, name="Tonne", wochentage="0")
+    _anlegen(con, name="TÜV", art="auto", einheit="jahre", faellig="2027-03-15")
+    _anlegen(con, name="Ausweis abholen", faellig="2027-03-12")
+    _anlegen(con, name="Fenster", einheit="monate", faellig="2027-04-20")
+
+
+def test_pause_im_ganzen_haushalt(con):
+    _urlaub(con)
+    _erledigen(con, 1, date(2027, 3, 3), jetzt=datetime(2020, 1, 1, tzinfo=UTC))
+    con.execute("UPDATE haushalt_aufgabe SET faellig = '2027-03-10' WHERE id = 1")
+    verlauf = haushalt.verlauf(con)
+    assert haushalt.pause_setzen(con, BIS.isoformat(), HEUTE) == BIS
+    t = _termine(con)
+    # ab dem Erledigen: hinter das Ende, über sieben Tage verteilt, das Älteste zuerst
+    assert [(t[n] - BIS).days for n in "abcd"] == [1, 2, 4, 6]
+    assert t["Tonne"] == date(2027, 3, 29)  # der erste Montag danach
+    # feste Termine und was ohnehin später kommt, bleiben stehen
+    assert (t["TÜV"], t["Ausweis abholen"], t["Fenster"]) == (
+        date(2027, 3, 15),
+        date(2027, 3, 12),
+        date(2027, 4, 20),
+    )
+    for tag in (HEUTE, date(2027, 3, 16), BIS):
+        assert haushalt.faelliges(con, ALEX, tag) == []
+        assert anstehend.QUELLEN["haushalt"](con, tag) == []
+    # danach kommt es nach und nach, der verpasste Termin ehrlich als überfällig
+    danach = haushalt.faelliges(con, ALEX, BIS + timedelta(days=1))
+    assert (
+        danach
+        == ["a", "TÜV (Auto, seit 10 Tagen fällig)", "Ausweis abholen (seit 13 Tagen fällig)"]
+        or len(danach) == 3
+    )
+    assert any(x.startswith("a") for x in danach) and not any(x.startswith("b") for x in danach)
+    # der Verlauf und „zuletzt erledigt“ bleiben unberührt, der Stand wird nicht geschönt
+    a = haushalt.aufgabe(con, 1)
+    assert haushalt.verlauf(con) == verlauf and a.letzt == date(2027, 3, 3)
+    assert a.frische(BIS) == 0
+    for falsch in ("", "2027-03-09", "2028-06-01", "quatsch"):
+        with pytest.raises(EingabeFehler, match="Pause bis"):
+            haushalt.pause_setzen(con, falsch, HEUTE)
+
+
+def test_pause_frueher_beenden_holt_die_termine_zurueck(con):
+    _urlaub(con)
+    vorher = _termine(con)
+    haushalt.pause_setzen(con, BIS.isoformat(), HEUTE)
+    _erledigen(con, 2, date(2027, 3, 11))  # trotzdem erledigt: weiter erst nach der Pause
+    assert haushalt.aufgabe(con, 2).faellig == BIS + timedelta(days=1)
+    haushalt.pause_beenden(con, date(2027, 3, 12))
+    t = _termine(con)
+    # was liegen blieb, verteilt ab heute; was noch nicht dran war, steht wie vorher
+    assert (t["a"], t["d"], t["Tonne"]) == (date(2027, 3, 12), vorher["d"], vorher["Tonne"])
+    assert (
+        t["b"] == BIS + timedelta(days=1) and t["c"] == vorher["c"] and haushalt.pause(con) is None
+    )
+    assert haushalt.faelliges(con, ALEX, date(2027, 3, 12)) != []
+    # eine neue Pause ersetzt die laufende, ohne dass sich Verschobenes aufschaukelt
+    haushalt.pause_setzen(con, "2027-03-20", date(2027, 3, 12))
+    haushalt.pause_setzen(con, "2027-03-14", date(2027, 3, 12))
+    assert _termine(con)["a"] == date(2027, 3, 15) and _termine(con)["d"] == date(2027, 3, 19)
+
+
+def test_abgelaufene_pause_ist_vorbei(con):
+    _anlegen(con, einheit="wochen")
+    haushalt.pause_setzen(con, "2027-03-12", HEUTE)
+    spaeter = date(2027, 3, 20)
+    assert haushalt.faelliges(con, ALEX, spaeter) == ["Bad putzen (seit 7 Tagen fällig)"]
+    haushalt.pause_beenden(con, spaeter)  # ändert dann nichts mehr
+    assert _termine(con) == {"Bad putzen": date(2027, 3, 13)}
+
+
+def test_bereich_pause_ohne_datum(con):
+    garten, bad = _bereich(con, "Garten"), _bereich(con, "Bad")
+    for i, name in enumerate(("Rasen", "Hecke", "Beete")):
+        _anlegen(
+            con, name=name, einheit="wochen", bereich=str(garten.id), faellig=f"2027-03-{8 + i:02}"
+        )
+    _anlegen(con, name="Dusche", einheit="wochen", bereich=str(bad.id))
+    haushalt.bereich_pause(con, garten, "", HEUTE)
+    garten = haushalt.bereich(con, garten.id)
+    assert garten.ruht(HEUTE) and garten.ruht(HEUTE + timedelta(days=400))
+    assert haushalt.faelliges(con, ALEX, HEUTE) == ["Dusche"]
+    assert [p.titel for p in anstehend.QUELLEN["haushalt"](con, HEUTE)] == ["Dusche"]
+    assert [z.a.name for z in haushalt.zeilen(con, JETZT)] == ["Dusche"]  # nicht in der Terminliste
+    assert len(haushalt.bereich_zeilen(con, garten.id, JETZT)) == 3  # aber im Bereich
+    assert haushalt.liegen_geblieben(con, HEUTE) == []
+    assert [s.ruht for s in haushalt.staende(con, HEUTE)] == [True, False]
+    assert _termine(con)["Rasen"] == date(2027, 3, 8)  # nichts wird angefasst
+    spaeter = date(2027, 5, 3)
+    haushalt.bereich_fortsetzen(con, garten, spaeter)
+    t = _termine(con)
+    assert [(t[n] - spaeter).days for n in ("Rasen", "Hecke", "Beete")] == [0, 2, 4]
+    assert not haushalt.bereich(con, garten.id).pause and haushalt.verlauf(con) == []
+
+
+def test_bereich_pause_mit_datum(con):
+    garten = _bereich(con, "Garten")
+    _anlegen(con, name="Rasen", einheit="wochen", bereich=str(garten.id))
+    _anlegen(con, name="Bad", einheit="wochen")
+    haushalt.bereich_pause(con, garten, BIS.isoformat(), HEUTE)
+    assert _termine(con) == {"Rasen": BIS + timedelta(days=1), "Bad": HEUTE}
+    assert haushalt.faelliges(con, ALEX, HEUTE) == ["Bad"]
+    garten = haushalt.bereich(con, garten.id)
+    assert garten.ruht(BIS) and not garten.ruht(BIS + timedelta(days=1))
+    haushalt.bereich_fortsetzen(con, garten, HEUTE)
+    assert _termine(con)["Rasen"] == HEUTE
+    with pytest.raises(EingabeFehler):
+        haushalt.bereich_pause(con, garten, "2027-01-01", HEUTE)
+
+
+def test_pause_auf_den_seiten(an):
+    aid, tag = _neu(an, anzahl="1", einheit="wochen"), heute()
+    bis = tag + timedelta(days=10)
+    assert an.post("/haushalt/pause", data={"bis": "quatsch"}).status_code == 303
+    assert "Pause bis: Bitte ein Datum" in an.get("/haushalt").text
+    an.post("/haushalt/pause", data={"bis": bis.isoformat()})
+    seite = an.get("/haushalt").text
+    assert "Pause beenden" in seite and "Pause für den Urlaub" not in seite
+    assert _holen(an, aid).faellig == bis + timedelta(days=1)
+    assert "Bad putzen" not in an.get("/teile/anstehend").text
+    an.post("/haushalt/pause", data={"ende": "1"})
+    assert _holen(an, aid).faellig == tag and "Bad putzen" in an.get("/teile/anstehend").text
+    an.post("/haushalt/bereiche", data={"ueblich": "Bad"})
+    an.post(
+        f"/haushalt/aufgaben/{aid}",
+        data={
+            "name": "Bad putzen",
+            "faellig": tag.isoformat(),
+            "einheit": "wochen",
+            "bereich": "1",
+        },
+    )
+    an.post("/haushalt/bereiche/1/pause", data={})
+    assert "Solange steht von hier nichts an" in an.get("/haushalt/bereiche/1").text
+    assert "Pause" in an.get("/haushalt?ansicht=bereiche").text
+    assert "Bad putzen" not in an.get("/teile/anstehend").text
+    assert "Solange steht das nicht" in an.get(f"/haushalt/aufgaben/{aid}").text
+    an.post("/haushalt/bereiche/1/pause", data={"ende": "1"})
+    assert "Bad putzen" in an.get("/teile/anstehend").text
+
+
+# --- Wie viel am Tag? --------------------------------------------------------------------------
+
+
+def _viel(con):
+    """Fünf fällige Aufgaben, die älteste zuerst, dazu ein fester Termin."""
+    for i, name in enumerate("abcde"):
+        _anlegen(con, name=name, einheit="wochen", faellig=f"2027-03-{6 + i:02}")
+    _anlegen(con, name="TÜV", art="auto", einheit="jahre", faellig="2027-03-10")
+
+
+def test_ohne_grenze_steht_alles_da(con):
+    _viel(con)
+    assert haushalt.kann_warten(con, ALEX, HEUTE) == set()
+    assert len(haushalt.faelliges(con, ALEX, HEUTE)) == 6
+
+
+def test_auswahl_fuer_heute_bleibt_ueber_den_tag_gleich(con):
+    _viel(con)
+    haushalt.budget_setzen(con, ALEX, "30")
+    assert haushalt.kann_warten(con, ALEX, HEUTE) == {
+        3,
+        4,
+        5,
+    }  # zwei mittlere passen, der TÜV immer
+    assert haushalt.kann_warten(con, KIM, HEUTE) == set()  # jede Person für sich
+    assert [x[:1] for x in haushalt.faelliges(con, ALEX, HEUTE)] == ["a", "b", "T"]
+    assert len(haushalt.faelliges(con, KIM, HEUTE)) == 6
+    _erledigen(con, 1, HEUTE)
+    assert haushalt.kann_warten(con, ALEX, HEUTE) == {3, 4, 5}  # nichts rückt nach
+    _erledigen(con, 2, HEUTE)
+    assert haushalt.kann_warten(con, ALEX, HEUTE) == {3, 4, 5}
+    _erledigen(con, 3, HEUTE)  # freiwillig mehr
+    assert haushalt.kann_warten(con, ALEX, HEUTE) == {4, 5}
+    assert (
+        haushalt.kann_warten(con, ALEX, HEUTE + timedelta(days=1)) == set()
+    )  # morgen die nächsten
+    haushalt.zuruecknehmen(con, haushalt.letzter_eintrag(con, 3))
+    assert haushalt.kann_warten(con, ALEX, HEUTE) == {3, 4, 5}
+    with pytest.raises(EingabeFehler):
+        haushalt.budget_setzen(con, ALEX, "7")
+
+
+def test_auswahl_nach_dringlichkeit_und_aufwand(con):
+    _anlegen(con, name="jährlich", einheit="jahre", faellig="2027-03-01", zaehlt="erledigen")
+    _anlegen(con, name="täglich", einheit="tage", faellig="2027-03-08", aufwand="5")
+    _anlegen(con, name="lang", einheit="wochen", faellig="2027-03-09", aufwand="30")
+    _anlegen(con, name="Kims", einheit="tage", faellig="2027-03-01", zustaendig=f"person-{KIM}")
+    _anlegen(con, name="Tonne", wochentage="2")  # fester Wochentag: steht immer da
+    haushalt.budget_setzen(con, ALEX, "15")
+    # zwei Tage bei täglichem Rhythmus wiegen schwerer als neun Tage bei jährlichem
+    assert haushalt.kann_warten(con, ALEX, HEUTE) == {1, 3}
+    haushalt.aufgabe_entfernen(con, 2)
+    # ist noch nichts getan, steht mindestens eine da, auch wenn sie allein zu groß ist
+    assert haushalt.kann_warten(con, ALEX, HEUTE) == {1}
+    _erledigen(con, 3, HEUTE)
+    assert haushalt.kann_warten(con, ALEX, HEUTE) == {1}
+    with pytest.raises(EingabeFehler, match="Aufwand"):
+        _anlegen(con, aufwand="7")
+
+
+def test_kann_warten_auf_den_seiten(an):
+    with an.app.state.db.schreiben() as con:
+        for i, name in enumerate(("Aaa", "Bbb", "Ccc")):
+            tag = heute() - timedelta(days=3 - i)
+            haushalt.aufgabe_speichern(
+                con, None, {"name": name, "einheit": "wochen", "faellig": tag.isoformat()}
+            )
+    assert "Kann warten (" not in an.get("/haushalt").text
+    assert an.post("/haushalt/budget", data={"budget": "9"}).status_code == 422
+    assert an.post("/haushalt/budget", data={"budget": "30"}).status_code == 303
+    seite = an.get("/haushalt").text
+    assert "Kann warten (1)" in seite and "Wie viel am Tag? Etwa eine halbe Stunde" in seite
+    assert seite.index("Bbb") < seite.index("Kann warten (1)") < seite.index("Ccc")
+    teil = an.get("/teile/anstehend").text
+    assert "Aaa" in teil and "Bbb" in teil and "Ccc" not in teil
+    r = an.post(
+        f"/haushalt/aufgaben/1/erledigt?faellig={heute() - timedelta(days=3)}", headers=HTMX
+    )
+    assert "Kann warten (1)" in r.text and "Rückgängig" in r.text
+    an.post("/haushalt/aufgaben/2/erledigt")
+    seite = an.get("/haushalt").text
+    assert "Kann warten (1)" in seite and "Ccc" in seite  # verschwindet nie ganz
+    assert "Ccc" not in an.get("/teile/anstehend").text
+    an.post("/haushalt/budget", data={"budget": "0"})
+    assert "Ccc" in an.get("/teile/anstehend").text

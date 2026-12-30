@@ -26,7 +26,10 @@ SEITEN = [
     "/",
     "/mehr",
     "/suche?q=staub",
-    "/haushalt",
+    "/haushalt?ansicht=bereiche",
+    "/haushalt/bereiche/1",
+    "/haushalt/bereiche/7",
+    "/haushalt?ansicht=termin",
     "/haushalt/vorschlaege",
     "/haushalt/neu",
     "/haushalt/aufgaben/1",
@@ -230,6 +233,42 @@ def haushalt_fuellen(s):
     s.goto("/haushalt/aufgaben/1")
     s.get_by_role("button", name="Erledigt", exact=True).click()
     expect(s.get_by_role("button", name="Rückgängig")).to_be_visible()
+    # Bereiche: einen antippen, auf einmal füllen, im Bereich abhaken
+    s.goto("/haushalt?ansicht=bereiche")
+    s.get_by_role("button", name="Garten").click()
+    s.get_by_label("Rasen mähen").check()
+    s.get_by_label("Eigene Aufgaben").fill(f"Beete jäten\nTerrasse fegen\n{lang}")
+    s.get_by_label("Wer macht das?").select_option("beide")
+    s.get_by_label("Wie oft?").select_option("1-tage")
+    s.get_by_role("button", name="Eintragen").click()
+    expect(s.get_by_role("status")).to_contain_text("4 Aufgaben angelegt")
+    s.get_by_role("button", name="Beete jäten erledigt").click()
+    expect(s.get_by_role("button", name="Rückgängig: Beete jäten")).to_be_focused()
+    s.goto("/haushalt/neu?bereich=7")
+    s.get_by_label("Was ist zu tun?").fill("Gartenhaus streichen")
+    s.get_by_label("Fällig am").fill("")
+    s.get_by_text("Mehr einstellen").click()
+    s.get_by_label("Checkliste").fill("Farbe kaufen\nAbschleifen\nStreichen")
+    pruefen(s, "handy", "light", "haushalt-neu-mehr")
+    s.get_by_role("button", name="Speichern").click()
+    s.get_by_role("link", name="Gartenhaus streichen").click()
+    s.get_by_role("button", name="Farbe kaufen").click()
+    expect(s.get_by_role("button", name="Farbe kaufen")).to_have_attribute("aria-pressed", "true")
+    pruefen(s, "handy", "light", "haushalt-checkliste")
+    s.goto("/haushalt/bereiche/1")
+    s.get_by_text("Pause", exact=True).click()
+    s.get_by_role("button", name="Pause einlegen").click()
+    expect(s.get_by_text("Solange steht von hier nichts an")).to_be_visible()
+    # Wie viel am Tag? Mit Grenze steht der Rest unter „Kann warten“
+    s.goto("/haushalt?ansicht=termin")
+    s.locator("summary", has_text="Wie viel am Tag?").click()
+    s.get_by_label("Höchstens").select_option("15")
+    s.get_by_role("button", name="Speichern").click()
+    s.locator("summary", has_text="Kann warten").click()
+    pruefen(s, "handy", "light", "haushalt-kann-warten")
+    s.locator("summary", has_text="Wie viel am Tag?").click()
+    s.get_by_label("Höchstens").select_option("0")
+    s.get_by_role("button", name="Speichern").click()
     s.goto("/haushalt/geraete/neu")
     s.get_by_label("Name").fill("Waschmaschine")
     s.get_by_label("Gekauft am").fill("2025-06-14")

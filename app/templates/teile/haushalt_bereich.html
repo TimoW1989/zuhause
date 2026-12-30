@@ -1,0 +1,11 @@
+{% import "haushalt/makros.html" as f %}
+{% from "teile/haushalt_zeile.html" import zeile with context %}
+{% set offen = zeilen | selectattr("a.offen") | list %}{% set fertig = zeilen | rejectattr("a.offen") | list %}
+{% set frisch = fertig | selectattr("eintrag") | list %}{% set alt = fertig | rejectattr("eintrag") | list %}
+<section class="karte" id="bereich-aufgaben" aria-label="Aufgaben">
+  {% if ruht %}<p class="meldung meldung-warnung">Pause{% if b.pause_bis %} bis {{ datum(b.pause_bis) }}{% endif %}. Solange steht von hier nichts an.</p>{% endif %}
+  {% if offen or frisch %}<ul class="punkte">{% for z in offen + frisch %}{{ zeile(z, "#bereich-aufgaben", b.id) }}{% endfor %}</ul>
+  {% elif b.id %}<p class="leise">Hier ist noch nichts zu tun. Tragt unten ein, was in „{{ b.name }}“ anfällt.</p>
+  {% else %}<p class="leise">Jede Aufgabe hat einen Bereich.</p>{% endif %}
+  {% if alt %}<details><summary>Erledigt ({{ alt | length }})</summary><ul class="punkte">{% for z in alt %}{{ zeile(z, "#bereich-aufgaben", b.id) }}{% endfor %}</ul></details>{% endif %}
+</section>

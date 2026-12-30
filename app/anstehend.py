@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import date
 
@@ -22,6 +23,8 @@ class Punkt:
     zuruecknehmen: str = ""  # gerade erledigt: Adresse für POST, die es rückgängig macht
 
 
+# Wer gerade hinsieht, falls eine Quelle für jede Person anders auswählt
+PERSON: ContextVar[int | None] = ContextVar("person", default=None)
 # Kennung des Bereichs → Quelle
 QUELLEN: dict[str, Callable[[sqlite3.Connection, date], list[Punkt]]] = {}
 

@@ -274,6 +274,29 @@ MIGRATIONEN = (
         PRIMARY KEY (jahr, thema, absender)
     );
     """,
+    # Haushalt: freie Bereiche, flexiblere Aufgaben, Aufwand, Pause
+    """
+    CREATE TABLE haushalt_bereich (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        symbol TEXT NOT NULL,
+        stelle INTEGER NOT NULL,
+        pause INTEGER NOT NULL DEFAULT 0 CHECK (pause IN (0, 1)),
+        pause_bis TEXT  -- letzter Tag der Pause, leer: bis auf Weiteres
+    );
+    ALTER TABLE haushalt_aufgabe
+        ADD COLUMN bereich_id INTEGER REFERENCES haushalt_bereich (id) ON DELETE SET NULL;
+    ALTER TABLE haushalt_aufgabe ADD COLUMN wochentage TEXT NOT NULL DEFAULT '';  -- '03': Mo, Do
+    ALTER TABLE haushalt_aufgabe ADD COLUMN monate TEXT NOT NULL DEFAULT '';  -- '4-10': von, bis
+    ALTER TABLE haushalt_aufgabe ADD COLUMN ohne_termin INTEGER NOT NULL DEFAULT 0;  -- und offen
+    ALTER TABLE haushalt_aufgabe ADD COLUMN zusammen INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE haushalt_aufgabe ADD COLUMN punkte TEXT NOT NULL DEFAULT '';  -- einer je Zeile
+    ALTER TABLE haushalt_aufgabe ADD COLUMN abgehakt TEXT NOT NULL DEFAULT '';  -- Nummern
+    ALTER TABLE haushalt_aufgabe ADD COLUMN aufwand INTEGER NOT NULL DEFAULT 15;  -- Minuten
+    ALTER TABLE haushalt_verlauf ADD COLUMN art TEXT NOT NULL DEFAULT 'erledigt';
+    ALTER TABLE haushalt_verlauf ADD COLUMN abgehakt TEXT NOT NULL DEFAULT '';  -- Stand davor
+    CREATE INDEX haushalt_aufgabe_bereich ON haushalt_aufgabe (bereich_id);
+    """,
 )
 
 TAEGLICH, VOR_MIGRATION = 7, 3  # so viele Sicherungen bleiben

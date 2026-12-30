@@ -1,0 +1,40 @@
+{% extends "haushalt/rahmen.html" %}
+{% block titel %}{{ b.name }}{% endblock %}
+{% block ueberschrift %}{{ b.name }}{% endblock %}
+{% block neben %}{% if b.id %}<a class="knopf" href="/haushalt/neu?bereich={{ b.id }}">{{ symbol("plus") }}Aufgabe</a>{% endif %}{% endblock %}
+{% block seite %}
+<p><a class="zurueck" href="/haushalt?ansicht=bereiche">Alle Bereiche</a></p>
+<div class="zwei">
+<div class="stapel">
+{% include "teile/haushalt_bereich.html" %}
+{% if einsortierbar %}<form class="karte" method="post" action="/haushalt/einsortieren"><p>{{ "Eine Aufgabe passt" if einsortierbar == 1 else einsortierbar ~ " Aufgaben passen" }} in übliche Bereiche wie Küche oder Auto.</p><div class="knopfleiste abstand"><button class="knopf" type="submit">Passend einsortieren</button></div></form>{% endif %}
+</div>
+{% if b.id %}<div class="stapel">
+<section class="karte" aria-labelledby="t-fuellen"><h2 id="t-fuellen">Aufgaben eintragen</h2>
+  <form class="formular" method="post" action="/haushalt/bereiche/{{ b.id }}/fuellen">
+    {{ m.fehlermeldung(fuellen.f) }}
+    {% if vorschlaege %}<fieldset><legend>Vorschläge</legend>{% for v in vorschlaege %}<label class="wahl"><input type="checkbox" name="v-{{ v.kennung }}" value="1"{% if fuellen.get("v-" ~ v.kennung) %} checked{% endif %}><span>{{ v.name }}<br><span class="leise klein">{{ v.rhythmus }}</span></span></label>{% endfor %}</fieldset>{% endif %}
+    <div class="feld"><label for="aufgaben-neu">{{ "Eigene Aufgaben" if vorschlaege else "Was fällt hier an?" }}</label><textarea id="aufgaben-neu" name="aufgaben" rows="4" aria-describedby="aufgaben-hilfe" placeholder="Spüle putzen&#10;Müll rausbringen">{{ fuellen.aufgaben or "" }}</textarea><p class="leise klein" id="aufgaben-hilfe">Eine Aufgabe je Zeile.</p></div>
+    <div class="paar">{{ f.auswahl("takt", "Wie oft?", takte, fuellen.takt or "1-wochen") }}
+    {% if leute | length > 1 %}<div class="feld"><label for="zustaendig">Wer macht das?</label><select id="zustaendig" name="zustaendig">{% for k, t in (("egal", "egal"), ("beide", "beide zusammen"), ("wechsel", "im Wechsel")) %}<option value="{{ k }}"{% if k == fuellen.zustaendig %} selected{% endif %}>{{ t }}</option>{% endfor %}{% for p in leute %}{% set k = "person-" ~ p.id %}<option value="{{ k }}"{% if k == fuellen.zustaendig %} selected{% endif %}>immer {{ p.name }}</option>{% endfor %}</select></div>{% endif %}</div>
+    <p class="leise klein">Die ersten Termine verteilen sich, damit nicht alles heute ansteht.{% if vorschlaege %} Vorschläge behalten ihren eigenen Abstand.{% endif %}</p>
+    <div><button class="knopf knopf-haupt" type="submit">Eintragen</button></div>
+  </form></section>
+<section class="karte einstellen" aria-label="Bereich einstellen">
+  <details{% if fehler %} open{% endif %}><summary>Name und Symbol</summary>
+    <form class="formular" method="post" action="/haushalt/bereiche/{{ b.id }}">{{ m.fehlermeldung(fehler) }}
+      {{ f.text("name", "Name", werte.name, pflicht=true) }}
+      <fieldset class="symbolwahl"><legend>Symbol</legend><div>{% for k, n in symbole.items() %}<label><input type="radio" name="symbol" value="{{ k }}"{% if k == werte.symbol %} checked{% endif %}><span class="zeichen" title="{{ n }}">{{ symbol(k) }}<span class="nur-sr">{{ n }}</span></span></label>{% endfor %}</div></fieldset>
+      <div><button class="knopf" type="submit">Speichern</button></div></form></details>
+  <details><summary>{{ "Pause beenden" if ruht else "Pause" }}</summary>
+    <form class="formular" method="post" action="/haushalt/bereiche/{{ b.id }}/pause">
+      {% if ruht %}<p class="leise">Was liegen geblieben ist, verteilt sich auf die nächsten sieben Tage.</p><div><button class="knopf" type="submit" name="ende" value="1">Weitermachen</button></div>
+      {% else %}<p class="leise">Etwa der Garten im Winter. Solange steht von hier nichts an. Ohne Datum gilt die Pause, bis ihr sie beendet.</p>
+      {{ f.text("bis", "Pause bis einschließlich", "", art="date", id="pause-bis") }}<div><button class="knopf" type="submit">Pause einlegen</button></div>{% endif %}</form></details>
+  <details><summary>Reihenfolge</summary>
+    <form class="knopfleiste" method="post" action="/haushalt/bereiche/{{ b.id }}/stelle"><button class="knopf" type="submit" name="richtung" value="vor">Weiter nach vorn</button><button class="knopf" type="submit" name="richtung" value="zurueck">Weiter nach hinten</button></form></details>
+  {{ f.loeschen("/haushalt/bereiche/" ~ b.id ~ "/entfernen", "Der Bereich verschwindet. Seine Aufgaben und ihr Verlauf bleiben und stehen dann ohne Bereich da.") }}
+</section>
+</div>{% endif %}
+</div>
+{% endblock %}

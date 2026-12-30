@@ -1,4 +1,4 @@
-"""Haushalt: Aufgaben, Geräte und Autos, Einkaufsliste, Nachricht am Morgen."""
+"""Haushalt: Aufgaben und Bereiche, Geräte und Autos, Einkaufsliste, Nachricht am Morgen."""
 
 from __future__ import annotations
 
@@ -51,6 +51,7 @@ def _datum() -> dict:
         "heute": tag,
         "wann": lambda t: h.wann(t, tag),
         "datum": lambda t: h.datum(t, tag),
+        "zustand": h.zustand,
     }
 
 
@@ -74,6 +75,13 @@ def _aufgabe(con, aid: int) -> h.Aufgabe:
     return a
 
 
+def _bereich(con, bid: int) -> h.Bereich:
+    b = h.bereich(con, bid)
+    if b is None:
+        raise HTTPException(404, "Diesen Bereich gibt es nicht mehr")
+    return b
+
+
 def _geraet(con, gid: int) -> h.Geraet:
     g = h.geraet(con, gid)
     if g is None:
@@ -84,38 +92,96 @@ def _geraet(con, gid: int) -> h.Geraet:
 # --- Übersicht ---------------------------------------------------------------------------------
 
 
-def _gruppen(con) -> dict:
+def _gruppen(con, pid: int) -> dict:
+    """Nach Termin. Mit einer Grenze für den Tag steht unter „Heute“ nur die Auswahl."""
     tag = heute()
     zeilen = h.zeilen(con, datetime.now(TZ))
-    woche = tag + timedelta(days=6)
+    woche, warten = tag + timedelta(days=6), h.kann_warten(con, pid, tag)
+    jetzt = [z for z in zeilen if z.faellig <= tag]
+    ruhe = h.pause(con)
     return {
         "gruppen": [
-            ("Heute", [z for z in zeilen if z.faellig <= tag]),
+            ("Heute", [z for z in jetzt if z.eintrag or z.a.id not in warten]),
             ("Diese Woche", [z for z in zeilen if tag < z.faellig <= woche]),
             ("Später", [z for z in zeilen if z.faellig > woche]),
         ],
+        "warten": [z for z in jetzt if not z.eintrag and z.a.id in warten],
         "spaeter": SPAETER,
         "liegen": len(h.liegen_geblieben(con, tag)),
         "verteilen_ab": h.VERTEILEN_AB,
+        "pause": ruhe if ruhe and ruhe >= tag else None,
     }
 
 
+def _bereich_inhalt(con, b: h.Bereich) -> dict:
+    tag = heute()
+    return {
+        "b": b,
+        "zeilen": h.bereich_zeilen(con, b.id or None, datetime.now(TZ)),
+        "ruht": b.ruht(tag),
+        "spaeter": SPAETER,
+    }
+
+
+def _ohne_bereich() -> h.Bereich:
+    return h.Bereich(0, "Ohne Bereich", "mehr", 0)
+
+
 @router.get("/haushalt")
-def uebersicht(request: Request):
-    with request.app.state.db.lesen() as con:
-        if not h.aufgaben(con):
+def uebersicht(request: Request, ansicht: str = "", ich: Person = Depends(angemeldet)):
+    """Die zuletzt gewählte Ansicht bleibt je Person."""
+    schluessel, db = f"haushalt_ansicht_{ich.id}", request.app.state.db
+    if ansicht in ("termin", "bereiche"):
+        with db.schreiben() as con:
+            einstellungen.setzen(con, schluessel, ansicht)
+    with db.lesen() as con:
+        if not h.aufgaben(con) and not h.bereiche(con):
             return _vorschlaege(request, con, anfang=True)
-        return _seite(request, "aufgaben", reiter="aufgaben", **_gruppen(con))
+        ansicht = einstellungen.lesen(con, schluessel, "termin")
+        ruhe, tag = h.pause(con), heute()
+        ctx = {
+            "ansicht": ansicht,
+            "budget": h.budget(con, ich.id),
+            "budgets": tuple(h.BUDGETS.items()),
+            "pause": ruhe if ruhe and ruhe >= tag else None,
+        }
+        if ansicht == "bereiche":
+            ctx |= {
+                "staende": h.staende(con, tag),
+                "ueblich": _ueblich(con),
+                "symbole_ueblich": h.UEBLICH,
+                "einsortierbar": len(h.einsortierbar(con)),
+            }
+        else:
+            ctx |= _gruppen(con, ich.id)
+        return _seite(request, "aufgaben", reiter="aufgaben", **ctx)
 
 
-def _erledigt_antwort(request: Request, ziel: str):
+def _ueblich(con) -> list[str]:
+    da = {b.name.casefold() for b in h.bereiche(con)}
+    return [n for n in h.UEBLICH if n.casefold() not in da]
+
+
+def _erledigt_antwort(request: Request, ziel: str, pid: int, bereich: str = ""):
     """Mit htmx die neue Liste, dazu das Zeichen für „Steht an“ auf der Startseite."""
     if not _htmx(request):
         return _zu(ziel)
     with request.app.state.db.lesen() as con:
-        antwort = render(request, "teile/haushalt_aufgaben.html", **_datum(), **_gruppen(con))
+        if bereich.isdecimal() and (
+            b := h.bereich(con, int(bereich)) if int(bereich) else _ohne_bereich()
+        ):
+            inhalt = _bereich_inhalt(con, b)
+            antwort = render(request, "teile/haushalt_bereich.html", **_datum(), **inhalt)
+        else:
+            inhalt = _gruppen(con, pid)
+            antwort = render(request, "teile/haushalt_aufgaben.html", **_datum(), **inhalt)
     antwort.headers["HX-Trigger"] = "anstehend"
     return antwort
+
+
+def _fertig(request: Request, w: dict, ich: Person):
+    ziel = sicheres_ziel(w.get("zurueck") or "/haushalt")
+    return _erledigt_antwort(request, ziel, ich.id, w.get("bereich", "")[:9])
 
 
 @router.post("/haushalt/aufgaben/{aid}/erledigt")
@@ -129,21 +195,42 @@ def erledigt(
     """`faellig` ist der Termin, den die Person sieht. Ist er schon weiter, war jemand schneller."""
     with request.app.state.db.schreiben() as con:
         a = _aufgabe(con, aid)
-        if a.faellig and faellig in ("", a.faellig.isoformat()):
+        if a.offen and faellig in ("", a.faellig.isoformat() if a.faellig else "ohne"):
             h.erledigen(con, a, ich.id, heute(), datetime.now(TZ))
-    return _erledigt_antwort(request, sicheres_ziel(w.get("zurueck") or "/haushalt"))
+    return _fertig(request, w, ich)
 
 
 @router.post("/haushalt/aufgaben/{aid}/spaeter")
-def spaeter(request: Request, aid: int, faellig: str = "", w: dict = Depends(eingaben)):
+def spaeter(
+    request: Request,
+    aid: int,
+    faellig: str = "",
+    ich: Person = Depends(angemeldet),
+    w: dict = Depends(eingaben),
+):
+    """Um einige Tage verschieben oder, mit `tage=aus`, dieses eine Mal überspringen."""
     tage = w.get("tage", "")
-    if tage not in {str(t) for t in SPAETER}:
+    if tage != "aus" and tage not in {str(t) for t in SPAETER}:
         raise HTTPException(422)
     with request.app.state.db.schreiben() as con:
         a = _aufgabe(con, aid)
         if a.faellig and faellig in ("", a.faellig.isoformat()):
-            h.verschieben(con, a, int(tage), heute())
-    return _erledigt_antwort(request, sicheres_ziel(w.get("zurueck") or "/haushalt"))
+            if tage == "aus":
+                h.ueberspringen(con, a, ich.id, datetime.now(TZ))
+            else:
+                h.verschieben(con, a, int(tage), heute())
+    return _fertig(request, w, ich)
+
+
+@router.post("/haushalt/aufgaben/{aid}/punkt")
+def punkt(request: Request, aid: int, w: dict = Depends(eingaben)):
+    """Einen Unterpunkt der Checkliste abhaken oder den Haken wegnehmen."""
+    nr = w.get("nr", "")
+    if not nr.isdecimal() or len(nr) > 3:
+        raise HTTPException(422)
+    with request.app.state.db.schreiben() as con:
+        h.punkt_setzen(con, _aufgabe(con, aid), int(nr))
+    return _zu(f"/haushalt/aufgaben/{aid}#checkliste")
 
 
 @router.post("/haushalt/verteilen")
@@ -156,10 +243,12 @@ def verteilen(request: Request):
 
 
 @router.post("/haushalt/verlauf/{vid}/zurueck")
-def zurueck(request: Request, vid: int, w: dict = Depends(eingaben)):
+def zurueck(
+    request: Request, vid: int, ich: Person = Depends(angemeldet), w: dict = Depends(eingaben)
+):
     with request.app.state.db.schreiben() as con:
         h.zuruecknehmen(con, vid)
-    return _erledigt_antwort(request, sicheres_ziel(w.get("zurueck") or "/haushalt"))
+    return _fertig(request, w, ich)
 
 
 @router.get("/haushalt/verlauf")
@@ -168,13 +257,156 @@ def verlauf(request: Request):
         return _seite(request, "verlauf", reiter="aufgaben", eintraege=h.verlauf(con))
 
 
+@router.post("/haushalt/budget")
+def budget(request: Request, ich: Person = Depends(angemeldet), w: dict = Depends(eingaben)):
+    """Jede Person stellt nur ihre eigene Menge ein."""
+    try:
+        with request.app.state.db.schreiben() as con:
+            h.budget_setzen(con, ich.id, w.get("budget", ""))
+    except EingabeFehler:
+        raise HTTPException(422) from None
+    hinweis(request, "Gespeichert.")
+    return _zu("/haushalt")
+
+
+@router.post("/haushalt/pause")
+def pause(request: Request, w: dict = Depends(eingaben)):
+    """Der ganze Haushalt ruht bis zu einem Tag, mit `ende` ist die Pause vorbei."""
+    tag = heute()
+    try:
+        with request.app.state.db.schreiben() as con:
+            if "ende" in w:
+                h.pause_beenden(con, tag)
+                text = "Die Pause ist vorbei. Liegengebliebenes ist auf sieben Tage verteilt."
+            else:
+                bis = h.pause_setzen(con, w.get("bis", ""), tag)
+                text = f"Pause bis {h.datum(bis, tag)}. Danach verteilt sich alles auf eine Woche."
+    except EingabeFehler as f:
+        hinweis(request, str(f), "fehler")
+        return _zu("/haushalt")
+    hinweis(request, text)
+    return _zu("/haushalt")
+
+
+# --- Bereiche ----------------------------------------------------------------------------------
+
+
+def _bereich_seite(request, con, b: h.Bereich, fehler=None, werte=None, fuellen=None):
+    """`fehler` gehört zum Ändern, `fuellen` sind Eingaben und Fehler beim Eintragen."""
+    leute = personen.alle(con)
+    return _seite(
+        request,
+        "bereich",
+        422 if fehler or (fuellen and fuellen.get("f")) else 200,
+        reiter="aufgaben",
+        fehler=fehler,
+        werte=werte or {"name": b.name, "symbol": b.symbol},
+        fuellen=fuellen or {},
+        vorschlaege=h.bereich_vorschlaege(con, b) if b.id else [],
+        takte=[(k, t[2]) for k, t in h.TAKTE.items()],
+        symbole=h.SYMBOLE,
+        leute=leute,
+        einsortierbar=0 if b.id else len(h.einsortierbar(con)),
+        **_bereich_inhalt(con, b),
+    )
+
+
+@router.post("/haushalt/bereiche")
+def bereich_anlegen(request: Request, w: dict = Depends(eingaben)):
+    """Ein üblicher Bereich zum Antippen oder ein eigener Name."""
+    try:
+        with request.app.state.db.schreiben() as con:
+            bid = h.bereich_anlegen(con, w.get("ueblich") or w.get("name", ""))
+    except EingabeFehler as f:
+        hinweis(request, str(f), "fehler")
+        return _zu("/haushalt?ansicht=bereiche")
+    return _zu(f"/haushalt/bereiche/{bid}")
+
+
+@router.post("/haushalt/einsortieren")
+def einsortieren(request: Request):
+    with request.app.state.db.schreiben() as con:
+        anzahl = h.einsortieren(con)
+    if anzahl:
+        hinweis(
+            request, "1 Aufgabe einsortiert." if anzahl == 1 else f"{anzahl} Aufgaben einsortiert."
+        )
+    return _zu("/haushalt?ansicht=bereiche")
+
+
+@router.get("/haushalt/bereiche/{bid}")
+def bereich(request: Request, bid: int):
+    with request.app.state.db.lesen() as con:
+        return _bereich_seite(request, con, _bereich(con, bid) if bid else _ohne_bereich())
+
+
+@router.post("/haushalt/bereiche/{bid}")
+def bereich_aendern(request: Request, bid: int, w: dict = Depends(eingaben)):
+    db = request.app.state.db
+    try:
+        with db.schreiben() as con:
+            h.bereich_aendern(con, _bereich(con, bid), w.get("name", ""), w.get("symbol", ""))
+    except EingabeFehler as f:
+        with db.lesen() as con:
+            return _bereich_seite(request, con, _bereich(con, bid), str(f), w)
+    hinweis(request, "Gespeichert.")
+    return _zu(f"/haushalt/bereiche/{bid}")
+
+
+@router.post("/haushalt/bereiche/{bid}/fuellen")
+def bereich_fuellen(request: Request, bid: int, w: dict = Depends(eingaben)):
+    db = request.app.state.db
+    try:
+        with db.schreiben() as con:
+            anzahl = h.fuellen(con, _bereich(con, bid), w, heute())
+    except EingabeFehler as f:
+        with db.lesen() as con:
+            return _bereich_seite(request, con, _bereich(con, bid), fuellen={**w, "f": str(f)})
+    hinweis(request, "1 Aufgabe angelegt." if anzahl == 1 else f"{anzahl} Aufgaben angelegt.")
+    return _zu(f"/haushalt/bereiche/{bid}")
+
+
+@router.post("/haushalt/bereiche/{bid}/stelle")
+def bereich_stelle(request: Request, bid: int, w: dict = Depends(eingaben)):
+    with request.app.state.db.schreiben() as con:
+        h.bereich_schieben(con, _bereich(con, bid), w.get("richtung") == "vor")
+    return _zu("/haushalt?ansicht=bereiche")
+
+
+@router.post("/haushalt/bereiche/{bid}/pause")
+def bereich_pause(request: Request, bid: int, w: dict = Depends(eingaben)):
+    tag = heute()
+    try:
+        with request.app.state.db.schreiben() as con:
+            b = _bereich(con, bid)
+            if "ende" in w:
+                h.bereich_fortsetzen(con, b, tag)
+            else:
+                h.bereich_pause(con, b, w.get("bis", ""), tag)
+    except EingabeFehler as f:
+        hinweis(request, str(f), "fehler")
+        return _zu(f"/haushalt/bereiche/{bid}")
+    hinweis(request, f"„{b.name}“ läuft weiter." if "ende" in w else f"„{b.name}“ macht Pause.")
+    return _zu(f"/haushalt/bereiche/{bid}")
+
+
+@router.post("/haushalt/bereiche/{bid}/entfernen")
+def bereich_entfernen(request: Request, bid: int):
+    with request.app.state.db.schreiben() as con:
+        b = _bereich(con, bid)
+        h.bereich_entfernen(con, bid)
+    hinweis(request, f"Der Bereich „{b.name}“ ist gelöscht. Seine Aufgaben sind noch da.")
+    return _zu("/haushalt?ansicht=bereiche")
+
+
 # --- Vorschläge --------------------------------------------------------------------------------
 
 
 def _vorschlaege(request, con, auto=None, anfang=False, werte=None, fehler=None):
     gruppen: dict[str, list[h.Vorschlag]] = {}
     for v in h.vorschlaege(con, auto):
-        gruppen.setdefault(v.gruppe, []).append(v)
+        if not (anfang and v.spaeter):  # die erste Auswahl bleibt kurz
+            gruppen.setdefault(v.gruppe, []).append(v)
     if werte is None:
         alle = [v for g in gruppen.values() for v in g]
         werte = {f"v-{v.kennung}": "1" for v in alle if v.vorgabe and anfang}
@@ -222,15 +454,24 @@ def uebernehmen(request: Request, geraet: int = 0, w: dict = Depends(eingaben)):
 # --- Eine Aufgabe ------------------------------------------------------------------------------
 
 
+def _wer(a: h.Aufgabe) -> str:
+    return f"{a.zustaendig}-{a.person_id}" if a.wer else "egal"
+
+
 def _aufgabe_seite(request, con, a: h.Aufgabe | None, werte=None, fehler=None, eintragen=None):
     if werte is None and a:
         werte = {
             "name": a.name,
-            "art": a.art,
+            "bereich": str(a.bereich_id or ""),
             "faellig": a.faellig.isoformat() if a.faellig else "",
             "anzahl": a.anzahl or 1,
-            "einheit": a.einheit,
-            "zustaendig": f"{a.zustaendig}-{a.person_id}" if a.wer else "egal",
+            "einheit": "" if a.wochentage else a.einheit,
+            "zustaendig": a.zustaendig if a.zustaendig == "beide" else _wer(a),
+            "monat_von": a.monate.split("-")[0],
+            "monat_bis": a.monate.split("-")[-1],
+            "punkte": a.punkte,
+            "aufwand": str(a.aufwand),
+            **{f"wt-{t}": "1" for t in a.wochentage},
             "zaehlt": "termin" if a.ab_termin else "erledigen",
             "vorlauf": str(a.vorlauf),
             "geraet": str(a.geraet_id or ""),
@@ -245,7 +486,12 @@ def _aufgabe_seite(request, con, a: h.Aufgabe | None, werte=None, fehler=None, e
         werte=werte,
         fehler=fehler,
         eintragen=eintragen,
-        arten=[(k, x[0]) for k, x in h.ARTEN.items()],
+        bereiche=[("", "ohne Bereich"), *((b.id, b.name) for b in h.bereiche(con))],
+        wochentage=tuple(enumerate(h.WOCHENTAGE)),
+        gewaehlte_tage=[i for i in range(7) if (werte or {}).get(f"wt-{i}")],
+        pause=h.pause(con),
+        monate=(("", "ganzes Jahr"), *enumerate(h.MONATE, 1)),
+        aufwand=tuple(h.AUFWAND.items()),
         einheiten=h.EINHEITEN,
         vorlauf=tuple(h.VORLAUF.items()),
         spaeter=SPAETER,
@@ -257,13 +503,14 @@ def _aufgabe_seite(request, con, a: h.Aufgabe | None, werte=None, fehler=None, e
 
 
 @router.get("/haushalt/neu")
-def neu(request: Request, geraet: int = 0):
+def neu(request: Request, geraet: int = 0, bereich: int = 0):
     with request.app.state.db.lesen() as con:
-        g = _geraet(con, geraet) if geraet else None
+        _geraet(con, geraet) if geraet else None
         werte = {
-            "art": "erinnerung" if not g else "auto" if g.art == "auto" else "wartung",
             "faellig": heute().isoformat(),
             "geraet": str(geraet or ""),
+            "bereich": str(bereich or ""),
+            "aufwand": "15",
         }
         return _aufgabe_seite(request, con, None, werte)
 
@@ -293,8 +540,10 @@ def _speichern(request: Request, aid: int | None, w: dict):
         with db.lesen() as con:
             return _aufgabe_seite(request, con, h.aufgabe(con, aid) if aid else None, w, str(f))
     hinweis(request, "Aufgabe gespeichert.")
-    gid = w.get("geraet", "")
-    return _zu(f"/haushalt/geraete/{gid}" if gid and not aid else "/haushalt")
+    gid, bid = w.get("geraet", ""), w.get("bereich", "")
+    if aid is None and (gid or bid):  # zurück dorthin, wo sie angelegt wurde
+        return _zu(f"/haushalt/geraete/{gid}" if gid else f"/haushalt/bereiche/{bid}")
+    return _zu("/haushalt")
 
 
 @router.post("/haushalt/aufgaben/{aid}/eintragen")

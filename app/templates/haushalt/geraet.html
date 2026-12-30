@@ -21,7 +21,7 @@
 <div class="stapel">
 <section class="karte" aria-labelledby="t-aufgaben">
   <h2 id="t-aufgaben">Was ansteht</h2>
-  {% if aufgaben %}<ul class="punkte">{% for a in aufgaben %}<li><span class="zeichen zeichen-{{ a.symbol }}">{{ symbol(a.symbol) }}</span><span class="text"><a href="/haushalt/aufgaben/{{ a.id }}">{{ a.name }}</a><span class="leise klein">{% if a.faellig %}{{ wann(a.faellig) }}, {{ a.rhythmus }}{% else %}erledigt{% endif %}</span></span></li>{% endfor %}</ul>
+  {% if aufgaben %}<ul class="punkte">{% for a in aufgaben %}<li><span class="zeichen zeichen-{{ a.symbol }}">{{ symbol(a.symbol) }}</span><span class="text"><a href="/haushalt/aufgaben/{{ a.id }}">{{ a.name }}</a><span class="leise klein">{% if a.faellig %}{{ wann(a.faellig) }}, {{ a.rhythmus }}{% elif a.offen %}ohne Termin{% else %}erledigt{% endif %}</span></span></li>{% endfor %}</ul>
   {% else %}<p class="leise">Noch nichts geplant.</p>{% endif %}
   <div class="knopfleiste abstand">{% if vorschlaege %}<a class="knopf{{ ' knopf-haupt' if not aufgaben }}" href="/haushalt/vorschlaege?geraet={{ g.id }}">Vorschläge ansehen</a>{% endif %}<a class="knopf" href="/haushalt/neu?geraet={{ g.id }}">{{ symbol("plus") }}{{ "Eigene Aufgabe" if auto else "Wartung eintragen" }}</a></div>
 </section>

@@ -74,7 +74,8 @@ def fuellen(c) -> None:
         w = {"name": "Filter", "art": "wartung", "faellig": tag.isoformat(), "geraet": "1"}
         aid = haushalt.aufgabe_speichern(con, None, w | {"einheit": "wochen"})
         con.execute(
-            "INSERT INTO haushalt_verlauf VALUES (1, ?, 2, '2026-01-01', '', ?, 2)",
+            "INSERT INTO haushalt_verlauf (id, aufgabe_id, person_id, tag, zeit, faellig,"
+            " person_vorher) VALUES (1, ?, 2, '2026-01-01', '', ?, 2)",
             (aid, tag.isoformat()),
         )
         f = {"art": "ausgabe", "name": "Strom", "betrag": "87,65", "rhythmus": "monatlich"}

@@ -1,22 +1,16 @@
 {% import "haushalt/makros.html" as f %}
-{% macro zeile(z) %}
-{% set a = z.a %}
-{% if z.eintrag %}<li class="aufgabe aufgabe-fertig"><span class="abhaken">{{ symbol("haken") }}</span><span class="text"><a href="/haushalt/aufgaben/{{ a.id }}">{{ a.name }}</a><span class="leise klein">erledigt{% if a.faellig %}, wieder {{ wann(a.faellig) }}{% endif %}</span></span>
-  <form method="post" action="/haushalt/verlauf/{{ z.eintrag }}/zurueck" hx-post="/haushalt/verlauf/{{ z.eintrag }}/zurueck" hx-target="#aufgaben" hx-swap="outerHTML"><button class="knopf" id="a{{ a.id }}" type="submit" aria-label="Rückgängig: {{ a.name }}">Rückgängig</button></form></li>
-{% else %}{% set ziel = "/haushalt/aufgaben/" ~ a.id %}<li class="aufgabe">
-  <form method="post" action="{{ ziel }}/erledigt?faellig={{ z.faellig }}" hx-post="{{ ziel }}/erledigt?faellig={{ z.faellig }}" hx-target="#aufgaben" hx-swap="outerHTML"><button class="abhaken" id="a{{ a.id }}" type="submit" aria-label="{{ a.name }} erledigt" title="Erledigt">{{ symbol("haken") }}</button></form>
-  <span class="text"><a href="{{ ziel }}">{{ a.name }}</a><span class="leise klein"><span{% if z.faellig < heute %} class="ueberfaellig"{% endif %}>{{ wann(z.faellig) }}</span>{% if a.geraet %}, {{ a.geraet }}{% endif %}{% if a.wer %}, {{ a.wer }}{% endif %}</span></span>
-  {% if z.faellig <= heute %}<details><summary>Später<span class="nur-sr">: {{ a.name }}</span></summary>
-    <form class="knopfleiste" method="post" action="{{ ziel }}/spaeter?faellig={{ z.faellig }}" hx-post="{{ ziel }}/spaeter?faellig={{ z.faellig }}" hx-target="#aufgaben" hx-swap="outerHTML">{{ f.spaeter_knoepfe(spaeter, z.faellig, heute) }}</form></details>{% endif %}</li>{% endif %}
-{% endmacro %}
+{% from "teile/haushalt_zeile.html" import zeile with context %}
 <div class="zwei" id="aufgaben">
   <div class="stapel">
   {% for name, liste in gruppen[:2] %}{% if liste or loop.first %}<section class="karte" aria-labelledby="t-g{{ loop.index }}"><h2 id="t-g{{ loop.index }}">{{ name }}</h2>
-    {% if liste %}<ul class="punkte">{% for z in liste %}{{ zeile(z) }}{% endfor %}</ul>{% else %}<p class="leise">Heute ist nichts mehr zu tun.</p>{% endif %}
+    {% if liste %}<ul class="punkte">{% for z in liste %}{{ zeile(z, "#aufgaben") }}{% endfor %}</ul>{% else %}<p class="leise">{{ "Für heute reicht es." if warten else "Heute ist nichts mehr zu tun." }}</p>{% endif %}
+    {% if loop.first and warten %}<details class="warten"><summary>Kann warten ({{ warten | length }})</summary>
+      <p class="leise klein">Mehr als ihr euch für einen Tag vorgenommen habt. Es rückt an den nächsten Tagen nach.</p>
+      <ul class="punkte">{% for z in warten %}{{ zeile(z, "#aufgaben") }}{% endfor %}</ul></details>{% endif %}
     {% if loop.first and liegen >= verteilen_ab %}<details class="verteilen"><summary>{{ liegen }} sind liegen geblieben</summary>
       <p class="leise">Verteilt alles Überfällige auf die nächsten sieben Tage, das Älteste zuerst. Niemand muss alles heute schaffen.</p>
       <form class="abstand" method="post" action="/haushalt/verteilen"><button class="knopf" type="submit">Auf sieben Tage verteilen</button></form></details>{% endif %}</section>{% endif %}
   {% endfor %}
   </div>
-  {% if gruppen[2][1] %}<div class="stapel"><section class="karte" aria-labelledby="t-g3"><h2 id="t-g3">{{ gruppen[2][0] }}</h2><ul class="punkte">{% for z in gruppen[2][1] %}{{ zeile(z) }}{% endfor %}</ul></section></div>{% endif %}
+  {% if gruppen[2][1] %}<div class="stapel"><section class="karte" aria-labelledby="t-g3"><h2 id="t-g3">{{ gruppen[2][0] }}</h2><ul class="punkte">{% for z in gruppen[2][1] %}{{ zeile(z, "#aufgaben") }}{% endfor %}</ul></section></div>{% endif %}
 </div>
