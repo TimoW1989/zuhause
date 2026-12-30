@@ -11,7 +11,7 @@ from fastapi.responses import RedirectResponse
 from starlette.background import BackgroundTasks
 from starlette.concurrency import run_in_threadpool
 
-from app import dokumente, lernauftrag, personen
+from app import dokumente, lernauftrag, personen, schutz
 from app import einstellungen as e
 from app.astro import TELESKOPE, Ort
 from app.bausteine import Baustein
@@ -288,9 +288,38 @@ def passwort_setzen(
 
 @router.get("/bereiche", dependencies=[Depends(verwalter)])
 def bereiche_seite(request: Request):
+    return _bereiche(request)
+
+
+def _bereiche(request: Request, status: int = 200, fehler: str = ""):
     with request.app.state.db.lesen() as con:
         aktive = e.aktive_bereiche(con, request.app.state.bereiche)
-    return _seite(request, "bereiche", bereiche=request.app.state.bereiche, aktive=aktive)
+        nachfrage = schutz.nachfrage(con)
+    return _seite(
+        request,
+        "bereiche",
+        status,
+        bereiche=request.app.state.bereiche,
+        aktive=aktive,
+        nachfrage=nachfrage,
+        fehler=fehler,
+    )
+
+
+@router.post("/finanzen-nachfrage")
+def finanzen_nachfrage(
+    request: Request,
+    an: bool = Form(False),
+    passwort: str = Form(""),
+    ich: Person = Depends(verwalter),
+):
+    # Abschalten nur mit Passwort, sonst wäre die Nachfrage an einem offenen Gerät wertlos
+    if not an and (fehler := schutz.aufschliessen(request, ich, passwort)):
+        return _bereiche(request, 422, fehler)
+    with request.app.state.db.schreiben() as con:
+        e.setzen(con, "finanzen_nachfrage", an)
+    hinweis(request, f"Die Passwortabfrage der Finanzen ist {'ein' if an else 'aus'}geschaltet.")
+    return _zur("bereiche")
 
 
 @router.post("/bereiche", dependencies=[Depends(verwalter)])

@@ -37,7 +37,7 @@ Weitere Startpläne sind Dateien in `app/lernplaene`.
 
 Am schnellsten geht es mit einem Kontoauszug als CSV: „Verträge → Aus Kontoauszug“ schlägt vor, was regelmäßig kommt und geht. Die Umsätze selbst werden nicht gespeichert.
 
-Nach 15 Minuten ohne Aktivität fragt der Bereich noch einmal nach dem eigenen Passwort (`app/schutz.py`). Startseite und Suche liegen davor und zeigen deshalb nur Namen und Tage, nie Beträge. In der Datenbank und ihren Sicherungen stehen die Beträge unverschlüsselt.
+Nach 15 Minuten ohne Aktivität fragt der Bereich noch einmal nach dem eigenen Passwort (`app/schutz.py`). Abschalten lässt sich das unter Einstellungen, Bereiche. Startseite und Suche liegen davor und zeigen deshalb nur Namen und Tage, nie Beträge. In der Datenbank und ihren Sicherungen stehen die Beträge unverschlüsselt.
 
 ## Dokumente
 

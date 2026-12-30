@@ -2,10 +2,12 @@
 
 Wann zuletzt etwas geschah, steht in der signierten Sitzung. Trifft die Sperre ein Formular, trägt
 die Nachfrage dessen Felder verdeckt weiter und schickt sie mit dem Passwort an dieselbe Adresse.
+Unter Einstellungen, Bereiche lässt sich die Nachfrage abschalten.
 """
 
 from __future__ import annotations
 
+import sqlite3
 import time
 from urllib.parse import quote
 
@@ -32,15 +34,22 @@ def aktiv(request: Request, p: Person = Depends(angemeldet)) -> Person:
     with state.db.lesen() as con:
         if "finanzen" not in einstellungen.aktive_bereiche(con, state.bereiche):
             raise HTTPException(404)
+        request.state.nachfrage = nachfrage(con)
     return p
 
 
+def nachfrage(con: sqlite3.Connection) -> bool:
+    return einstellungen.lesen(con, "finanzen_nachfrage", True) is not False
+
+
 def _offen(request: Request) -> bool:
+    if not request.state.nachfrage:
+        return True
     zuletzt = request.session.get("finanzen")
     return isinstance(zuletzt, int) and 0 <= time.time() - zuletzt < PAUSE_S
 
 
-def _aufschliessen(request: Request, p: Person, passwort: str) -> str:
+def aufschliessen(request: Request, p: Person, passwort: str) -> str:
     """Leer, wenn es geklappt hat, sonst die Meldung."""
     bremse = request.app.state.bremse
     if bremse.gesperrt(p.name):
@@ -72,7 +81,7 @@ def offen(
     passwort = next((w for k, w in formular if k == FELD), None)
     fehler = ""
     if isinstance(passwort, str) and not datei:
-        fehler = _aufschliessen(request, p, passwort)
+        fehler = aufschliessen(request, p, passwort)
         if not fehler:
             return p
     raise Gesperrt(felder, datei, fehler)
@@ -127,7 +136,7 @@ def entsperren(
     passwort: str = Form("", alias=FELD),
     p: Person = Depends(aktiv),
 ):
-    fehler = _aufschliessen(request, p, passwort)
+    fehler = aufschliessen(request, p, passwort)
     if fehler:
         return _seite(request, "/finanzen/entsperren", _ziel(weiter), fehler=fehler)
     return RedirectResponse(_ziel(weiter), status_code=303)

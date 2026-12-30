@@ -778,6 +778,21 @@ def test_nach_der_pause_wird_gefragt(f, pause):
     assert f.get("/").status_code == 200, "der Rest bleibt offen"
 
 
+def test_nachfrage_abschalten_und_wieder_an(f, pause):
+    ziel = "/einstellungen/finanzen-nachfrage"
+    falsch = f.post(ziel, data={"passwort": "falsch"})
+    assert falsch.status_code == 422 and "Das Passwort ist falsch." in falsch.text
+    assert f.post(ziel, data={"passwort": PASSWORT}).status_code == 303
+    pause()
+    for seite in SEITEN:
+        antwort = f.get(f"/finanzen{seite}")
+        assert antwort.status_code == 200, seite
+        assert "/finanzen/sperren" not in antwort.text
+    assert f.post(ziel, data={"an": "true"}).status_code == 303
+    pause()
+    assert f.get("/finanzen").status_code == 303
+
+
 def test_aktivitaet_verlaengert(f, monkeypatch):
     start = time.time()
     for minuten in (10, 20, 30):

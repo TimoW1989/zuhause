@@ -1,4 +1,5 @@
 {% extends "einstellungen/rahmen.html" %}
+{% import "teile/makros.html" as m %}
 {% block seite %}
 <form class="karte" method="post" action="/einstellungen/bereiche">
   <h2 id="t-b">Welche Bereiche möchtet ihr nutzen?</h2>
@@ -9,4 +10,17 @@
   </fieldset><br>
   <button class="knopf knopf-haupt" type="submit">{{ "Weiter" if einrichtung else "Speichern" }}</button>
 </form>
+{% if "finanzen" in aktive and not einrichtung %}
+<section class="karte" aria-labelledby="t-n">
+  <h2 id="t-n">Passwortabfrage der Finanzen</h2>
+  {{ m.fehlermeldung(fehler) }}
+  {% if nachfrage %}<p class="leise">Nach 15 Minuten Pause fragen die Finanzen noch einmal nach dem Passwort. Ohne Abfrage reicht die normale Anmeldung.</p><br>
+  <form method="post" action="/einstellungen/finanzen-nachfrage">
+    <div class="feld"><label for="n-passwort">Dein Passwort</label><input id="n-passwort" type="password" name="passwort" autocomplete="current-password" required></div>
+    <button class="knopf" type="submit">Abfrage ausschalten</button>
+  </form>
+  {% else %}<p class="leise">Ausgeschaltet. Wer angemeldet ist, sieht die Finanzen sofort.</p><br>
+  <form method="post" action="/einstellungen/finanzen-nachfrage"><input type="hidden" name="an" value="true"><button class="knopf" type="submit">Abfrage einschalten</button></form>{% endif %}
+</section>
+{% endif %}
 {% endblock %}

@@ -11,7 +11,7 @@ Eine Startseite für den Haushalt, nutzbar auf Handy, iPad und PC, auch als Star
 | Technik | FastAPI, Jinja2, htmx, SQLite, ein Docker-Container |
 | Zugriff | nur im Heimnetz, unterwegs per VPN, HTTPS ohne offene Ports |
 | Anmeldung | eigener Zugang je Person mit Passwort, Passkey folgt; auf eigenen Geräten bleibt man angemeldet |
-| Finanzen | fragen nach 15 Minuten Pause noch einmal nach |
+| Finanzen | fragen nach 15 Minuten Pause noch einmal nach, abschaltbar |
 | Nebenkosten | privater Baustein mit eigener Datenbank, läuft in derselben App mit derselben Anmeldung |
 | Leser der Nebenkosten | persönlicher Link ohne Passwort, nur lesen, kein Weg ins Dashboard |
 | Home Assistant | Drehscheibe für Energie, Müllabfuhr, Kalender, Einkaufsliste und Benachrichtigungen |
