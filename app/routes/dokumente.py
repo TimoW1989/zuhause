@@ -344,6 +344,7 @@ def _werte(e: d.Eintrag | None, regel: d.Regel | None, dok: Dok) -> dict:
     return {"bereich": "", "thema": "", "jahr": dok.datum.year, **vorschlag}
 
 
+PROJEKTE_OFFEN = 3  # gehört es zu keinem, stehen so viele gleich da, mehr klappen auf
 Ziele = list[tuple[str, list[tuple[str, str]]]]
 
 
@@ -370,6 +371,8 @@ def _weiter(request: Request, con, nr: int) -> tuple[Ziele, Ziele]:
     if "finanzen" in aktive:
         wege = [("Vertrag oder feste Ausgabe", f"/finanzen/vertraege/neu?dokument={nr}")]
         ziele.append(("Finanzen", wege))
+    if not any(p.startswith("Projekt ") for p, _ in ziele) and len(andere) <= PROJEKTE_OFFEN:
+        return andere + ziele, []
     return ziele, andere
 
 
