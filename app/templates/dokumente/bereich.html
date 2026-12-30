@@ -1,4 +1,5 @@
 {% extends "dokumente/rahmen.html" %}
+{% block breite %}schmal{% endblock %}
 {% block ueberschrift %}{{ name }}{% endblock %}
 {% block seite %}
 {% for jahr, liste in jahre.items() %}<details class="karte jahr"{% if loop.first %} open{% endif %}><summary><h2>{{ jahr }}</h2><span class="leise klein">{{ liste | length }} {{ "Dokument" if liste | length == 1 else "Dokumente" }}</span></summary>

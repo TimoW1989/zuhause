@@ -577,7 +577,12 @@ def lektion_fertig(request: Request, lid: int, urteil: str = Form(""), ich: int 
 
 @router.post("/lernen/lektion/{lid}/tutor")
 def tutor_fragen(
-    request: Request, lid: int, art: str = Form(""), text: str = Form(""), ich: int = Ich
+    request: Request,
+    lid: int,
+    art: str = Form(""),
+    text: str = Form(""),
+    schritt: str = Form(""),
+    ich: int = Ich,
 ):
     state = request.app.state
     with state.db.lesen() as con:
@@ -586,7 +591,8 @@ def tutor_fragen(
         lernauftrag.fragen(state, ich, x, None, art, text)
     except EingabeFehler as f:
         hinweis(request, str(f), "fehler")
-    return _zu(f"/lernen/lektion/{lid}#tutor")
+    wo = f"?schritt={schritt}" if schritt in SCHRITTE else ""
+    return _zu(f"/lernen/lektion/{lid}{wo}#tutor")
 
 
 @router.get("/teile/lernen/tutor/{lid}")

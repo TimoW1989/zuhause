@@ -1,4 +1,5 @@
 {% extends "dokumente/rahmen.html" %}
+{% block breite %}schmal{% endblock %}
 {% block ueberschrift %}Regel{% endblock %}
 {% block unter %}<p>{{ r.text }}: <strong>{{ bereiche[r.bereich][0] }}</strong>{% if r.thema %}, Steuer: {{ themen[r.thema] }}{% endif %}</p>{% endblock %}
 {% block seite %}

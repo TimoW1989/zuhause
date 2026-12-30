@@ -3,11 +3,12 @@
 {% block ueberschrift %}Lernen<span class="unterseite">: Karten</span>{% endblock %}
 {% block neben %}<a class="tippen" href="/lernen/karten/alle">Alle Karten</a>{% endblock %}
 {% block seite %}
-{% if z %}<section class="karte lernkarte" aria-labelledby="t-frage" id="abfrage">
+{% if z %}<div class="abfrage">
+<section class="karte lernkarte" aria-labelledby="t-frage" id="abfrage">
   <div class="kopfzeile"><span class="leise klein">Noch {{ s.offen }}{% if z.stabil is none %}, neue Karte{% endif %}{% if z.teil < 0 %}, andersherum{% endif %}{% if z.markiert %}, markiert{% endif %}</span><a class="leise klein" href="/lernen/themen/{{ z.thema }}">{{ z.thema_name }}</a></div>
   <h2 id="t-frage" class="vorderseite">{{ vorn }}</h2>
   <details class="antwort" id="antwort"><summary class="knopf knopf-haupt">Antwort zeigen</summary>
-    <div class="loesung">{{ hinten }}</div>
+    <div class="loesung"><div>{{ hinten }}</div></div>
     <form method="post" action="/lernen/stapel/{{ z.id }}/note"><input type="hidden" name="gesehen" value="{{ z.antworten }}">
       {% for n, name, wann in termine %}<button class="knopf" name="note" value="{{ n }}"><span>{{ name }}</span><span class="leise klein">{{ wann }}</span></button>{% endfor %}
     </form>
@@ -19,6 +20,7 @@
   <a class="knopf" href="/lernen/karte/{{ z.karte }}">Ändern</a>
 </div>
 <p class="leise klein nur-tastatur">Tasten: Leertaste zeigt die Antwort, 1 bis 4 bewertet, Z nimmt die letzte Antwort zurück.</p>
+</div>
 {% else %}<section class="karte{{ ' geschafft' if s.wiederholt }}"><h2 class="gross">{{ "Für heute geschafft" if s.wiederholt else "Heute ist keine Karte fällig" }}</h2>
   <p>{% if s.wiederholt %}{{ "Eine Karte" if s.wiederholt == 1 else s.wiederholt ~ " Karten" }} heute.{% elif not bestand.values() | sum %}Karten kommen dazu, sobald du eine Lektion abschließt oder selbst welche anlegst.{% endif %}{% if s.warten %} {{ s.warten }} weitere {{ "verteilt" if s.warten == 1 else "verteilen" }} sich auf die nächsten Tage.{% endif %}{% if s.neu_warten %} {{ s.neu_warten }} neue {{ "wartet" if s.neu_warten == 1 else "warten" }} auf morgen.{% endif %}</p>
   <div class="knopfleiste abstand"><a class="knopf knopf-haupt" href="/lernen">Zurück zu heute</a>{% if letzte %}<form method="post" action="/lernen/karten/zurueck" id="zurueck"><input type="hidden" name="antwort" value="{{ letzte.id }}"><button class="knopf" type="submit">Letzte Antwort zurücknehmen</button></form>{% endif %}</div></section>

@@ -10,7 +10,7 @@ h1, .punkte .text, .meldung, .wahl > span { overflow-wrap: anywhere; }
 .punkte > li:has(.text > a:first-child) { padding: 0.15rem 0; }
 .punkte .text > a:first-child + .klein { display: block; margin: -0.5rem 0 0.6rem; }
 
-.suchfeld { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; max-width: 40rem; }
+.suchfeld { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; }
 .stelle { display: block; margin-top: 0.2rem; color: var(--farbe-text-leise); font-size: 0.875rem; overflow-wrap: anywhere; }
 .stelle mark { padding: 0 0.2em; border-radius: 4px; background: var(--farbe-warnung-leise); color: var(--farbe-text); font-weight: 600; }
 

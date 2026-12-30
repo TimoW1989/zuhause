@@ -34,7 +34,7 @@
     </div>
   </header>
   {% endif %}
-  <main id="inhalt" tabindex="-1">
+  <main id="inhalt" class="{% block breite %}{% endblock %}" tabindex="-1">
     {% for h in hinweise %}<div class="meldung meldung-{{ h.art }}" role="{{ 'alert' if h.art == 'fehler' else 'status' }}">{{ h.text }}</div>
     {% endfor %}
     {% block inhalt %}{% endblock %}

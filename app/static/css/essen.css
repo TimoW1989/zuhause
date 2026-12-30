@@ -1,6 +1,9 @@
 /* Essen. Reiter, Haken, Textfelder und Listen kommen aus haushalt.css. */
 .zurueck { margin-bottom: -0.75rem; overflow-wrap: anywhere; }
-.haushalt-kopf h1 { min-width: 0; overflow-wrap: anywhere; }
+/* Der Knopf bleibt rechts neben dem Titel, auch wenn der über mehrere Zeilen geht */
+.haushalt-kopf { flex-wrap: nowrap; align-items: baseline; }
+.haushalt-kopf .knopf { flex: none; }
+.haushalt-kopf h1 { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
 .name { display: block; font-weight: 600; line-height: 1.25; }
 .tippziel { display: inline-flex; align-items: center; min-height: 2.75rem; }
 .gericht-bild { flex: none; width: 4rem; height: 4rem; border-radius: 10px; background: var(--farbe-flaeche-2); object-fit: cover; }
@@ -23,6 +26,17 @@
 .plantag-frei .text { color: var(--farbe-akzent); font-weight: 600; }
 .plantag-frei .leise { color: var(--farbe-text-leise); font-weight: 400; }
 .plantag-vorbei .gericht-bild { opacity: 0.6; }
+@media (min-width: 1024px) {
+  /* Ein Tag als Spalte: sieben nebeneinander, wo sie Platz haben, sonst vier und drei */
+  .wochenplan { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .plantag { flex-direction: column; align-items: stretch; gap: 0.625rem; min-height: 13rem; padding: 0.75rem; }
+  .plantag .datum { display: flex; align-items: baseline; justify-content: space-between; width: auto; }
+  .plantag .gericht-bild { width: 100%; height: 5.5rem; }
+  .plantag .text { flex: none; hyphens: auto; }
+  .plantag-heute { background: var(--farbe-akzent-leise); }
+  .plantag-heute .datum { color: var(--farbe-text); font-weight: 600; }
+}
+@media (min-width: 1180px) { .wochenplan { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 .knopfleiste:empty, .wochenwahl:empty { display: none; }
 
 /* Ein Tag, auch im Blatt von unten */
@@ -126,7 +140,7 @@ input[type="file"] { padding: 0.6rem 0.875rem; }
 .fotowahl > form + form { margin-top: 0.75rem; }
 .fotowahl .knopf, .kategoriewahl .knopf { position: relative; }
 .knopf:has(> .nur-sr:focus-visible) { outline: var(--fokus-breite) solid var(--farbe-akzent); outline-offset: 2px; }
-.einordnen { display: grid; gap: 1.25rem; max-width: 40rem; }
+.einordnen { display: grid; gap: 1.25rem; max-width: var(--lesebreite); }
 .einordnen .formular { max-width: none; }
 .einordnen h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .einordnen form > p { margin-bottom: 0.35rem; }

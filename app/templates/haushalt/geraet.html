@@ -1,4 +1,5 @@
 {% extends "haushalt/rahmen.html" %}
+{% block breite %}{{ "schmal" if not g or fehler }}{% endblock %}
 {% set auto = werte.art == "auto" %}
 {% set titel = g.name if g else "Neues Auto" if auto else "Neues Gerät" %}
 {% block titel %}{{ titel }}{% endblock %}

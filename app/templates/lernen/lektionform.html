@@ -1,4 +1,5 @@
 {% extends "lernen/rahmen.html" %}
+{% block breite %}schmal{% endblock %}
 {% block titel %}{{ "Lektion bearbeiten" if x else "Eigene Lektion" }}{% endblock %}
 {% block zurueck %}<a class="zurueck" href="{{ '/lernen/lektion/' ~ x.id if x else '/lernen/themen/' ~ t.id }}">{{ x.titel if x else t.name }}</a>{% endblock %}
 {% block ueberschrift %}{{ "Lektion bearbeiten" if x else "Eigene Lektion" }}{% endblock %}

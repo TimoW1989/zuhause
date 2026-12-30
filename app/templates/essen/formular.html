@@ -1,4 +1,5 @@
 {% extends "essen/rahmen.html" %}
+{% block breite %}schmal{% endblock %}
 {% block titel %}{{ "Rezept ändern" if r else "Neues Rezept" }}{% endblock %}
 {% block zurueck %}<p>{% if r %}<a class="zurueck" href="/essen/rezepte/{{ r.id }}">Zurück zu „{{ r.name }}“</a>{% elif x %}<a class="zurueck" href="/essen/holen/{{ x.id }}">Zurück</a>{% else %}<a class="zurueck" href="/essen/rezepte">Zurück zu allen Rezepten</a>{% endif %}</p>{% endblock %}
 {% block ueberschrift %}{{ "Rezept ändern" if r else "Neues Rezept" }}{% endblock %}

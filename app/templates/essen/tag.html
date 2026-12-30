@@ -1,4 +1,5 @@
 {% extends "essen/rahmen.html" %}
+{% block breite %}schmal{% endblock %}
 {% block titel %}{{ tagname(tag) }}{% endblock %}
 {% block zurueck %}<p><a class="zurueck" href="/essen?ab={{ tag }}">Zurück zur Woche</a></p>{% endblock %}
 {% block ueberschrift %}{{ tagname(tag) }}{% endblock %}

@@ -19,6 +19,8 @@ main {
   padding: 2rem;
 }
 main:focus { outline: 0; }
+/* Formulare und kurze Listen: Karten so breit, wie der Inhalt es braucht */
+.schmal > :is(.karte, .stapel, .meldung, form) { max-width: var(--lesebreite); }
 h1, h2, h3, p { margin: 0; }
 h1 { font-size: 2.125rem; font-weight: 600; line-height: 1.15; }
 h2 { font-size: 1.1875rem; font-weight: 600; }
@@ -141,6 +143,7 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .tag-zahl { font-size: 1.5rem; font-weight: 600; }
 .tag-termin { margin-top: 0.25rem; font-size: 0.9375rem; overflow-wrap: anywhere; hyphens: auto; }
 .zwei { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1.5rem; }
+.zwei.oben { align-items: start; }
 .stapel { display: grid; align-content: start; gap: 1.5rem; min-width: 0; }
 .punkte { margin: 0; padding: 0; list-style: none; }
 .punkte > li { display: flex; align-items: center; gap: 0.875rem; padding: 0.75rem 0; border-top: 1px solid var(--farbe-rahmen); }
@@ -173,7 +176,7 @@ h1, .meldung { overflow-wrap: anywhere; }
 .links .neu { padding-left: 1rem; border: 1.5px dashed var(--farbe-eingabe-rahmen); background: none; box-shadow: none; color: var(--farbe-text-leise); }
 
 /* Einstellungen */
-.mit-seiten { display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.mit-seiten { display: grid; grid-template-columns: 14rem minmax(0, var(--lesebreite)); gap: 1.5rem; align-items: start; }
 .seiten ul, .schritte { display: grid; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
 .seiten a { display: flex; align-items: center; min-height: 2.75rem; padding: 0 0.875rem; border-radius: 10px; color: var(--farbe-text-leise); font-weight: 500; text-decoration: none; }
 .seiten a:hover { background: var(--farbe-flaeche-2); }
@@ -283,7 +286,7 @@ progress::-moz-progress-bar { background: var(--farbe-balken); }
 /* Suche */
 .gruss { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .nur-symbol { flex: none; min-width: 2.75rem; padding: 0; justify-content: center; }
-.suchfeld { display: flex; gap: 0.75rem; }
+.suchfeld { display: flex; gap: 0.75rem; max-width: var(--lesebreite); }
 .suchfeld input { flex: 1; min-width: 0; }
 
 /* Blatt von unten, siehe menue.js. Die Reiter oben fallen dann weg, die Überschrift nennt die Seite. */

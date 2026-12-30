@@ -1,4 +1,5 @@
 {% extends "lernen/rahmen.html" %}
+{% block breite %}schmal{% endblock %}
 {% block titel %}{{ s.projekt.titel }}{% endblock %}
 {% block zurueck %}<a class="zurueck" href="/lernen/themen/{{ s.thema }}#s-projekt-{{ s.id }}">{{ s.thema_name }}</a>{% endblock %}
 {% block ueberschrift %}{{ s.projekt.titel }}{% endblock %}

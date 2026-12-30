@@ -1,4 +1,5 @@
 {% extends "lernen/rahmen.html" %}
+{% block breite %}schmal{% endblock %}
 {% block titel %}{{ "Karte ändern" if k else "Neue Karte" }}{% endblock %}
 {% block zurueck %}{% if k %}<a class="zurueck" href="{{ '/lernen/lektion/' ~ k.lektion ~ '?schritt=karten' if k.lektion else '/lernen/karten' }}">{{ "Zur Lektion" if k.lektion else "Karten" }}</a>{% else %}<a class="zurueck" href="{{ '/lernen/lektion/' ~ x.id ~ '?schritt=karten' if x else '/lernen/themen/' ~ t.id }}">{{ x.titel if x else t.name }}</a>{% endif %}{% endblock %}
 {% block ueberschrift %}{{ "Karte ändern" if k else "Neue Karte" }}{% endblock %}

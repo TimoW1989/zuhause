@@ -7,7 +7,7 @@
 <label class="wahl"><input type="checkbox" name="original" value="1"{% if w.original %} checked{% endif %}><span>Mengen lassen, wie sie im Rezept stehen<br><span class="leise klein">Sinnvoll beim Backen. Sonst rechnet das Dashboard auf zwei Portionen um.</span></span></label>{% endmacro %}
 {% block seite %}
 {% if ohne %}<p class="leise">{{ "Ein Rezept hat" if ohne == 1 else ohne ~ " Rezepte haben" }} noch keine Kategorie. <a href="/essen/einordnen">Jetzt einordnen</a></p>{% endif %}
-<div class="zwei">
+<div class="zwei oben">
 <section class="karte" aria-label="Alle Kategorien"><ul class="punkte kategorieliste">{% for k in kategorien %}{% set hier = fehler and bei == k.id %}<li class="umbruch" id="k-{{ k.id }}">
   <span class="text"><a class="name" href="/essen/rezepte?kategorie={{ k.id }}">{{ k.name }}</a><span class="leise klein">{{ "ein Rezept" if anzahl[k.id] == 1 else (anzahl[k.id] or "keine") ~ " Rezepte" }}{% if not k.woche %}, nicht im Wochenplan{% endif %}</span></span>
   <form class="schieben" method="post" action="/essen/kategorien/{{ k.id }}/stelle">{% if not loop.first %}<button class="rund" type="submit" name="richtung" value="vor" aria-label="{{ k.name }} nach oben">↑</button>{% endif %}{% if not loop.last %}<button class="rund" type="submit" name="richtung" value="zurueck" aria-label="{{ k.name }} nach unten">↓</button>{% endif %}</form>
