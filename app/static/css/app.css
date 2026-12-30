@@ -380,3 +380,6 @@ progress::-moz-progress-bar { background: var(--farbe-balken); }
   :root .punkte > li, :root .kopfzeile { flex-wrap: wrap; }
   :root .punkte .text { flex-basis: 6rem; }
 }
+
+/* Zwei Formulare in einer Karte: Die nächste Beschriftung klebt sonst am Knopf */
+.karte > .formular + .formular { margin-top: 1.5rem; }

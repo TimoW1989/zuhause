@@ -1119,10 +1119,11 @@ ZU_BREIT = """breite => {
   const eng = [...document.querySelectorAll('.knopf, .zuhause-punkte a, .tag, .naechte li, .marke')]
     .filter(e => e.offsetParent && !e.closest('.leiste') && e.scrollWidth > e.clientWidth + 2)
     .slice(0, 4).map(e => name(e) + ': ' + e.textContent.trim().slice(0, 30));
-  // Ein Buchstabe je Zeile passt zwar, lesen kann es niemand
+  // Ein Buchstabe je Zeile passt zwar, ist aber unlesbar. Ein kurzes Wort ist nur kurz
   const schmal = [...document.querySelectorAll('.text')]
     .filter(e => e.offsetParent && e.textContent.trim())
     .filter(e => e.clientWidth && e.clientWidth < 3 * parseFloat(getComputedStyle(e).fontSize))
+    .filter(e => e.clientHeight > 2 * parseFloat(getComputedStyle(e).fontSize))
     .slice(0, 4).map(e => 'schmal ' + e.textContent.trim().slice(0, 30));
   const leiste = [...document.querySelectorAll('.zuhause-punkte a')].filter(e => e.offsetParent)
     .filter(e => e.getBoundingClientRect().right > breite).map(e => e.textContent.trim());
