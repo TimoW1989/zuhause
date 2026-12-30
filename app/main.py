@@ -29,6 +29,7 @@ MB = 1024 * 1024
 # Anmeldung ein, ohne Grenze liefe der Speicher voll.
 ANFRAGE_MAX = {"/finanzen/import": 10 * MB, "/dokumente/hochladen": 100 * MB}
 ANFRAGE_MAX["/essen/holen/foto"] = 13 * MB
+ANFRAGE_MAX["/essen/foto/"] = 26 * MB
 KOPFZEILEN = {
     "Content-Security-Policy": (
         "default-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; "
@@ -154,6 +155,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
         dokumente,
         einstellungen,
         essen,
+        essen_sammlung,
         finanzen,
         haushalt,
         investition,
@@ -169,6 +171,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
         start,
         haushalt,
         essen,
+        essen_sammlung,
         finanzen,
         dokumente,
         investition,  # vor den Projekten, sonst hielten sie „plan“ für eine Nummer

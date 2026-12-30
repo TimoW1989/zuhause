@@ -4,24 +4,25 @@ from __future__ import annotations
 
 import secrets
 from datetime import date, timedelta
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
 
-from app import einstellungen, essen, rezeptauftrag
+from app import einstellungen, essen, essen_kategorien, rezeptauftrag, rezeptpdf
 from app import zutaten as zt
 from app.dienste import homeassistant
 from app.dienste.abruf import DienstFehler
 from app.einstellungen import EingabeFehler
-from app.rezeptseite import PORTIONEN_MAX
 from app.routes import haushalt
 from app.routes.start import MONATE, WOCHENTAGE
 from app.web import angemeldet, heute, hinweis, render
 
 FELD_MAX = 200_000
 ZURUECK_TAGE, VORAUS_TAGE = 35, 366
+SEITE = 40  # so viele Rezepte zeigt die Liste auf einmal
 SOFORT = 4  # so viele Vorschläge stehen gleich da
+OHNE = "ohne"  # statt der Nummer einer Kategorie
 FILTER = {
     "": "Alle",
     "kurz": f"Bis {essen.KURZ_MINUTEN} Minuten",
@@ -99,10 +100,14 @@ def _zur_woche(montag: date, seite: str = "/essen") -> str:
     return seite if montag == essen.montag(heute()) else f"{seite}?ab={montag}"
 
 
-def _portionen(roh: str, vorgabe: int = essen.NORMAL) -> int:
-    if roh.isascii() and roh.isdigit() and len(roh) < 5:
-        return min(max(int(roh), 1), PORTIONEN_MAX)
-    return vorgabe
+def _zahl(roh: str) -> int | None:
+    return int(roh) if roh.isascii() and roh.isdigit() and len(roh) < 5 else None
+
+
+def _nummer(roh: str) -> int:
+    if not (roh.isascii() and roh.isdigit() and len(roh) < 19):
+        raise HTTPException(422)
+    return int(roh)
 
 
 def _rezept(con, rid: int) -> essen.Rezept:
@@ -120,6 +125,7 @@ def woche(request: Request, ab: str = ""):
     diese = essen.montag(jetzt)
     with request.app.state.db.lesen() as con:
         plan = essen.plan(con, montag, montag + timedelta(days=6), jetzt)
+        dazu = essen.dazu(con, montag, montag + timedelta(days=6), jetzt)
         artikel = [z for z in essen.einkauf(con, montag, jetzt) if z.an and not z.fertig]
         leer = not con.execute("SELECT 1 FROM essen_rezept LIMIT 1").fetchone()
     abstand = (montag - diese).days // 7
@@ -131,11 +137,12 @@ def woche(request: Request, ab: str = ""):
             abstand, f"Essen ab {montag.day}. {MONATE[montag.month - 1]}"
         ),
         tage=[
-            {"tag": t, "kurz": essen.TAGE[t.weekday()], "g": plan.get(t)}
+            {"tag": t, "kurz": essen.TAGE[t.weekday()], "g": plan.get(t), "dazu": dazu.get(t, [])}
             for t in (montag + timedelta(days=i) for i in range(7))
         ],
         artikel=len(artikel),
-        geplant=any(g.rezept and t >= jetzt for t, g in plan.items()),
+        geplant=any(g.rezept and t >= jetzt for t, g in plan.items())
+        or any(t >= jetzt for t in dazu),
         leer=leer,
         davor=montag - timedelta(days=7) if abstand > -ZURUECK_TAGE // 7 + 1 else None,
         danach=montag + timedelta(days=7) if abstand < 8 else None,
@@ -147,8 +154,14 @@ def woche(request: Request, ab: str = ""):
 def _tag_inhalt(request: Request, tag: date, fehler: str = "") -> dict:
     with request.app.state.db.lesen() as con:
         g = essen.gericht(con, tag, heute())
-        frei = essen.vorschlaege(con, tag, heute())
+        dazu = essen.dazu(con, tag, tag, heute()).get(tag, [])
+        alle = essen.vorschlaege(con, tag, heute())
+    frei = [r for r in alle if r.fuer_die_woche]
+    schon = {x.rezept.id for x in dazu}
+    andere = [r for r in alle if not r.fuer_die_woche and r.id not in schon]
     return {
+        "dazu": dazu,
+        "andere": sorted(andere, key=lambda r: r.name.casefold()),
         "tag": tag,
         "gericht": g,
         "sofort": frei[:SOFORT],
@@ -170,17 +183,22 @@ def tag_teil(request: Request, tag: str):
 
 @router.post("/essen/tag/{tag}")
 def tag_planen(request: Request, tag: str, w: dict = Depends(eingaben)):
-    """Ein Rezept, ein eigener Eintrag, andere Portionen oder wieder frei."""
-    t = _tag(tag)
-    rezept, zahl = w.get("rezept", ""), _portionen(w.get("portionen", ""))
+    """Ein Rezept, ein eigener Eintrag, eine andere Menge oder wieder frei. Mit `dazu` kommt das
+    Rezept neben das Gericht des Tages."""
+    t, rezept = _tag(tag), w.get("rezept", "")
     try:
         with request.app.state.db.schreiben() as con:
             if "leer" in w:
                 essen.leeren(con, t)
             elif rezept:
-                if not (rezept.isascii() and rezept.isdigit() and len(rezept) < 19):
-                    raise HTTPException(422)
-                essen.planen(con, t, _rezept(con, int(rezept)).id, zahl)
+                r = _rezept(con, _nummer(rezept))
+                menge = r.begrenzt(_zahl(w.get("portionen", "")))
+                if w.get("dazu") == "1":
+                    essen.dazu_planen(con, t, r.id, menge)
+                else:
+                    essen.planen(con, t, r.id, menge)
+            elif w.get("dazu_leer"):
+                essen.dazu_leeren(con, t, _nummer(w["dazu_leer"]))
             else:
                 essen.planen(con, t, text=w.get("text", ""))
     except EingabeFehler as f:
@@ -193,48 +211,103 @@ def kachel(request: Request):
     tag = heute()
     with request.app.state.db.lesen() as con:
         plan = essen.plan(con, tag, tag + timedelta(days=1), tag)
+        dazu = essen.dazu(con, tag, tag, tag).get(tag, [])
         leer = not con.execute("SELECT 1 FROM essen_rezept LIMIT 1").fetchone()
     morgen = plan.get(tag + timedelta(days=1))
-    return _teil(request, "essen", g=plan.get(tag), morgen=morgen, leer=leer)
+    return _teil(request, "essen", g=plan.get(tag), dazu=dazu, morgen=morgen, leer=leer)
 
 
 # --- Rezepte -----------------------------------------------------------------------------------
 
 
 @router.get("/essen/rezepte")
-def rezepte(request: Request, q: str = "", filter: str = ""):
-    text, wahl = " ".join(q.split())[:100], filter if filter in FILTER else ""
-    with request.app.state.db.lesen() as con:
-        alle = essen.rezepte(con, heute())
+def rezepte(request: Request, q: str = "", filter: str = "", kategorie: str = "", bis: str = ""):
+    a = auswahl(request, q, filter, kategorie)
+    anzahl = max(_zahl(bis) or SEITE, SEITE)
     return _seite(
         request,
         "rezepte",
-        q=text,
-        wahl=wahl,
         filter=FILTER,
-        rezepte=essen.filtern(alle, heute(), wahl, text),
-        leer=not alle,
+        zeigen=a["rezepte"][:anzahl],
+        weitere=len(a["rezepte"]) - anzahl,
+        bis=anzahl + SEITE,
+        **a,
     )
+
+
+def auswahl(request: Request, q: str, filter: str, kategorie: str) -> dict:
+    """Suche, Filter und Kategorie zusammen, auch für das Rezeptheft. Die Anzahl je Kategorie
+    zählt, was nach Suche und Filter übrig ist."""
+    text, wahl = " ".join(q.split())[:100], filter if filter in FILTER else ""
+    with request.app.state.db.lesen() as con:
+        alle = essen.rezepte(con, heute())
+        kategorien = essen_kategorien.alle(con)
+    benutzt = {k.id for r in alle for k in r.kategorien}
+    passend = essen.filtern(alle, heute(), wahl, text)
+    ids = {str(k.id) for k in kategorien} | {OHNE}
+    kat = kategorie if kategorie in ids else ""
+
+    def drin(r: essen.Rezept, k: str) -> bool:
+        return not r.kategorien if k == OHNE else k in {str(x.id) for x in r.kategorien}
+
+    def adresse(pfad: str = "/essen/rezepte", **anders) -> str:
+        werte = {"kategorie": kat, "filter": wahl, "q": text, **anders}
+        teile = urlencode({k: w for k, w in werte.items() if w})
+        return f"{pfad}?{teile}" if teile else pfad
+
+    reihe = [(str(k.id), k.name) for k in kategorien if k.id in benutzt or str(k.id) == kat]
+    if any(not r.kategorien for r in alle) or kat == OHNE:
+        reihe.append((OHNE, "Ohne Kategorie"))
+    return {
+        "q": text,
+        "wahl": wahl,
+        "kat": kat,
+        "kat_name": dict(reihe).get(kat, ""),
+        "kategorien": [("", "Alle", len(passend))]
+        + [(k, n, sum(drin(r, k) for r in passend)) for k, n in reihe],
+        "rezepte": [r for r in passend if drin(r, kat)] if kat else passend,
+        "ohne_kategorie": sum(not r.kategorien for r in alle),
+        "leer": not alle,
+        "adresse": adresse,
+    }
 
 
 def _formular(request: Request, r=None, x=None, werte=None, fehler: str = ""):
     """Neu, ändern oder einen geholten Entwurf (`x`) von Hand fertig machen."""
+    with request.app.state.db.lesen() as con:
+        kategorien = essen_kategorien.alle(con)
     if werte is None and r:
         werte = {**vars(r), "vegetarisch": "1" if r.vegetarisch else ""}
+        werte |= {f"k-{k.id}": "1" for k in r.kategorien}
     elif werte is None and x:
         f = x.fund
         werte = {"link": x.link, "portionen": "" if f else essen.NORMAL}
         if f:
             werte |= {
                 "name": f.name,
-                "portionen": f.portionen or "",
                 "minuten": f.minuten,
                 "zutaten": "\n".join(f.zutaten),
                 "anleitung": "\n".join(f.schritte),
                 "vegetarisch": "1" if f.vegetarisch else "",
+                **_menge_vorschlag(f),
+                **{f"k-{k.id}": "1" for k in _kategorie_vorschlag(f, kategorien)},
             }
     werte = {"portionen": essen.NORMAL} if werte is None else werte
-    return _seite(request, "formular", 422 if fehler else 200, r=r, x=x, werte=werte, fehler=fehler)
+    status = 422 if fehler else 200
+    mehr = {"kategorien": kategorien, "werte": werte, "fehler": fehler}
+    return _seite(request, "formular", status, r=r, x=x, **mehr)
+
+
+def _menge_vorschlag(f) -> dict:
+    """Portionen oder „1 Blech“, wie es dort steht."""
+    if f.portionen:
+        return {"portionen": f.portionen, "einheit": ""}
+    zahl, einheit = essen.menge_lesen(f.portionen_text) or ("", "")
+    return {"portionen": zahl, "einheit": einheit}
+
+
+def _kategorie_vorschlag(f, kategorien) -> list[essen_kategorien.Kategorie]:
+    return essen_kategorien.vorschlagen(f.name, kategorien, f.gattung, f.stichworte)
 
 
 def _entwurf(con, roh: str) -> rezeptauftrag.Import | None:
@@ -243,9 +316,10 @@ def _entwurf(con, roh: str) -> rezeptauftrag.Import | None:
     return rezeptauftrag.holen(con, int(roh))
 
 
-def _speichern(request: Request, con, werte: dict, x: rezeptauftrag.Import | None) -> int:
+def _speichern(con, werte: dict, w: dict, x: rezeptauftrag.Import | None) -> int:
     """Legt das Rezept an, nimmt das Bild des Entwurfs mit und räumt den Entwurf weg."""
     rid = essen.speichern(con, None, werte)
+    essen_kategorien.zuordnen(con, rid, essen_kategorien.aus_formular(w))
     if x:
         if b := rezeptauftrag.bild(con, x.id):
             essen.bild_setzen(con, rid, secrets.token_hex(4), *b)
@@ -268,7 +342,7 @@ def anlegen(request: Request, w: dict = Depends(eingaben)):
             rid = None
         else:
             try:
-                rid = _speichern(request, con, essen.pruefen(w), x)
+                rid = _speichern(con, essen.pruefen(w), w, x)
             except EingabeFehler as f:
                 rid, fehler = None, str(f)
     if fehler:
@@ -283,8 +357,12 @@ def anlegen(request: Request, w: dict = Depends(eingaben)):
 def rezept(request: Request, rid: int, p: str = ""):
     with request.app.state.db.lesen() as con:
         r = _rezept(con, rid)
-    p = _portionen(p)
-    return _seite(request, "rezept", r=r, p=p, zutaten=r.fuer(p), hoechstens=PORTIONEN_MAX)
+    p = r.begrenzt(_zahl(p))
+    weniger, mehr = (p - 1) // r.schritt * r.schritt, (p // r.schritt + 1) * r.schritt
+    datei = rezeptpdf.dateiname(r.name)
+    return _seite(
+        request, "rezept", r=r, p=p, zutaten=r.fuer(p), weniger=weniger, mehr=mehr, datei=datei
+    )
 
 
 @router.get("/essen/rezepte/{rid}/bearbeiten")
@@ -300,6 +378,7 @@ def aendern(request: Request, rid: int, w: dict = Depends(eingaben)):
         r = _rezept(con, rid)
         try:
             essen.speichern(con, rid, essen.pruefen(w))
+            essen_kategorien.zuordnen(con, rid, essen_kategorien.aus_formular(w))
             if w.get("ohne_bild") == "1":
                 essen.bild_entfernen(con, rid)
         except EingabeFehler as f:
@@ -335,15 +414,20 @@ def _planen(request: Request, rid: int, p: str) -> dict:
     ende = essen.montag(jetzt) + timedelta(days=13)
     with request.app.state.db.lesen() as con:
         r, plan = _rezept(con, rid), essen.plan(con, jetzt, ende, jetzt)
+        dazu = essen.dazu(con, jetzt, ende, jetzt)
     tage = [jetzt + timedelta(days=i) for i in range((ende - jetzt).days + 1)]
-    return {"r": r, "p": _portionen(p), "tage": [(t, plan.get(t)) for t in tage]}
+    return {
+        "r": r,
+        "p": r.begrenzt(_zahl(p)),
+        "tage": [(t, plan.get(t), dazu.get(t, [])) for t in tage],
+    }
 
 
 @router.get("/essen/rezepte/{rid}/kochen")
 def kochen(request: Request, rid: int, p: str = ""):
     with request.app.state.db.lesen() as con:
         r = _rezept(con, rid)
-    p = _portionen(p)
+    p = r.begrenzt(_zahl(p))
     zutaten, schritte, titel = r.fuer(p), [], ""
     for s in r.schritte:
         if s.endswith(":") and len(s) < 80:  # Überschrift für die folgenden Schritte
@@ -440,14 +524,19 @@ def _entwurf_inhalt(request: Request, iid: int, fehler: str = "") -> dict:
         if x is None:
             raise HTTPException(404, "Diesen Entwurf gibt es nicht mehr.")
         verbunden, uebrig = rezeptauftrag.moeglich(con, state.settings.secret_key)
+        kategorien = essen_kategorien.alle(con)
     ctx = {"x": x, "modell": verbunden, "uebrig": uebrig, "meldung": fehler}
     if f := x.fund:
-        p = essen.NORMAL if f.portionen else 0
+        passend = _kategorie_vorschlag(f, kategorien)
+        original = any(k.original for k in passend)  # Gebackenes bleibt, wie es dort steht
+        p = 0 if not f.portionen else f.portionen if original else essen.NORMAL
         faktor = p / f.portionen if f.portionen else 1
         gelesen = [zt.lesen(z) for z in f.zutaten]
         ctx |= {
             "fund": f,
             "p": p,
+            "kategorien": kategorien,
+            "werte": {f"k-{k.id}": "1" for k in passend} | _menge_vorschlag(f),
             "zutaten": [(z.mal(faktor), z) for z in gelesen],
             "befund": rezeptauftrag.vergleichen(f, x.text) if x.modell and x.text else None,
         }
@@ -483,6 +572,7 @@ def entwurf_speichern(request: Request, iid: int, w: dict = Depends(eingaben)):
             felder = {
                 "name": f.name,
                 "portionen": str(f.portionen or w.get("portionen", "")),
+                "einheit": "" if f.portionen else w.get("einheit", ""),
                 "minuten": str(f.minuten or ""),
                 "vegetarisch": w.get("vegetarisch", ""),
                 "zutaten": "\n".join(f.zutaten),
@@ -490,7 +580,7 @@ def entwurf_speichern(request: Request, iid: int, w: dict = Depends(eingaben)):
                 "link": x.link,
             }
             try:
-                rid = _speichern(request, con, essen.pruefen(felder), x)
+                rid = _speichern(con, essen.pruefen(felder), w, x)
             except EingabeFehler as e:
                 fehler = str(e)
     if fehler:

@@ -1,5 +1,5 @@
 {% extends "essen/rahmen.html" %}
-{% macro zahl(ziel, zeichen, name, kennung) %}{% if 1 <= ziel <= hoechstens %}<a class="rund" id="{{ kennung }}" href="/essen/rezepte/{{ r.id }}?p={{ ziel }}" hx-get="/essen/rezepte/{{ r.id }}?p={{ ziel }}" hx-select="#gericht" hx-target="#gericht" hx-swap="outerHTML" hx-replace-url="true" aria-label="{{ name }}">{{ zeichen }}</a>{% else %}<span class="rund aus" aria-hidden="true">{{ zeichen }}</span>{% endif %}{% endmacro %}
+{% macro zahl(ziel, zeichen, name, kennung) %}{% if 1 <= ziel <= r.hoechstens %}<a class="rund" id="{{ kennung }}" href="/essen/rezepte/{{ r.id }}?p={{ ziel }}" hx-get="/essen/rezepte/{{ r.id }}?p={{ ziel }}" hx-select="#gericht" hx-target="#gericht" hx-swap="outerHTML" hx-replace-url="true" aria-label="{{ name }}">{{ zeichen }}</a>{% else %}<span class="rund aus" aria-hidden="true">{{ zeichen }}</span>{% endif %}{% endmacro %}
 {% block titel %}{{ r.name }}{% endblock %}
 {% block zurueck %}<p><a class="zurueck" href="/essen/rezepte">Zurück zu allen Rezepten</a></p>{% endblock %}
 {% block ueberschrift %}{{ r.name }}{% endblock %}
@@ -7,19 +7,32 @@
 {% block reiter %}{% endblock %}
 {% block seite %}
 <p class="leise">{% if r.minuten %}{{ g.minuten(r.minuten) }} · {% endif %}{% if r.vegetarisch %}vegetarisch · {% endif %}zuletzt: {{ zuletzt(r.zuletzt) }}{% if r.link %} · <a class="tippziel" href="{{ r.link }}" rel="noreferrer noopener" target="_blank">{{ quelle(r.link) }}</a>{% endif %}</p>
+<ul class="filter" aria-label="Kategorien">{% for k in r.kategorien %}<li><a class="knopf" href="/essen/rezepte?kategorie={{ k.id }}">{{ k.name }}</a></li>{% endfor %}<li><a class="{{ 'zurueck' if r.kategorien else 'knopf' }}" href="/essen/einordnen?ab={{ r.id }}&amp;einzeln=1">{{ "Kategorien ändern" if r.kategorien else "In eine Kategorie einordnen" }}</a></li></ul>
 <div id="gericht" class="gericht">
   <section class="karte" aria-labelledby="t-zutaten">
-    <div class="kopfzeile zutaten-kopf"><h2 id="t-zutaten">Zutaten</h2><div class="portionen" role="group" aria-label="Portionen">{{ zahl(p - 1, "−", "Weniger Portionen", "weniger") }}<b aria-live="polite">{{ g.portionen(p) }}</b>{{ zahl(p + 1, symbol("plus"), "Mehr Portionen", "mehr") }}</div></div>
+    <div class="kopfzeile zutaten-kopf"><h2 id="t-zutaten">Zutaten</h2><div class="portionen" role="group" aria-label="Menge">{{ zahl(weniger, "−", "Kleinere Menge" if r.einheit else "Weniger Portionen", "weniger") }}<b aria-live="polite">{{ r.menge(p) }}</b>{{ zahl(mehr, symbol("plus"), "Größere Menge" if r.einheit else "Mehr Portionen", "mehr") }}</div></div>
     {{ g.zutaten(zutaten) }}
-    {% if p != r.portionen %}<p class="leise klein abstand">Umgerechnet. Im Rezept: {{ g.portionen(r.portionen) }}.</p>{% endif %}
+    {% if p != r.portionen %}<p class="leise klein abstand">Umgerechnet. Im Rezept: {{ r.menge() }}.</p>{% endif %}
   </section>
   <div class="stapel">
     {% if r.bild %}<img class="rezeptbild" src="/essen/rezepte/{{ r.id }}/bild?v={{ r.bild }}" alt="">{% endif %}
+    <details class="fotowahl"{% if not r.bild %} open{% endif %}><summary>{{ "Foto ändern" if r.bild else "Foto hinzufügen" }}</summary>
+      <form class="knopfleiste" method="post" action="/essen/foto/{{ r.id }}" enctype="multipart/form-data" data-foto>
+        <label class="knopf nur-touch">{{ symbol("foto") }}Aufnehmen<input class="nur-sr" name="foto" type="file" accept="image/*" capture="environment"></label>
+        <label class="knopf">Foto auswählen<input class="nur-sr" name="foto" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <noscript><button class="knopf" type="submit">Hochladen</button></noscript></form>
+      {% if r.bild %}<form method="post" action="/essen/rezepte/{{ r.id }}/bild/entfernen"><button class="knopf" type="submit">Foto entfernen</button></form>{% endif %}
+      <p class="leise klein" aria-live="polite" data-stand></p></details>
     <section class="karte" aria-labelledby="t-schritte"><h2 id="t-schritte">Zubereitung</h2>
       {% if r.anleitung %}<ol class="anleitung">{% for s in r.schritte %}{% if s.endswith(":") %}<li class="zwischen">{{ s[:-1] }}</li>{% else %}<li>{{ s }}</li>{% endif %}{% endfor %}</ol>
       {% else %}<p class="leise">Hier steht noch keine Zubereitung. <a href="/essen/rezepte/{{ r.id }}/bearbeiten">Eintragen</a></p>{% endif %}
     </section>
     <div class="knopfleiste">{% if r.anleitung %}<a class="knopf knopf-haupt" href="/essen/rezepte/{{ r.id }}/kochen?p={{ p }}">{{ symbol("topf") }}Kochen</a>{% endif %}<a class="knopf" href="/essen/rezepte/{{ r.id }}/planen?p={{ p }}" data-blatt="/teile/essen/rezepte/{{ r.id }}/planen?p={{ p }}" data-name="Wann gibt es das?">{{ symbol("kalender") }}In den Plan</a></div>
+    <section class="karte" aria-labelledby="t-weitergeben" data-weitergeben><h2 id="t-weitergeben">Weitergeben</h2>
+      <p class="leise">Als PDF in der oben eingestellten Menge. Wer es bekommt, braucht keinen Zugang zum Dashboard.</p>
+      <div class="knopfleiste abstand"><button class="knopf" type="button" data-teilen hidden>Teilen</button><a class="knopf" href="/essen/rezepte/{{ r.id }}/pdf?p={{ p }}" download="{{ datei }}" data-laden>PDF laden</a><a class="knopf" href="/essen/rezepte/{{ r.id }}/pdf?p={{ p }}&amp;zeigen=1" target="_blank" rel="noopener" data-drucken>Drucken</a></div>
+      <p class="leise klein" aria-live="polite" data-stand></p></section>
   </div>
 </div>
+<script src="/static/rezept.js" defer></script>
 {% endblock %}

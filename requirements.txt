@@ -13,3 +13,7 @@ cbor2==6.3.0
 pyOpenSSL==26.5.1
 pyasn1==0.6.5
 pyasn1_modules==0.4.2
+# Rezepte als PDF (fpdf2: LGPL-3.0, unverändert eingebunden) und Fotos verkleinern, samt Abhängigkeiten
+fpdf2==2.9.0
+fonttools==4.69.1
+pillow==13.0.0

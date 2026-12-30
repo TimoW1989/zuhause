@@ -391,6 +391,44 @@ MIGRATIONEN = (
         bild BLOB
     );
     """,
+    # Essen: Kategorien, Mengen in Stücken oder Blechen, Kuchen zusätzlich zum Gericht
+    """
+    CREATE TABLE essen_kategorie (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        stelle INTEGER NOT NULL,
+        woche INTEGER NOT NULL DEFAULT 1 CHECK (woche IN (0, 1)),  -- im Wochenplan vorschlagen
+        original INTEGER NOT NULL DEFAULT 0 CHECK (original IN (0, 1)),  -- nicht umrechnen
+        art TEXT NOT NULL DEFAULT ''  -- Kennung der mitgelieferten
+    );
+    INSERT INTO essen_kategorie (name, stelle, woche, original, art) VALUES
+        ('Hauptgericht', 1, 1, 0, 'hauptgericht'),
+        ('Suppe', 2, 1, 0, 'suppe'),
+        ('Salat', 3, 1, 0, 'salat'),
+        ('Beilage', 4, 1, 0, 'beilage'),
+        ('Frühstück', 5, 1, 0, 'fruehstueck'),
+        ('Kuchen und Torten', 6, 0, 1, 'kuchen'),
+        ('Kekse und Gebäck', 7, 0, 1, 'kekse'),
+        ('Brot und Brötchen', 8, 1, 1, 'brot'),
+        ('Dessert', 9, 0, 0, 'dessert'),
+        ('Snack und Fingerfood', 10, 1, 0, 'snack'),
+        ('Getränke', 11, 0, 0, 'getraenke');
+    CREATE TABLE essen_rezept_kategorie (
+        rezept_id INTEGER NOT NULL REFERENCES essen_rezept (id) ON DELETE CASCADE,
+        kategorie_id INTEGER NOT NULL REFERENCES essen_kategorie (id) ON DELETE CASCADE,
+        PRIMARY KEY (rezept_id, kategorie_id)
+    );
+    CREATE INDEX essen_rezept_kategorie_nr ON essen_rezept_kategorie (kategorie_id);
+    -- Leer heißt Portionen, sonst zum Beispiel „Stücke“ oder „Springform 26 cm“
+    ALTER TABLE essen_rezept ADD COLUMN einheit TEXT NOT NULL DEFAULT '';
+    CREATE TABLE essen_dazu (  -- neben dem Gericht des Tages, etwa ein Kuchen
+        tag TEXT NOT NULL,
+        rezept_id INTEGER NOT NULL REFERENCES essen_rezept (id) ON DELETE CASCADE,
+        portionen INTEGER NOT NULL,
+        PRIMARY KEY (tag, rezept_id)
+    );
+    CREATE INDEX essen_dazu_rezept ON essen_dazu (rezept_id);
+    """,
 )
 
 TAEGLICH, VOR_MIGRATION = 7, 3  # so viele Sicherungen bleiben

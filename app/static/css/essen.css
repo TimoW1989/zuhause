@@ -112,3 +112,39 @@ input[type="file"] { padding: 0.6rem 0.875rem; }
   .gericht .knopfleiste > *, .schicken > * { flex: 1 1 100%; }
   .gericht .knopfleiste > * { flex: 1 1 8rem; }
 }
+
+/* Sammlung: Kategorien, Foto, Weitergeben */
+.auswahl { display: grid; gap: 0.625rem; min-width: 0; }
+.auswahl nav { min-width: 0; }
+.sammlung { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; margin: -0.5rem 0; }
+.sammlung a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.kategoriewahl { display: flex; flex-wrap: wrap; gap: 0.5rem; padding-top: 0.25rem; }
+.kategoriewahl .knopf { font-weight: 500; }
+.kategoriewahl .knopf:has(:checked) { border-color: var(--farbe-akzent); background: var(--farbe-akzent-leise); }
+.mengenfeld { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 0.5rem; }
+.fotowahl { padding: 0 0.25rem; }
+.fotowahl > form + form { margin-top: 0.75rem; }
+.fotowahl .knopf, .kategoriewahl .knopf { position: relative; }
+.knopf:has(> .nur-sr:focus-visible) { outline: var(--fokus-breite) solid var(--farbe-akzent); outline-offset: 2px; }
+.einordnen { display: grid; gap: 1.25rem; max-width: 40rem; }
+.einordnen .formular { max-width: none; }
+.einordnen h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.einordnen form > p { margin-bottom: 0.35rem; }
+.schieben { display: flex; gap: 0.5rem; }
+.schieben .rund { font-size: 1.25rem; }
+.heftliste { columns: 20rem; column-gap: 1.5rem; }
+.heftliste .wahl { break-inside: avoid; overflow-wrap: anywhere; }
+.dazu-zeile { display: block; color: var(--farbe-text-leise); font-weight: 400; }
+.dazu-posten { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.875rem; padding: 0.5rem 0; }
+.dazu-posten .text { flex: 1 1 8rem; min-width: 0; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.dazu-posten form { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.dazu-posten .knopf { padding: 0 0.875rem; }
+.druckrahmen { position: fixed; right: 0; bottom: 0; width: 1px; height: 1px; border: 0; opacity: 0; }
+@media (pointer: fine) { .nur-touch { display: none; } }
+@media (max-width: 760px) {
+  /* Eine Zeile zum Wischen, was gewählt ist, steht vorn */
+  .leiste { flex-wrap: nowrap; margin: 0 -1rem; padding: 2px 1rem; overflow-x: auto; scrollbar-width: none; }
+  .leiste .knopf { white-space: nowrap; }
+  .leiste li:has([aria-current]) { order: -1; }
+  .leiste .alle { order: -2; }
+}

@@ -2,7 +2,7 @@
 {% block titel %}{{ r.name }} kochen{% endblock %}
 {% block inhalt %}
 <div class="kochen" id="kochen" data-rezept="{{ r.id }}">
-<div class="kochen-kopf"><div><h1>{{ r.name }}</h1><p class="leise">{{ g.portionen(p) }}</p></div><a class="rund" href="/essen/rezepte/{{ r.id }}?p={{ p }}" aria-label="Kochansicht schließen"><span class="kreuz" aria-hidden="true"></span></a></div>
+<div class="kochen-kopf"><div><h1>{{ r.name }}</h1><p class="leise">{{ r.menge(p) }}</p></div><a class="rund" href="/essen/rezepte/{{ r.id }}?p={{ p }}" aria-label="Kochansicht schließen"><span class="kreuz" aria-hidden="true"></span></a></div>
 <ul class="wecker" id="wecker" aria-label="Wecker" hidden></ul>
 {% for s in schritte %}<section class="kochschritt" id="schritt-{{ loop.index }}" tabindex="-1" aria-labelledby="t-schritt-{{ loop.index }}">
   <h2 id="t-schritt-{{ loop.index }}">Schritt {{ loop.index }} von {{ loop.length }}{% if s.titel %}: {{ s.titel }}{% endif %}</h2>

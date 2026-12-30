@@ -36,6 +36,8 @@ class Fund:
     minuten: int | None = None
     vegetarisch: bool = False
     bilder: tuple[str, ...] = field(default=())
+    gattung: tuple[str, ...] = ()  # recipeCategory oder was das Sprachmodell gewählt hat
+    stichworte: tuple[str, ...] = ()
 
     def als_json(self) -> str:
         return json.dumps(asdict(self), ensure_ascii=False)
@@ -43,7 +45,7 @@ class Fund:
     @classmethod
     def aus_json(cls, text: str) -> Fund:
         d = json.loads(text)
-        listen = ("zutaten", "schritte", "bilder")
+        listen = ("zutaten", "schritte", "bilder", "gattung", "stichworte")
         return cls(**{k: tuple(w) if k in listen else w for k, w in d.items()})
 
 
@@ -289,12 +291,17 @@ def minuten(wert) -> int | None:
     return round(summe) if 1 <= round(summe) <= MINUTEN_MAX else None
 
 
+_BENANNT = re.compile(r"\d+\s+(?!bis\b)[^\W\d]")
 _PERSONEN = re.compile(r"(?:portion|person|serving|people|esser|leute|teller)", re.IGNORECASE)
 
 
 def portionen(wert) -> tuple[int | None, str]:
     """„4“, „4 Portionen“, „für 4–6 Personen“, ["4", "4 Portionen"]. „1 Blech“ sind keine."""
     texte = [t for x in _als_liste(wert)[:5] if (t := eine_zeile(x, 60))]
+    # „12 Stücke“ sagt mehr als eine Zahl daneben
+    benannt = next((t for t in texte if _BENANNT.search(t)), "")
+    if benannt and not any(_PERSONEN.search(t) for t in texte):
+        return None, benannt
     for t in sorted(texte, key=lambda t: not _PERSONEN.search(t)):
         zahl = re.search(r"\d+", t)
         nur_zahl = re.fullmatch(r"(?:für\s+)?\d+(?:[.,]0+)?(?:\s*(?:-|–|bis)\s*\d+)?", t)
@@ -374,6 +381,12 @@ def _vegetarisch(d: dict) -> bool:
     return bool(re.search(r"\b(?:vegetarische?s?|vegane?s?)\b", worte, re.IGNORECASE))
 
 
+def _worte_aus(wert) -> tuple[str, ...]:
+    """Liste oder Text mit Kommas."""
+    teile = [t for x in _als_liste(wert)[:20] for t in eine_zeile(x, 500).split(",")]
+    return tuple(t for t in (t.strip()[:60] for t in teile) if t)[:30]
+
+
 def _fund(d: dict, adresse: str, ersatzbild: str) -> Fund | None:
     zutaten = zutatenzeilen(d.get("recipeIngredient") or d.get("ingredients"))
     name = eine_zeile(d.get("name") or d.get("headline"), NAME_MAX)
@@ -391,6 +404,8 @@ def _fund(d: dict, adresse: str, ersatzbild: str) -> Fund | None:
         minuten=zeit if zeit and zeit <= MINUTEN_MAX else None,
         vegetarisch=_vegetarisch(d),
         bilder=bilder_aus(d.get("image"), adresse) or bilder_aus(ersatzbild, adresse),
+        gattung=_worte_aus(d.get("recipeCategory")),
+        stichworte=_worte_aus(d.get("keywords")),
     )
 
 

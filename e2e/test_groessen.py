@@ -1,5 +1,6 @@
 """Jede Seite muss auf Handy, iPad und PC passen, hell und dunkel."""
 
+import io
 import os
 import re
 import socket
@@ -10,6 +11,7 @@ import urllib.request
 from datetime import timedelta
 
 import pytest
+from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 
 from app.web import heute
@@ -52,6 +54,13 @@ SEITEN = [
     "/essen/rezepte?q=pizza",
     "/essen/rezepte/1?p=3",
     "/essen/rezepte/2",
+    "/essen/rezepte/7",
+    "/essen/rezepte/7/planen",
+    "/essen/rezepte?kategorie=6",
+    "/essen/kategorien",
+    "/essen/einordnen",
+    "/essen/einordnen?ab=7&einzeln=1",
+    "/essen/heft",
     "/essen/rezepte/1/bearbeiten",
     "/essen/rezepte/1/planen",
     "/essen/rezepte/1/kochen",
@@ -435,6 +444,39 @@ def essen_fuellen(s):
     s.get_by_label("Foto aus dem Kochbuch").set_input_files(foto)
     s.get_by_role("button", name="Foto lesen lassen").click()
     expect(s.get_by_text("ohne Gegenprobe")).to_be_visible(timeout=15000)
+    sammlung_fuellen(s)
+
+
+def grosses_foto():
+    im, out = Image.linear_gradient("L").resize((2400, 3200)).convert("RGB"), io.BytesIO()
+    im.save(out, "JPEG")
+    return {"name": "IMG_0815.jpg", "mimeType": "image/jpeg", "buffer": out.getvalue()}
+
+
+def sammlung_fuellen(s):
+    """Ein Kuchen mit Foto und Kategorie, zusätzlich zum Gericht geplant."""
+    s.goto("/essen/rezepte/neu")
+    s.get_by_label("Name").fill("Kirschkuchen vom Blech")
+    s.get_by_label("Kuchen und Torten").check()
+    s.get_by_label("Menge", exact=True).fill("1")
+    s.get_by_label("Einheit").fill("Springform 26 cm")
+    s.get_by_label("Zutaten").fill("250 g Mehl\n1 Glas Kirschen\n3 Eier")
+    s.get_by_label("Zubereitung").fill("Teig rühren.\nBei 180 °C 45 Minuten backen.")
+    s.get_by_role("button", name="Speichern").click()
+    expect(s.get_by_text("1 Springform 26 cm").first).to_be_visible()
+    s.get_by_label("Foto auswählen").set_input_files(grosses_foto())  # schickt von selbst ab
+    expect(s.get_by_role("status")).to_contain_text("Foto gespeichert")
+    s.get_by_role("link", name="Größere Menge").click()
+    expect(s.get_by_text("2 Springformen 26 cm").first).to_be_visible()
+    s.get_by_role("link", name="In den Plan").click()
+    blatt = s.get_by_role("dialog", name="Wann gibt es das?")
+    blatt.get_by_role("button", name="zu: Kartoffelsuppe").first.click()
+    s.goto("/essen")
+    expect(s.locator(".plantag-heute")).to_contain_text("dazu: Kirschkuchen vom Blech")
+    s.goto("/essen/einordnen?ab=2")
+    s.get_by_label("Hauptgericht").check()
+    s.get_by_role("button", name="Speichern und weiter").click()
+    expect(s.get_by_role("heading", name="Linsencurry")).to_have_count(0)
 
 
 def in_tagen(tage):
@@ -937,6 +979,97 @@ def test_kochen(browser, server, zustand, groesse, schema):
         kontext.close()
 
 
+TEILEN = """
+window.geteilt = [];
+navigator.canShare = () => true;
+navigator.share = async ({files}) => {
+  const [f] = files, kopf = await f.slice(0, 5).text();
+  if (!window.geteilt.length && window.erstVerweigern) {
+    window.erstVerweigern = false;
+    throw new DOMException("zu spät", "NotAllowedError");
+  }
+  window.geteilt.push([f.name, f.type, kopf]);
+};
+"""
+
+
+def geteilt(s, anzahl):
+    """Von Hand gewartet, wait_for_function verbietet die Sicherheitsregel der Seite."""
+    for _ in range(100):
+        if s.evaluate("window.geteilt.length") == anzahl:
+            return
+        s.wait_for_timeout(50)
+    raise AssertionError(s.evaluate("window.geteilt"))
+
+
+@pytest.mark.parametrize("als_app", [False, True])
+def test_rezept_weitergeben_am_handy(browser, server, zustand, als_app):
+    kontext = browser.new_context(
+        base_url=server[0],
+        viewport={"width": 390, "height": 844},
+        has_touch=True,
+        is_mobile=True,
+        storage_state=zustand,
+    )
+    kontext.add_init_script(TEILEN)
+    if als_app:
+        kontext.add_init_script("Object.defineProperty(navigator, 'standalone', {value: true})")
+    s = kontext.new_page()
+    try:
+        s.goto("/essen/rezepte/7")
+        expect(s.get_by_text("Aufnehmen")).to_have_count(1)
+        s.evaluate("window.erstVerweigern = true")
+        s.get_by_role("button", name="Teilen").tap()
+        expect(s.get_by_text("Bitte noch einmal antippen")).to_be_visible()
+        s.get_by_role("button", name="Teilen").tap()
+        geteilt(s, 1)
+        datei = ["Kirschkuchen vom Blech.pdf", "application/pdf", "%PDF-"]
+        assert s.evaluate("window.geteilt") == [datei]
+        # nach dem Ändern der Menge gibt es den Knopf noch, das PDF folgt der Menge
+        s.get_by_role("link", name="Größere Menge").tap()
+        expect(s.get_by_text("2 Springformen 26 cm").first).to_be_visible()
+        with s.expect_request("**/essen/rezepte/7/pdf?p=2"):
+            s.get_by_role("button", name="Teilen").tap()
+        geteilt(s, 2)
+        if als_app:  # kein Fenster ohne Zurück, beides geht ins Teilen-Menü
+            for i, name in enumerate(("PDF laden", "Drucken"), 1):
+                s.get_by_role("link", name=name).tap()
+                geteilt(s, 2 + i)
+            assert len(kontext.pages) == 1
+        else:
+            with s.expect_download() as laden:
+                s.get_by_role("link", name="PDF laden").tap()
+            assert laden.value.suggested_filename == "Kirschkuchen vom Blech.pdf"
+        assert "/essen/rezepte/7" in s.url and "pdf" not in s.url
+        s.goto("/essen/heft")
+        s.get_by_label("Titel").fill("Für Oma")
+        s.get_by_role("button", name="Teilen").tap()
+        geteilt(s, 1)
+        assert s.evaluate("window.geteilt[0][0]") == "Für Oma.pdf"
+    finally:
+        kontext.close()
+
+
+def test_rezept_drucken_am_pc(browser, server, zustand):
+    kontext = browser.new_context(base_url=server[0], storage_state=zustand)
+    kontext.add_init_script("Object.defineProperty(navigator, 'pdfViewerEnabled', {value: true})")
+    s, fehler = kontext.new_page(), []
+    s.on("console", lambda m: fehler.append(m.text) if m.type == "error" else None)
+    try:
+        s.goto("/essen/rezepte/7?p=2")
+        expect(s.get_by_text("Aufnehmen")).to_be_hidden()
+        with s.expect_request("**/essen/rezepte/7/pdf?p=2&zeigen=1"):
+            s.get_by_role("link", name="Drucken").click()
+        expect(s.locator(".druckrahmen")).to_have_count(1)
+        assert not [f for f in fehler if "Security Policy" in f or "frame" in f]
+        s.goto("/essen/heft")
+        with s.expect_download() as laden:
+            s.get_by_role("button", name="PDF laden").click()
+        assert laden.value.suggested_filename == "Unsere Rezepte.pdf"
+    finally:
+        kontext.close()
+
+
 def test_essen_handy_ohne_javascript(browser, server, zustand):
     kontext = browser.new_context(
         base_url=server[0],
@@ -963,7 +1096,20 @@ def test_essen_handy_ohne_javascript(browser, server, zustand):
         aus = s.locator(".posten[aria-pressed=false]", has_text=name)
         expect(aus).to_be_visible()
         aus.click()
-        for pfad in ("/essen", "/essen/rezepte", "/essen/rezepte/1", "/essen/holen/2"):
+        # Foto und PDF gehen auch so
+        s.goto("/essen/rezepte/3")
+        s.get_by_label("Foto auswählen").set_input_files(grosses_foto())
+        s.get_by_role("button", name="Hochladen").click()
+        expect(s.get_by_text("Foto gespeichert")).to_be_visible()
+        s.get_by_text("Foto ändern").click()
+        s.get_by_role("button", name="Foto entfernen").click()
+        expect(s.get_by_text("Foto entfernt")).to_be_visible()
+        expect(s.get_by_role("button", name="Teilen")).to_be_hidden()
+        with s.expect_download() as laden:
+            s.get_by_role("link", name="PDF laden").click()
+        assert laden.value.suggested_filename == "Ofengemüse mit Feta.pdf"
+        seiten = ("", "/rezepte", "/rezepte/1", "/rezepte/7", "/holen/2", "/kategorien", "/heft")
+        for pfad in (f"/essen{x}" for x in seiten):
             s.goto(pfad)
             breite = s.evaluate("document.documentElement.scrollWidth")
             assert breite <= 360, pfad

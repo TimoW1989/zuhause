@@ -4,9 +4,14 @@
 {% block neben %}{% if not leer %}<a class="knopf knopf-haupt" href="/essen/holen">{{ symbol("plus") }}Rezept</a>{% endif %}{% endblock %}
 {% block seite %}
 {% if leer %}{{ g.erstes() }}{% else %}
-<form class="suchfeld" method="get" action="/essen/rezepte" role="search"><label class="nur-sr" for="q">Rezept oder Zutat suchen</label><input id="q" name="q" type="search" value="{{ q }}" placeholder="Rezept oder Zutat suchen" maxlength="100" enterkeyhint="search">{% if wahl %}<input type="hidden" name="filter" value="{{ wahl }}">{% endif %}<button class="knopf nur-symbol" type="submit" aria-label="Suchen">{{ symbol("lupe") }}</button></form>
-<nav aria-label="Filter"><ul class="filter">{% for k, n in filter.items() %}<li><a class="knopf" href="/essen/rezepte?filter={{ k }}{% if q %}&amp;q={{ q | urlencode }}{% endif %}"{% if k == wahl %} aria-current="true"{% endif %}>{{ n }}</a></li>{% endfor %}</ul></nav>
-{% if rezepte %}<ul class="rezeptliste">{% for r in rezepte %}<li><a class="rezeptkachel" href="/essen/rezepte/{{ r.id }}">{{ g.bild(r) }}<span class="text"><span class="name">{{ r.name }}</span><span class="leise klein">{% if r.minuten %}{{ g.minuten(r.minuten) }}<br>{% endif %}zuletzt: {{ zuletzt(r.zuletzt) }}</span></span></a></li>{% endfor %}</ul>
+<form class="suchfeld" method="get" action="/essen/rezepte" role="search"><label class="nur-sr" for="q">Rezept oder Zutat suchen</label><input id="q" name="q" type="search" value="{{ q }}" placeholder="Rezept oder Zutat suchen" maxlength="100" enterkeyhint="search">{% if wahl %}<input type="hidden" name="filter" value="{{ wahl }}">{% endif %}{% if kat %}<input type="hidden" name="kategorie" value="{{ kat }}">{% endif %}<button class="knopf nur-symbol" type="submit" aria-label="Suchen">{{ symbol("lupe") }}</button></form>
+<div class="auswahl">
+{% if kategorien | length > 2 or kat %}<nav aria-label="Kategorie"><ul class="filter leiste">{% for k, n, anzahl in kategorien %}<li{% if not k %} class="alle"{% endif %}><a class="knopf" href="{{ adresse(kategorie=k) }}"{% if k == kat %} aria-current="true"{% endif %}>{{ n }} <span class="leise">{{ anzahl }}</span></a></li>{% endfor %}</ul></nav>{% endif %}
+<nav aria-label="Filter"><ul class="filter leiste">{% for k, n in filter.items() %}<li{% if not k %} class="alle"{% endif %}><a class="knopf" href="{{ adresse(filter=k) }}"{% if k == wahl %} aria-current="true"{% endif %}>{{ "Ohne Filter" if not k else n }}</a></li>{% endfor %}</ul></nav>
+</div>
+<p class="sammlung"><b>{{ "Ein Rezept" if rezepte | length == 1 else rezepte | length ~ " Rezepte" }}</b>{% if rezepte %}<a href="{{ adresse('/essen/heft') }}">Als Heft weitergeben</a>{% endif %}<a href="/essen/kategorien">Kategorien</a>{% if ohne_kategorie %}<a href="/essen/einordnen">{{ ohne_kategorie }} einordnen</a>{% endif %}</p>
+{% if rezepte %}<ul class="rezeptliste">{% for r in zeigen %}<li id="r-{{ r.id }}"><a class="rezeptkachel" href="/essen/rezepte/{{ r.id }}">{{ g.bild(r) }}<span class="text"><span class="name">{{ r.name }}</span><span class="leise klein">{% if r.minuten %}{{ g.minuten(r.minuten) }}<br>{% endif %}zuletzt: {{ zuletzt(r.zuletzt) }}</span></span></a></li>{% endfor %}</ul>
+{% if weitere > 0 %}<p><a class="knopf" href="{{ adresse(bis=bis) }}#r-{{ zeigen[-1].id }}">Weitere anzeigen (noch {{ weitere }})</a></p>{% endif %}
 {% else %}<p>Kein Rezept passt. <a href="/essen/rezepte">Alle ansehen</a></p>{% endif %}
 {% endif %}
 {% endblock %}

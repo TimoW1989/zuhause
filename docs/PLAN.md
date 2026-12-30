@@ -29,7 +29,7 @@ Eine Startseite für den Haushalt, nutzbar auf Handy, iPad und PC, auch als Star
 6. **Finanzen (gebaut):** was im Monat frei bleibt, Vorschau mit Rücklage, Budget, Verträge und Fristen, Sparziele, Kredit, Vermögen, Vorschläge aus dem Kontoauszug
 7. **Hausprojekte (gebaut):** Ideen, Schritte mit Vorlagen, Angebote, Kosten, Lohnanteil für die Steuer, Gewährleistung, Investitionsplan über sechs Jahre
 8. **Suche (gebaut)** über alle Bereiche, dazu eine gemeinsame Liste „Steht an“ auf der Startseite
-9. **Essen (gebaut):** ein Gericht je Tag, Rezepte per Link, Text, Foto oder von Hand, Kochansicht mit Wecker, Einkauf auf die Liste in Home Assistant. Bewusst ohne Kalorien, Sterne und Vorratsverwaltung
+9. **Essen (gebaut):** ein Gericht je Tag, Rezepte per Link, Text, Foto oder von Hand, in Kategorien und als PDF, Kochansicht mit Wecker, Einkauf auf die Liste in Home Assistant. Bewusst ohne Kalorien, Sterne und Vorratsverwaltung
 
 Jede Stufe ist für sich nutzbar. Die nächste beginnt, wenn die vorige im Alltag benutzt wird.
 
@@ -58,6 +58,10 @@ Zutaten stehen als Text im Rezept, eine je Zeile. Gerechnet wird erst beim Anzei
 **Rezept holen** (`app/rezeptauftrag.py`): Zuerst liest das Dashboard, was die Seite maschinenlesbar mitliefert (JSON-LD, sonst Mikrodaten). Fehlt das, liest auf Knopfdruck das Sprachmodell den Text; Monatsgrenze und Zähler teilt es sich mit dem Lernen. Gespeichert wird erst nach dem Prüfschritt. Mengen und Zutaten vom Modell werden dort mit dem Originaltext verglichen und sonst markiert, bei Fotos gibt es keinen Vergleich. Nicht gespeicherte Entwürfe verschwinden, sobald nach sieben Tagen wieder etwas geholt wird.
 
 **Fremde Adressen** (`app/dienste/fremdseite.py`): nur http und https auf den üblichen Ports, nur öffentliche Adressen, verbunden wird genau mit der geprüften, jede Weiterleitung wird neu geprüft. Bilder gehen durch `app/bilder.py`, das alles außer dem Bild und seiner Ausrichtung entfernt.
+
+**Sammlung** (`app/essen_kategorien.py`): Kategorien gehören dem Haushalt, die mitgelieferten sind nur ein Anfang. Je Kategorie ist eingestellt, ob der Wochenplan sie vorschlägt und ob die Mengen im Original bleiben (Backen). Vorschläge aus Name und Seite bestätigt immer ein Mensch. Die Menge ist eine Zahl plus Einheit; ohne Einheit sind es Portionen, nur die werden auf zwei umgerechnet. Kuchen und Desserts stehen zusätzlich zum Gericht im Plan (`essen_dazu`), damit der Einkauf und sein Schutz vor Doppeltem unverändert für sie gelten.
+
+**Weitergeben** (`app/rezeptpdf.py`): Das PDF setzt der Server mit fpdf2, ohne Netz, mit Grenzen für Seiten und Zeit. Darin steht nur das Rezept, keine Namen, keine Adresse des Dashboards, kein „zuletzt gekocht“. Einen öffentlichen Link gibt es nicht. Die Schrift kennt nur westeuropäische Zeichen, anderes wird ersetzt. Vom Home-Bildschirm gestartet läuft alles über das Teilen-Menü, weil iOS ein PDF sonst ohne Weg zurück zeigt.
 
 **Einkauf:** Je Woche und Zutat merkt sich das Dashboard, welcher Bedarf schon verschickt ist. Ein zweiter Tipp schickt nichts, ein neues Gericht nur, was noch fehlt.
 

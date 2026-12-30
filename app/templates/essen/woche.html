@@ -5,7 +5,7 @@
 <ul class="wochenplan">{% for t in tage %}{% set x = t.g %}<li><a class="plantag{{ ' plantag-heute' if t.tag == heute }}{{ ' plantag-frei' if not x }}{{ ' plantag-vorbei' if t.tag < heute }}" href="/essen/tag/{{ t.tag }}" data-blatt="/teile/essen/tag/{{ t.tag }}" data-name="{{ tagname(t.tag) }}">
   <span class="datum">{{ "Heute" if t.tag == heute else t.kurz }}<b>{{ t.tag.day }}</b></span>
   {% if x and x.rezept %}{{ g.bild(x.rezept) }}{% endif %}
-  <span class="text">{% if x %}<span class="name">{{ x.name }}</span><span class="leise klein">{% if x.rezept %}{% if x.rezept.minuten %}{{ g.minuten(x.rezept.minuten) }}, {% endif %}{{ g.portionen(x.portionen) }}{% else %}nichts zu kochen{% endif %}</span>{% elif t.tag < heute %}<span class="leise">nichts eingetragen</span>{% else %}Gericht aussuchen{% endif %}</span></a></li>
+  <span class="text">{% if x %}<span class="name">{{ x.name }}</span><span class="leise klein">{% if x.rezept %}{% if x.rezept.minuten %}{{ g.minuten(x.rezept.minuten) }}, {% endif %}{{ x.menge }}{% else %}nichts zu kochen{% endif %}</span>{% elif t.tag < heute %}<span class="leise">nichts eingetragen</span>{% else %}Gericht aussuchen{% endif %}{% for d in t.dazu %}<span class="dazu-zeile klein">dazu: {{ d.name }}</span>{% endfor %}</span></a></li>
 {% endfor %}</ul>
 <div class="knopfleiste">
   {% if geplant %}<a class="knopf knopf-haupt" href="{{ einkauf }}">{{ symbol("korb") }}{% if artikel %}Einkauf: {{ artikel }} Artikel{% else %}Einkauf ansehen{% endif %}</a>{% endif %}

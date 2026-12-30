@@ -1,0 +1,15 @@
+{% extends "essen/rahmen.html" %}
+{% block titel %}Rezepte einordnen{% endblock %}
+{% block zurueck %}<p>{% if einzeln and r %}<a class="zurueck" href="/essen/rezepte/{{ r.id }}">Zurück zu „{{ r.name }}“</a>{% else %}<a class="zurueck" href="/essen/rezepte">Zurück zu allen Rezepten</a>{% endif %}</p>{% endblock %}
+{% block ueberschrift %}{{ "Kategorien wählen" if einzeln else "Rezepte einordnen" }}{% endblock %}
+{% block reiter %}{% endblock %}
+{% block seite %}
+{% if r %}{% if not einzeln %}<p class="leise">{{ "Noch ein Rezept" if offen == 1 else "Noch " ~ offen ~ " Rezepte" }} ohne Kategorie.</p>{% endif %}
+<section class="karte einordnen" aria-labelledby="t-rezept"><div class="gericht-kopf">{{ g.bild(r) }}<h2 class="text" id="t-rezept">{{ r.name }}</h2></div>
+  {% if vorschlag and not r.kategorien %}<form method="post" action="/essen/einordnen/{{ r.id }}">{% for k in vorschlag %}<input type="hidden" name="k-{{ k.id }}" value="1">{% endfor %}{% if einzeln %}<input type="hidden" name="einzeln" value="1">{% endif %}<p class="leise klein">Vorschlag nach dem Namen</p><button class="knopf knopf-haupt" type="submit">{{ vorschlag | map(attribute="name") | join(", ") }}</button></form>{% endif %}
+  <form class="formular" method="post" action="/essen/einordnen/{{ r.id }}">{% if einzeln %}<input type="hidden" name="einzeln" value="1">{% endif %}
+    {{ g.kategoriewahl(kategorien, werte, "Oder selbst wählen, auch mehrere" if vorschlag and not r.kategorien else "Eine oder mehrere") }}
+    <div class="knopfleiste"><button class="knopf{{ ' knopf-haupt' if r.kategorien or not vorschlag }}" type="submit">{{ "Speichern" if einzeln else "Speichern und weiter" }}</button>{% if not einzeln %}<a class="knopf" href="/essen/einordnen?nach={{ r.id }}">Überspringen</a>{% endif %}</div></form></section>
+{% elif offen %}<section class="karte"><p>Das war das letzte. Übersprungen: {{ offen }}.</p><p class="abstand"><a class="knopf" href="/essen/einordnen">Von vorn</a></p></section>
+{% else %}<section class="karte"><p>Alle Rezepte haben eine Kategorie.</p><p class="abstand"><a class="knopf knopf-haupt" href="/essen/rezepte">Zu den Rezepten</a></p></section>{% endif %}
+{% endblock %}

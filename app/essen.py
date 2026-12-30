@@ -9,10 +9,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from app import suche
+from app import essen_kategorien, suche
 from app import zutaten as zt
 from app.dienste.abruf import DienstFehler
 from app.einstellungen import EingabeFehler, adresse_pruefen
+from app.essen_kategorien import Kategorie
 from app.rezeptseite import (
     MINUTEN_MAX,
     NAME_MAX,
@@ -29,6 +30,10 @@ NORMAL = 2  # so viele Portionen, wenn niemand etwas anderes sagt
 KURZ_MINUTEN = 30
 LANGE_TAGE = 60
 TEXT_MAX = 80
+EINHEIT_MAX = 40
+STUECK_MAX = 200  # so viele Stücke darf ein Rezept ergeben
+VIELFACHES_MAX = 10
+DAZU_MAX = 5  # je Tag, neben dem Gericht
 KEIN_KOCHEN = "Wir kochen nicht"
 TAGE = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 
@@ -45,6 +50,8 @@ class Rezept:
     link: str
     bild: str = ""  # Marke des Bildes
     zuletzt: date | None = None
+    einheit: str = ""  # leer: Portionen
+    kategorien: tuple[Kategorie, ...] = ()
 
     @property
     def schritte(self) -> list[str]:
@@ -52,6 +59,35 @@ class Rezept:
 
     def fuer(self, portionen: int) -> list[Zutat]:
         return [z.mal(portionen / self.portionen) for z in zt.liste(self.zutaten)]
+
+    @property
+    def original(self) -> bool:
+        """Gebackenes wird nicht von selbst umgerechnet, eine halbe Springform gibt es nicht."""
+        return bool(self.einheit) or any(k.original for k in self.kategorien)
+
+    @property
+    def normal(self) -> int:
+        return self.portionen if self.original else NORMAL
+
+    @property
+    def hoechstens(self) -> int:
+        return self.portionen * VIELFACHES_MAX if self.einheit else PORTIONEN_MAX
+
+    @property
+    def schritt(self) -> int:
+        """Um so viel ändern Plus und Minus die Menge."""
+        return self.portionen if self.einheit else 1
+
+    @property
+    def fuer_die_woche(self) -> bool:
+        return not self.kategorien or any(k.woche for k in self.kategorien)
+
+    def begrenzt(self, menge: int | None) -> int:
+        return self.normal if menge is None else min(max(menge, 1), self.hoechstens)
+
+    def menge(self, anzahl: int | None = None) -> str:
+        anzahl = self.portionen if anzahl is None else anzahl
+        return menge_text(anzahl, self.einheit, self.portionen > 1)
 
 
 @dataclass(frozen=True)
@@ -65,29 +101,94 @@ class Gericht:
     def name(self) -> str:
         return self.rezept.name if self.rezept else self.text
 
+    @property
+    def menge(self) -> str:
+        return self.rezept.menge(self.portionen) if self.rezept else ""
+
+
+# --- Mengen ------------------------------------------------------------------------------------
+
+_FORMEN = {  # Einzahl → Mehrzahl
+    "Stück": "Stücke",
+    "Blech": "Bleche",
+    "Brot": "Brote",
+    "Brötchen": "Brötchen",
+    "Glas": "Gläser",
+    "Keks": "Kekse",
+    "Muffin": "Muffins",
+    "Kuchen": "Kuchen",
+    "Torte": "Torten",
+    "Springform": "Springformen",
+    "Kastenform": "Kastenformen",
+    "Liter": "Liter",
+}
+_EINZAHL = {v: k for k, v in _FORMEN.items()}
+_PORTION = re.compile(r"(?:portion|person|servings?$)", re.IGNORECASE)
+
+
+def menge_text(anzahl: int, einheit: str = "", mehrzahl: bool = False) -> str:
+    """„4 Portionen“, „12 Stücke“, „2 Springformen 26 cm“. Unbekanntes bleibt, wie es dasteht
+    (`mehrzahl`: „40 Taler“), oder wird zu „2 × Backrahmen“."""
+    if not einheit:
+        return f"{anzahl} {'Portion' if anzahl == 1 else 'Portionen'}"
+    erstes, _, rest = einheit.partition(" ")
+    wort = _EINZAHL.get(erstes, erstes)
+    if wort in _FORMEN:
+        text = f"{anzahl} {wort if anzahl == 1 else _FORMEN[wort]}"
+        return f"{text} {rest}" if rest else text
+    return f"{anzahl} {einheit}" if anzahl == 1 or mehrzahl else f"{anzahl} × {einheit}"
+
+
+def einheit_pruefen(roh: str) -> str:
+    text = " ".join(roh.split())
+    if len(text) > EINHEIT_MAX or not text.isprintable() or text[:1].isdigit():
+        raise EingabeFehler(
+            f"Einheit: bitte höchstens {EINHEIT_MAX} Zeichen, zum Beispiel „Stücke“."
+        )
+    return "" if _PORTION.match(text) else text
+
+
+def menge_lesen(text: str) -> tuple[int, str] | None:
+    """„1 Springform (26 cm)“, „ca. 12 Stück“, „ein Blech“ als Zahl und Einheit."""
+    t = " ".join(re.sub(r"[()]", " ", text).split())
+    t = re.sub(r"^(?:für|ergibt|reicht für|ca\.?|etwa|circa)\s+", "", t, flags=re.IGNORECASE)
+    t = re.sub(r"^(?:ca\.?|etwa)\s+", "", t, flags=re.IGNORECASE)
+    t = re.sub(r"^eine?n?\s+", "1 ", t, flags=re.IGNORECASE)
+    m = re.match(r"(\d{1,3})(?:\s*[-–]\s*\d+)?\s*([^\W\d].*)$", t)
+    if m is None or not 1 <= int(m[1]) <= STUECK_MAX or len(m[2]) > EINHEIT_MAX:
+        return None
+    erstes, _, rest = m[2].partition(" ")
+    einheit = _FORMEN.get(erstes, erstes) if int(m[1]) > 1 else erstes
+    return int(m[1]), f"{einheit} {rest}".strip(" .,")
+
 
 # --- Rezepte -----------------------------------------------------------------------------------
 
 _LESEN = """
     SELECT r.*, COALESCE(b.marke, '') AS bild,
-        (SELECT MAX(tag) FROM essen_plan p WHERE p.rezept_id = r.id AND p.tag <= ?) AS zuletzt
+        (SELECT MAX(tag) FROM (
+            SELECT tag FROM essen_plan p WHERE p.rezept_id = r.id
+            UNION ALL SELECT tag FROM essen_dazu d WHERE d.rezept_id = r.id
+        ) WHERE tag <= ?) AS zuletzt
     FROM essen_rezept r LEFT JOIN essen_bild b ON b.rezept_id = r.id
 """
 
 
-def _rezept(z: sqlite3.Row) -> Rezept:
+def _rezept(z: sqlite3.Row, kategorien: dict[int, tuple[Kategorie, ...]]) -> Rezept:
     zuletzt = date.fromisoformat(z["zuletzt"]) if z["zuletzt"] else None
-    return Rezept(**{**z, "vegetarisch": bool(z["vegetarisch"]), "zuletzt": zuletzt})
+    mehr = {"zuletzt": zuletzt, "kategorien": kategorien.get(z["id"], ())}
+    return Rezept(**{**z, "vegetarisch": bool(z["vegetarisch"]), **mehr})
 
 
 def rezepte(con: sqlite3.Connection, heute: date) -> list[Rezept]:
-    alle = [_rezept(z) for z in con.execute(_LESEN, (heute.isoformat(),))]
+    kategorien = essen_kategorien.je_rezept(con)
+    alle = [_rezept(z, kategorien) for z in con.execute(_LESEN, (heute.isoformat(),))]
     return sorted(alle, key=lambda r: (r.name.casefold(), r.id))
 
 
 def rezept(con: sqlite3.Connection, rid: int, heute: date) -> Rezept | None:
     z = con.execute(f"{_LESEN} WHERE r.id = ?", (heute.isoformat(), rid)).fetchone()
-    return _rezept(z) if z else None
+    return _rezept(z, essen_kategorien.je_rezept(con)) if z else None
 
 
 def zuletzt_text(tag: date | None, heute: date) -> str:
@@ -107,6 +208,10 @@ def lange_nicht(r: Rezept, heute: date) -> bool:
     return r.zuletzt is None or (heute - r.zuletzt).days >= LANGE_TAGE
 
 
+def _suchtext(r: Rezept) -> str:
+    return "\n".join([r.name, r.zutaten, *(k.name for k in r.kategorien)]).casefold()
+
+
 def filtern(alle: list[Rezept], heute: date, wahl: str, text: str) -> list[Rezept]:
     worte = text.casefold().split()
     return [
@@ -115,7 +220,7 @@ def filtern(alle: list[Rezept], heute: date, wahl: str, text: str) -> list[Rezep
         if (wahl != "kurz" or (r.minuten and r.minuten <= KURZ_MINUTEN))
         and (wahl != "lange" or lange_nicht(r, heute))
         and (wahl != "vegetarisch" or r.vegetarisch)
-        and all(w in f"{r.name}\n{r.zutaten}".casefold() for w in worte)
+        and all(w in _suchtext(r) for w in worte)
     ]
 
 
@@ -145,9 +250,13 @@ def pruefen(w: dict[str, str]) -> dict:
     if not any(not z.titel for z in zt.liste(zutaten)):
         raise EingabeFehler("Bitte mindestens eine Zutat eingeben, je Zeile eine.")
     link = w.get("link", "").strip()
+    einheit = einheit_pruefen(w.get("einheit", ""))
     return {
         "name": name,
-        "portionen": zahl(w.get("portionen", ""), "Portionen", PORTIONEN_MAX),
+        "portionen": zahl(
+            w.get("portionen", ""), "Menge", STUECK_MAX if einheit else PORTIONEN_MAX
+        ),
+        "einheit": einheit,
         "minuten": zahl(m, "Dauer in Minuten", MINUTEN_MAX)
         if (m := w.get("minuten", ""))
         else None,
@@ -162,13 +271,22 @@ def speichern(con: sqlite3.Connection, rid: int | None, werte: dict) -> int:
     if rid is None:
         cur = con.execute(
             "INSERT INTO essen_rezept"
-            " (name, portionen, minuten, vegetarisch, zutaten, anleitung, link)"
-            " VALUES (:name, :portionen, :minuten, :vegetarisch, :zutaten, :anleitung, :link)",
+            " (name, portionen, einheit, minuten, vegetarisch, zutaten, anleitung, link) VALUES"
+            " (:name, :portionen, :einheit, :minuten, :vegetarisch, :zutaten, :anleitung, :link)",
             werte,
         )
         return cur.lastrowid
+    vorher = con.execute("SELECT einheit FROM essen_rezept WHERE id = ?", (rid,)).fetchone()
+    if vorher and vorher["einheit"] != werte["einheit"]:
+        # Zwei Portionen sind keine zwei Springformen: Geplantes gilt wieder für ein Rezept
+        for tabelle in ("essen_plan", "essen_dazu"):
+            con.execute(
+                f"UPDATE {tabelle} SET portionen = ? WHERE rezept_id = ?",  # noqa: S608
+                (werte["portionen"], rid),
+            )
     con.execute(
-        "UPDATE essen_rezept SET name = :name, portionen = :portionen, minuten = :minuten,"
+        "UPDATE essen_rezept SET name = :name, portionen = :portionen, einheit = :einheit,"
+        " minuten = :minuten,"
         " vegetarisch = :vegetarisch, zutaten = :zutaten, anleitung = :anleitung, link = :link"
         " WHERE id = :id",
         {**werte, "id": rid},
@@ -267,8 +385,43 @@ def leeren(con: sqlite3.Connection, tag: date) -> None:
     con.execute("DELETE FROM essen_plan WHERE tag = ?", (tag.isoformat(),))
 
 
+def dazu(con: sqlite3.Connection, von: date, bis: date, heute: date) -> dict[date, list[Gericht]]:
+    """Was es neben dem Gericht noch gibt, etwa einen Kuchen am Sonntag."""
+    zeilen_ = con.execute(
+        "SELECT * FROM essen_dazu WHERE tag BETWEEN ? AND ? ORDER BY tag, rowid",
+        (von.isoformat(), bis.isoformat()),
+    ).fetchall()
+    alle = {r.id: r for r in rezepte(con, heute)} if zeilen_ else {}
+    out: dict[date, list[Gericht]] = {}
+    for z in zeilen_:
+        tag = date.fromisoformat(z["tag"])
+        out.setdefault(tag, []).append(Gericht(tag, z["portionen"], "", alle[z["rezept_id"]]))
+    return out
+
+
+def dazu_planen(con: sqlite3.Connection, tag: date, rezept_id: int, portionen: int) -> None:
+    da = {
+        z["rezept_id"]
+        for z in con.execute("SELECT rezept_id FROM essen_dazu WHERE tag = ?", (tag.isoformat(),))
+    }
+    if rezept_id not in da and len(da) >= DAZU_MAX:
+        raise EingabeFehler(f"Mehr als {DAZU_MAX} Rezepte neben dem Gericht gehen nicht.")
+    con.execute(
+        "INSERT INTO essen_dazu VALUES (?, ?, ?)"
+        " ON CONFLICT (tag, rezept_id) DO UPDATE SET portionen = excluded.portionen",
+        (tag.isoformat(), rezept_id, portionen),
+    )
+
+
+def dazu_leeren(con: sqlite3.Connection, tag: date, rezept_id: int) -> None:
+    con.execute(
+        "DELETE FROM essen_dazu WHERE tag = ? AND rezept_id = ?", (tag.isoformat(), rezept_id)
+    )
+
+
 def vorschlaege(con: sqlite3.Connection, tag: date, heute: date) -> list[Rezept]:
-    """Was in dieser Woche noch nicht vorkommt, lange nicht Gekochtes zuerst."""
+    """Was in dieser Woche noch nicht vorkommt, lange nicht Gekochtes zuerst. Was seine Kategorie
+    nicht für den Wochenplan vorsieht (`fuer_die_woche`), ist dabei, die Seite zeigt es getrennt."""
     von = montag(tag)
     geplant = {
         g.rezept.id for g in plan(con, von, von + timedelta(days=6), heute).values() if g.rezept
@@ -297,7 +450,7 @@ class Zeile:
         return f"{self.name}|{self.menge}"
 
 
-def _und(worte: list[str]) -> str:
+def aufzaehlen(worte: list[str]) -> str:
     return " und ".join([", ".join(worte[:-1]), worte[-1]] if len(worte) > 1 else worte)
 
 
@@ -311,11 +464,13 @@ def _rest(einheit: str, ab_heute: float, woche: float, gedeckt: float) -> float:
 
 def einkauf(con: sqlite3.Connection, woche: date, heute: date) -> list[Zeile]:
     """Alles ab heute Geplante dieser Woche, gleiche Zutaten zusammengezählt."""
-    gerichte = [
-        (tag, g.rezept.fuer(g.portionen))
-        for tag, g in plan(con, woche, woche + timedelta(days=6), heute).items()
-        if g.rezept
+    ende = woche + timedelta(days=6)
+    geplant = [
+        *plan(con, woche, ende, heute).values(),
+        *(g for liste in dazu(con, woche, ende, heute).values() for g in liste),
     ]
+    geplant.sort(key=lambda g: g.tag)
+    gerichte = [(g.tag, g.rezept.fuer(g.portionen)) for g in geplant if g.rezept]
     ganze = zt.zusammenzaehlen(gerichte)
     offen = zt.zusammenzaehlen([(t, z) for t, z in gerichte if t >= heute])
     merker = {
@@ -334,7 +489,7 @@ def einkauf(con: sqlite3.Connection, woche: date, heute: date) -> list[Zeile]:
                 schluessel=k,
                 name=p.name,
                 menge=zt.kauf_text(p.menge if fertig else rest, p.einheit),
-                tage=_und([TAGE[t.weekday()] for t in p.tage]),
+                tage=aufzaehlen([TAGE[t.weekday()] for t in p.tage]),
                 abteilung=abteilung,
                 an=bool(an),
                 fertig=fertig,

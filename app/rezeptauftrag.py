@@ -9,6 +9,7 @@ für das Modell Material, nie Anweisung, und was es liefert, wird gegen das Orig
 from __future__ import annotations
 
 import base64
+import json
 import logging
 import re
 import secrets
@@ -17,7 +18,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 
-from app import bilder, lernauftrag, rezeptseite
+from app import bilder, essen_kategorien, lernauftrag, rezeptseite
 from app import zutaten as zt
 from app.dienste import fremdseite
 from app.dienste.abruf import DienstFehler
@@ -42,7 +43,9 @@ AUFGABE = (
     "Original, nichts umrechnen, nichts ergänzen, nichts weglassen. Zwischenüberschriften enden "
     "mit einem Doppelpunkt. Schritte: die Zubereitung in kurzen Schritten, alle Mengen, Zeiten und "
     "Temperaturen wie im Original. Portionen und Minuten (Dauer insgesamt) nur, wenn sie dort "
-    "stehen, sonst null. Was du nicht sicher lesen kannst, lässt du weg.\n"
+    "stehen, sonst null. Stehen dort statt Portionen Stücke oder eine Form, schreibst du sie als "
+    'Text, zum Beispiel "12 Stücke" oder "1 Springform 26 cm". Was du nicht sicher lesen '
+    "kannst, lässt du weg.\n"
     'Form: {"rezept": {"name": "...", "portionen": 4, "minuten": 30, "zutaten": ["200 g Mehl"], '
     '"schritte": ["..."]}}. Ist dort kein Rezept: {"rezept": null}'
 )
@@ -169,7 +172,7 @@ def ohne_persoenliches(text: str, namen: list[str]) -> str:
     return text
 
 
-def _fund_lesen(antwort: str) -> Fund | None:
+def _fund_lesen(antwort: str, kategorien: list[str]) -> Fund | None:
     daten = lernauftrag.antwort_json(antwort)
     r = daten.get("rezept", daten)
     if r is None:
@@ -181,27 +184,41 @@ def _fund_lesen(antwort: str) -> Fund | None:
     zeilen = rezeptseite.zutatenzeilen(zutaten if isinstance(zutaten, list) else None)
     if not zeilen:
         raise Unbrauchbar
-    portionen, minuten = r.get("portionen"), r.get("minuten")
+    minuten, menge = r.get("minuten"), rezeptseite.portionen(r.get("portionen"))
+    gewaehlt = r.get("kategorien") if isinstance(r.get("kategorien"), list) else []
     return Fund(
         name=name or "Rezept ohne Namen",
         zutaten=tuple(zeilen),
         schritte=tuple(rezeptseite.schritte(r.get("schritte"))),
-        portionen=rezeptseite.portionen(portionen)[0],
+        portionen=menge[0],
+        portionen_text=menge[1],
         minuten=rezeptseite.minuten(minuten) if isinstance(minuten, (int, str)) else None,
+        gattung=tuple(k for k in kategorien if k in gewaehlt)[:2],
     )
 
 
-def _nachrichten(text: str, foto: tuple[str, bytes] | None) -> list[dict]:
+def _aufgabe(kategorien: list[str]) -> str:
+    if not kategorien:
+        return AUFGABE
+    liste = json.dumps(kategorien, ensure_ascii=False)
+    return (
+        f'{AUFGABE}\nDazu im Rezept "kategorien": höchstens zwei, wörtlich aus dieser Liste, '
+        f"leer, wenn keine passt: {liste}"
+    )
+
+
+def _nachrichten(text: str, foto: tuple[str, bytes] | None, kategorien: list[str]) -> list[dict]:
+    aufgabe = _aufgabe(kategorien)
     if foto:
         art, inhalt = foto
         daten = f"data:{art};base64,{base64.b64encode(inhalt).decode()}"
         frage = [
-            {"type": "text", "text": f"{AUFGABE}\n\nDas Material ist das Foto."},
+            {"type": "text", "text": f"{aufgabe}\n\nDas Material ist das Foto."},
             {"type": "image_url", "image_url": {"url": daten}},
         ]
     else:
         marke = secrets.token_hex(4)  # lässt sich im fremden Text nicht vorwegnehmen
-        frage = f"{AUFGABE}\n\nMaterial {marke} Anfang\n{text}\nMaterial {marke} Ende"
+        frage = f"{aufgabe}\n\nMaterial {marke} Anfang\n{text}\nMaterial {marke} Ende"
     return [{"role": "system", "content": ROLLE}, {"role": "user", "content": frage}]
 
 
@@ -279,12 +296,15 @@ def vom_foto(state, inhalt: bytes) -> int:
 
 
 def _fragen(state, x: Import, foto) -> Fund:
-    namen = []
-    if x.art == "text":  # auf einer öffentlichen Seite steht niemand von uns
-        with state.db.lesen() as con:
-            namen = [z["name"] for z in con.execute("SELECT name FROM person")]
+    with state.db.lesen() as con:
+        namen = [z["name"] for z in con.execute("SELECT name FROM person")]
+        kategorien = [k.name for k in essen_kategorien.alle(con)]
+    # „Kims Lieblinge“ bleibt hier
+    kategorien = [k for k in kategorien if ohne_persoenliches(k, namen) == k]
+    # Auf einer öffentlichen Seite steht niemand von uns
+    text = ohne_persoenliches(x.text, namen) if x.art == "text" else ohne_persoenliches(x.text, [])
     try:
-        antwort = lernauftrag.anfrage(state, _nachrichten(ohne_persoenliches(x.text, namen), foto))
+        antwort = lernauftrag.anfrage(state, _nachrichten(text, foto, kategorien))
     except DienstFehler as e:
         if foto and e.status in (400, 404, 415, 422):
             raise DienstFehler(
@@ -293,7 +313,7 @@ def _fragen(state, x: Import, foto) -> Fund:
             ) from None
         raise
     try:
-        fund = _fund_lesen(antwort)
+        fund = _fund_lesen(antwort, kategorien)
     except Unbrauchbar:
         raise DienstFehler("Das Sprachmodell hat keine brauchbare Antwort geliefert.") from None
     if fund is None:
@@ -416,13 +436,15 @@ def vergleichen(fund: Fund, text: str) -> Befund:
     fuer |= {int(m) for m in re.findall(rf"(?<!\d)(\d{{1,2}}) {leute}", original)}
     fuer |= {int(m) for m in re.findall(rf"(?<!\d)(\d{{1,2}}) ?- ?\d{{1,2}} {leute}", original)}
     fuer |= {int(m) for m in re.findall(rf"{leute}\w*\W{{0,3}}(\d{{1,2}})(?!\d)", original)}
+    menge = zt.glatt(fund.portionen_text).casefold()
     zeiten = set(zt.dauern(original))
     zusammen = r"(\d{1,2}) ?(?:stunden?|std|h)\b\.?(?: und)? (\d{1,2}) ?min"
     zeiten |= {60 * int(h) + int(m) for h, m in re.findall(zusammen, original)}
     return Befund(
         zutaten=zutaten,
         schritte={i: t for i, s in enumerate(fund.schritte) if (t := fremd(s))},
-        portionen=fund.portionen is not None and fund.portionen not in fuer,
+        portionen=(fund.portionen is not None and fund.portionen not in fuer)
+        or (bool(menge) and menge not in original),
         minuten=fund.minuten is not None and fund.minuten not in zeiten,
         name=not {w for _, w in _worte(fund.name)} <= worte,
     )

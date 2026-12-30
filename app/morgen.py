@@ -54,7 +54,9 @@ def _lernen(con, pid: int, heute: date) -> str:
 
 def _essen(con, heute: date) -> str:
     g = essen.gericht(con, heute, heute)
-    return f"Heute gibt es: {g.name}" if g and g.rezept else ""
+    namen = [g.name] if g and g.rezept else []
+    namen += [x.name for x in essen.dazu(con, heute, heute, heute).get(heute, [])]
+    return f"Heute gibt es: {essen.aufzaehlen(namen)}" if namen else ""
 
 
 def zusammenstellen(gruppen: list[list[str]], *feste: str) -> str:

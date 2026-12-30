@@ -8,10 +8,9 @@
   {{ m.fehlermeldung(fehler) }}
   {% if x %}<input type="hidden" name="entwurf" value="{{ x.id }}">{% endif %}
   {{ f.text("name", "Name", werte.name or "", pflicht=true, laenge=120) }}
-  <div class="paar">
-    <div class="feld"><label for="portionen">Portionen</label><input id="portionen" name="portionen" type="number" inputmode="numeric" min="1" max="99" value="{{ werte.portionen or '' }}" required></div>
+  {{ g.kategoriewahl(kategorien, werte) }}
+  {{ g.mengenfeld(werte.portionen, werte.einheit) }}
     <div class="feld"><label for="minuten">Dauer in Minuten</label><input id="minuten" name="minuten" type="number" inputmode="numeric" min="1" max="2880" value="{{ werte.minuten or '' }}"></div>
-  </div>
   <div class="feld"><label for="zutaten">Zutaten</label><textarea id="zutaten" name="zutaten" rows="9" required aria-describedby="zutaten-hilfe">{{ werte.zutaten or "" }}</textarea>
     <p class="leise klein" id="zutaten-hilfe">Je Zeile eine, zum Beispiel „200 g Rote Linsen“ oder „1 Zwiebel“. Eine Zeile mit Doppelpunkt am Ende ist eine Überschrift.</p></div>
   <div class="feld"><label for="anleitung">Zubereitung</label><textarea id="anleitung" name="anleitung" rows="9" aria-describedby="anleitung-hilfe">{{ werte.anleitung or "" }}</textarea>

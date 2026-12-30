@@ -1,0 +1,19 @@
+{% extends "essen/rahmen.html" %}
+{% block titel %}Rezeptheft{% endblock %}
+{% block zurueck %}<p><a class="zurueck" href="{{ adresse() }}">Zurück zu den Rezepten</a></p>{% endblock %}
+{% block ueberschrift %}Rezeptheft{% endblock %}
+{% block reiter %}{% endblock %}
+{% block seite %}
+<p class="leise">Ein PDF mit Inhaltsverzeichnis und einer Seite je Rezept, Mengen wie im Rezept. Wer es bekommt, braucht keinen Zugang zum Dashboard.</p>
+{{ m.fehlermeldung(fehler) }}
+{% if rezepte %}<form class="stapel" method="get" action="/essen/heft.pdf" data-weitergeben>
+{% if kat %}<input type="hidden" name="kategorie" value="{{ kat }}">{% endif %}
+<section class="karte" aria-label="Heft"><div class="formular">{{ f.text("titel", "Titel", titel_vorschlag, laenge=80) }}
+  <label class="wahl"><input type="checkbox" name="ohne_fotos" value="1"><span>Ohne Fotos, spart Farbe beim Drucken</span></label></div>
+  <div class="knopfleiste abstand"><button class="knopf knopf-haupt" type="button" data-teilen hidden>Teilen</button><button class="knopf" type="submit" data-laden>PDF laden</button><button class="knopf" type="submit" name="zeigen" value="1" formtarget="_blank" data-drucken>Drucken</button></div>
+  <p class="leise klein" aria-live="polite" data-stand></p></section>
+<fieldset class="karte"><legend class="nur-sr">Rezepte</legend>{% if rezepte | length > hoechstens %}<p class="leise">In ein Heft passen höchstens {{ hoechstens }} Rezepte, die ersten sind angekreuzt.</p>{% endif %}
+  <div class="heftliste">{% for r in rezepte %}<label class="wahl"><input type="checkbox" name="r" value="{{ r.id }}"{% if loop.index <= hoechstens %} checked{% endif %}><span>{{ r.name }}</span></label>{% endfor %}</div></fieldset>
+</form>{% else %}<p>Kein Rezept passt. <a href="/essen/heft">Alle ansehen</a></p>{% endif %}
+<script src="/static/rezept.js" defer></script>
+{% endblock %}

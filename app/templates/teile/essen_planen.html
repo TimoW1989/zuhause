@@ -1,3 +1,6 @@
 {% import "essen/makros.html" as g %}
-<div class="essen-tag"><p><b>{{ r.name }}</b>, {{ g.portionen(p) }}</p>
-<ul class="gerichtliste">{% for t, belegt in tage %}<li><form method="post" action="/essen/tag/{{ t }}"><input type="hidden" name="rezept" value="{{ r.id }}"><input type="hidden" name="portionen" value="{{ p }}"><button class="gerichtzeile" type="submit"><span class="text"><span class="name">{{ tagname(t) }}</span><span class="leise klein">{% if belegt %}ersetzt: {{ belegt.name }}{% else %}noch frei{% endif %}</span></span></button></form></li>{% endfor %}</ul></div>
+{% macro tageliste(als_dazu) %}<ul class="gerichtliste">{% for t, belegt, dazu in tage %}<li><form method="post" action="/essen/tag/{{ t }}"><input type="hidden" name="rezept" value="{{ r.id }}"><input type="hidden" name="portionen" value="{{ p }}">{% if als_dazu %}<input type="hidden" name="dazu" value="1">{% endif %}<button class="gerichtzeile" type="submit"><span class="text"><span class="name">{{ tagname(t) }}</span><span class="leise klein">{% if r.id in dazu | map(attribute="rezept.id") | list %}ist schon dazu geplant{% elif als_dazu %}{{ "zu: " ~ belegt.name if belegt else "noch kein Gericht" }}{% elif belegt %}ersetzt: {{ belegt.name }}{% else %}noch frei{% endif %}</span></span></button></form></li>{% endfor %}</ul>{% endmacro %}
+<div class="essen-tag"><p><b>{{ r.name }}</b>, {{ r.menge(p) }}</p>
+{% if not r.fuer_die_woche %}<p class="leise">Kommt zum Gericht des Tages dazu, die Zutaten stehen im Einkauf.</p>{% endif %}
+{{ tageliste(not r.fuer_die_woche) }}
+<details><summary>{{ "Zusätzlich zum Gericht" if r.fuer_die_woche else "Als Gericht des Tages" }}</summary>{{ tageliste(r.fuer_die_woche) }}</details></div>
