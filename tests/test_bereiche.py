@@ -384,3 +384,11 @@ def test_so_faengst_du_an(c):
     assert "/finanzen/vertraege" not in seite
     c.post("/haushalt/neu", data={"name": "Fegen", "faellig": "2027-03-10"})
     assert "So fängst du an" not in c.get("/").text
+
+
+def test_start_bringt_den_stil_der_haushaltskarte_gleich_mit(c):
+    """Käme er erst mit der Karte, erschiene sie kurz ohne Formatierung."""
+    c.post("/einstellungen/bereiche", data={"bereich": ["haushalt"]})
+    stil = "/static/css/haushalt.css"
+    assert stil in c.get("/").text.split("</head>")[0]
+    assert stil not in c.get("/teile/haushalt").text

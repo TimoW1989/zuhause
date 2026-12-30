@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% import "finanzen/makros.html" as g %}
-{% block stil %}{% if topf %}<link rel="stylesheet" href="/static/css/finanzen.css">{% endif %}{% endblock %}
+{% block stil %}{% if "haushalt" in aktive %}<link rel="stylesheet" href="/static/css/haushalt.css">{% endif %}{% if topf %}<link rel="stylesheet" href="/static/css/finanzen.css">{% endif %}{% endblock %}
 {% block inhalt %}
 <div class="gruss"><div><h1>{{ gruss }}, {{ person.name[:1] | upper }}{{ person.name[1:] }}</h1><p class="leise">{{ datum }}</p></div><a class="knopf nur-symbol" href="/suche" aria-label="Suchen">{{ symbol("lupe") }}</a></div>
 {% if haus %}<div class="stapel" hx-get="/teile/hausmeldungen" hx-trigger="load, every 15m"></div>
