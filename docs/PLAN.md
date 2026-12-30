@@ -105,7 +105,7 @@ Später: Folgekosten und Ersparnisse, unregelmäßige Einnahmen, Kredit direkt a
 
 ## Zwischen den Bereichen
 
-Nichts wird doppelt eingetippt: Ein eingeordnetes Dokument lässt sich als Rechnung oder Angebot in ein Projekt, als Gerät mit Garantie oder als Vertrag übernehmen (`?dokument=<Nummer>` an den Formularen, gefüllt aus `dokumente.uebernahme`). Im Menü stehen die eigenen Bereiche vor den Bausteinen, weil unten am Handy nur vier Platz haben.
+Nichts wird doppelt eingetippt: Ein eingeordnetes Dokument lässt sich als Rechnung oder Angebot in ein Projekt, als Gerät mit Garantie oder als Vertrag übernehmen (`?dokument=<Nummer>` an den Formularen, gefüllt aus `dokumente.uebernahme`). Hat ein Dokument eine Frist zum Zahlen und im Projekt eine Rechnung, erledigt „bezahlt“ auf der einen Seite auch die andere, und unter „Steht an“ kommt es nur einmal (`Punkt.gleich`). Bei mehreren offenen Rechnungen zu einem Dokument entscheidet ein Mensch. Die Steuermappe nimmt die Lohnanteile der Projektrechnungen als Tabelle mit; was Paperless nicht als Datei liefert, steht darin als fehlend. Im Menü stehen die eigenen Bereiche vor den Bausteinen, weil unten am Handy nur vier Platz haben.
 
 ## Aus Stufe 1 noch offen
 

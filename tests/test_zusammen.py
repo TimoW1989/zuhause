@@ -138,6 +138,8 @@ def test_als_bezahlt_eingetragene_rechnung_erledigt_die_frist(c):
     heute_ = heute().isoformat()
     c.post(f"/projekte/{pid}/rechnungen/neu", data={**daten, "bezahlt": heute_})
     assert _dokument(c).erledigt == heute_
+    c.post("/projekte/rechnungen/1", data={**daten, "bezahlt": ""})  # war ein Irrtum
+    assert _bezahlt(c) == [None] and _dokument(c).erledigt is None
 
 
 def test_andere_fristen_bleiben_beim_bezahlen(c):
