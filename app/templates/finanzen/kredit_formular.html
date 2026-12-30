@@ -6,7 +6,7 @@
 <form class="karte" method="post" action="/finanzen/kredit/{{ k.id if k else 'neu' }}">
   <h2>{{ k.name if k else "Neuer Kredit" }}</h2>
   <div class="formular">
-  {{ m.fehlermeldung(fehler) }}
+  {{ m.fehlermeldung(fehler) }}{{ m.ausgang(f) }}
   {{ g.text("name", "Name", f.name, pflicht=true, hilfe="Zum Beispiel „Hauskredit“.") }}
   <div class="paar">{{ g.geld("rest", "Restschuld", f.rest) }}{{ g.text("stand", "Stand vom", f.stand, art="date", pflicht=true) }}</div>
   <div class="paar">{{ g.text("zins", "Sollzins in Prozent", f.zins, pflicht=true) }}{{ g.geld("rate", "Rate im Monat", f.rate) }}</div>

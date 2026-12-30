@@ -7,7 +7,7 @@
 {% block seite %}
 {% include "projekte/fundstellen.html" %}
 <section class="karte"><form class="formular" method="post" action="/projekte/{{ 'angebote/' ~ x.id if x else p.id ~ '/angebote/neu' }}">
-  {{ m.fehlermeldung(fehler) }}
+  {{ m.fehlermeldung(fehler) }}{{ m.ausgang(werte) }}
   {{ f.text("firma", "Firma", werte.firma or "", pflicht=true) }}
   {{ g.geld("betrag", "Preis", werte.betrag or "", "Mit Mehrwertsteuer, damit der Vergleich stimmt") }}
   {{ f.text("gueltig", "Gültig bis", werte.gueltig or "", art="date", hilfe="Eine Woche vorher kommt eine Erinnerung") }}

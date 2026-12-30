@@ -15,7 +15,7 @@
 <form class="karte" method="post" action="/finanzen/vertraege/{{ p.id if p else 'neu' }}">
   <h2>{{ p.name if p else "Neue Einnahme" if f.art == "einnahme" else "Neue Ausgabe" }}</h2>
   <div class="formular">
-  {{ m.fehlermeldung(fehler) }}
+  {{ m.fehlermeldung(fehler) }}{{ m.ausgang(f) }}
   <fieldset class="umschalter"><legend class="nur-sr">Art</legend>
     <label><input type="radio" name="art" value="ausgabe"{% if f.art != "einnahme" %} checked{% endif %}> Ausgabe</label>
     <label><input type="radio" name="art" value="einnahme"{% if f.art == "einnahme" %} checked{% endif %}> Einnahme</label></fieldset>

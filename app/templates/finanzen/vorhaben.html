@@ -8,7 +8,7 @@
 <div class="zwei">
 <form class="karte" method="post" action="/finanzen/vorhaben">
   <h2>Welches Geld ist dafür da?</h2>
-  {{ m.fehlermeldung(fehler) }}
+  {{ m.fehlermeldung(fehler) }}{{ m.ausgang(f) }}
   {% if konten %}<fieldset><legend>Diese Konten zählen für Vorhaben</legend>
   {% for k in konten %}<label class="wahl"><input type="checkbox" name="konto-{{ k.id }}" value="1"{% if f["konto-" ~ k.id] %} checked{% endif %}><span>{{ k.name }}<br><span class="leise klein">{{ k.betrag | euro }}{% if k.tag %}, Stand vom {{ datum(k.tag) }}{% endif %}</span></span></label>{% endfor %}</fieldset>
   {% else %}<p>Noch gibt es kein Konto. <a href="/finanzen/vermoegen">Legt eines an</a>, zum Beispiel euer Tagesgeld.</p>{% endif %}

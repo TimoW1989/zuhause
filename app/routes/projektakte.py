@@ -10,7 +10,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 
-from app import dokumente, foto, tagebuch, unterlagen
+from app import dokumente, formstand, foto, tagebuch, unterlagen
 from app import projekte as pr
 from app.dienste import paperless
 from app.dienste.abruf import DienstFehler
@@ -118,6 +118,25 @@ def zuschlag(request: Request, aid: int, w: dict = Depends(eingaben)):
 # --- Nachträge ---------------------------------------------------------------------------------
 
 
+NACHTRAGFELDER = {
+    "was": "Was kommt dazu?",
+    "grund": "Warum?",
+    "betrag": ("Betrag", formstand.geld),
+    "datum": "Vom",
+    "stand": ("Stand", formstand.aus(pr.NACHTRAG)),
+}
+ABNAHMEFELDER = {"abnahme": "Abnahme am", "gewaehr": "Gewährleistung bis"}
+
+
+def _nachtragwerte(n: Nachtrag) -> dict:
+    w = {k: x if x is not None else "" for k, x in vars(n).items()}
+    return w | {
+        "angebot": n.angebot_id,
+        "merkmal": n.merkmal_id or "",
+        "betrag": eingabe(n.betrag),
+    }
+
+
 def _nachtrag(request: Request, con, pid: int, n: Nachtrag | None, w=None, fehler=""):
     p = _holen(con, Projekt, pid)
     auftraege = [
@@ -129,8 +148,7 @@ def _nachtrag(request: Request, con, pid: int, n: Nachtrag | None, w=None, fehle
         )
         return _zu(f"/projekte/{pid}#angebote")
     if w is None and n:
-        w = {k: x if x is not None else "" for k, x in vars(n).items()}
-        w |= {"angebot": n.angebot_id, "merkmal": n.merkmal_id or "", "betrag": eingabe(n.betrag)}
+        w = formstand.mitgeben(_nachtragwerte(n), NACHTRAGFELDER)
     elif w is None:
         w = {"datum": heute().isoformat(), "stand": "angefragt"}
         w["angebot"] = auftraege[0].id if len(auftraege) == 1 else ""
@@ -160,6 +178,9 @@ def _nachtrag_speichern(request: Request, pid: int, n: Nachtrag | None, w: dict)
     try:
         with db.schreiben() as con:
             _holen(con, Projekt, pid)
+            if n:
+                n = _holen(con, Nachtrag, n.id)
+                formstand.abgleichen(w, _nachtragwerte(n), NACHTRAGFELDER)
             pr.nachtrag_speichern(con, pid, n, w, heute())
     except EingabeFehler as f:
         with db.lesen() as con:
@@ -210,7 +231,7 @@ def nachtrag_tun(request: Request, nr: int, tun: str):
 
 
 def _abnahme(request: Request, con, a: Angebot, w=None, fehler=""):
-    w = w or {k: getattr(a, k) or "" for k in ("abnahme", "gewaehr")}
+    w = w or formstand.mitgeben(vars(a), ABNAHMEFELDER)
     offen = [e for e in pr.alle(con, Eintrag, a.projekt_id) if e.offen]
     status, p = 422 if fehler else 200, _holen(con, Projekt, a.projekt_id)
     return _seite(request, "abnahme", status, p=p, a=a, w=w, fehler=fehler, maengel=offen)
@@ -228,6 +249,7 @@ def abnahme_speichern(request: Request, aid: int, w: dict = Depends(eingaben)):
     try:
         with db.schreiben() as con:
             a = _holen(con, Angebot, aid)
+            formstand.abgleichen(w, vars(a), ABNAHMEFELDER)
             pr.abnahme_speichern(con, a, w)
     except EingabeFehler as f:
         with db.lesen() as con:

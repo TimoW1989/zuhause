@@ -7,7 +7,14 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
-from app import dokumente, einstellungen, tagebuch, unterlagen, zahlungsbedingungen
+from app import (
+    dokumente,
+    einstellungen,
+    formstand,
+    tagebuch,
+    unterlagen,
+    zahlungsbedingungen,
+)
 from app import investition as inv
 from app import projekte as pr
 from app.dienste.abruf import DienstFehler
@@ -312,9 +319,33 @@ def zahlungsplan(request: Request, pid: int, w: dict = Depends(eingaben)):
     return _zu(f"/projekte/{pid}#kosten")
 
 
-def _bearbeiten(request: Request, p: Projekt, werte=None, fehler="", von=""):
+PROJEKTFELDER = {
+    "name": "Name",
+    "stand": ("Stand", formstand.aus(pr.STAENDE)),
+    "wunsch": "Wann?",
+    "dringend": ("Wie dringend?", formstand.aus(pr.DRINGEND)),
+    "jahr": "In welchem Jahr?",
+    "kosten_von": ("Kosten von", formstand.geld),
+    "kosten_bis": ("Kosten bis", formstand.geld),
+    "budget": ("Budget", formstand.geld),
+    "foerderung": ("Förderung", formstand.geld),
+    "foerderung_am": "Auszahlung erwartet",
+    "foerderung_da": "Förderung angekommen am",
+    "fin_betrag": ("Kreditbetrag", formstand.geld),
+    "fin_jahre": "Laufzeit in Jahren",
+    "fin_zins": "Zins in Prozent",
+    "fin_da": "Kredit ausgezahlt am",
+    "notiz": "Notiz",
+    "verbaut": "Was verbaut wurde",
+    "gefoerdert": ("Öffentlich gefördert", formstand.ja_nein),
+    "abschluss": "Fertig seit",
+    "gewaehr": "Gewährleistung bis",
+}
+
+
+def _projektwerte(p: Projekt) -> dict:
     tage = ("abschluss", "gewaehr", "foerderung_am", "foerderung_da", "fin_da")
-    werte = werte or {
+    return {
         **vars(p),
         "budget": eingabe(p.budget),
         "gefoerdert": "1" if p.gefoerdert else "",
@@ -325,6 +356,10 @@ def _bearbeiten(request: Request, p: Projekt, werte=None, fehler="", von=""):
         "jahr": p.jahr or "",
         **{k: getattr(p, k).isoformat() if getattr(p, k) else "" for k in tage},
     }
+
+
+def _bearbeiten(request: Request, p: Projekt, werte=None, fehler="", von=""):
+    werte = werte or formstand.mitgeben(_projektwerte(p), PROJEKTFELDER)
     status = 422 if fehler else 200
     staende = [(k, n) for k, n in pr.STAENDE.items() if k != "fertig"]
     return _seite(
@@ -361,10 +396,13 @@ def _jahr_aendern(con, p: Projekt, w: dict) -> None:
 
 @router.post("/projekte/{pid}/bearbeiten")
 def aendern(request: Request, pid: int, w: dict = Depends(eingaben)):
-    eingegeben = dict(w)
     try:
         with request.app.state.db.schreiben() as con:
             p = _holen(con, Projekt, pid)
+            try:
+                formstand.abgleichen(w, _projektwerte(p), PROJEKTFELDER, haken=("gefoerdert",))
+            finally:
+                eingegeben = dict(w)
             _jahr_aendern(con, p, w)
             pr.aendern(con, p, w, heute())
     except EingabeFehler as f:
@@ -523,6 +561,46 @@ def _werte(con, x) -> dict:
     return werte
 
 
+RECHNUNGSHAKEN = ("ueberweisung", "skonto_gezogen", "schluss")
+
+
+def _felder(con, x, geplant: bool) -> dict[str, formstand.Feld]:
+    """Was sich im Formular eines Angebots, einer Rechnung oder geplanten Zahlung ändern lässt."""
+    felder = {"firma": "Firma", "link": "Link", "notiz": "Notiz"}
+    felder["betrag"] = ("Betrag", formstand.geld)
+    if isinstance(x, Angebot):
+        felder |= {"gueltig": "Gültig bis", "wofuer": "Wofür?", "lohn": ("Lohn", formstand.geld)}
+        felder |= {"beginn": "Frühester Termin", "bedingungen": "Zahlungsbedingungen"}
+        felder["grund"] = "Warum dieses?"
+        for m in pr.merkmale(con, x.projekt_id, x.wofuer):
+            felder |= {
+                f"stand-{m.id}": (m.name, formstand.aus(pr.WERTUNGEN)),
+                f"aufschlag-{m.id}": (f"Aufschlag {m.name}", formstand.geld),
+                f"merknotiz-{m.id}": f"Anmerkung {m.name}",
+            }
+        return felder
+    zu = dict(pr.gehoert_zu(con, x.projekt_id, False, x.angebot_id))
+    felder["zu"] = ("Gehört zu", formstand.aus(zu | {"0": "kommt zusätzlich"}))
+    felder["faellig"] = "Wann?" if geplant else "Zahlen bis"
+    if geplant:
+        namen = {s.id: s.name for s in pr.alle(con, Schritt, x.projekt_id)}
+        return felder | {"was": "Wofür?", "schritt": ("Schritt", formstand.aus(namen))}
+    if not x.geplant:  # sonst steht dort nur vorbelegt, was es noch gar nicht gibt
+        felder["datum"] = "Rechnung vom"
+    return felder | {
+        "bezahlt": "Bezahlt am",
+        "lohn": ("Lohn", formstand.geld),
+        "ueberweisung": ("Per Überweisung", formstand.ja_nein),
+        "skonto": "Skonto in Prozent",
+        "skonto_bis": "Skonto bis",
+        "skonto_gezogen": ("Skonto abgezogen", formstand.ja_nein),
+        "einbehalt": ("Einbehalten", formstand.geld),
+        "einbehalt_bis": "Einbehalt auszahlen am",
+        "einbehalt_bezahlt": "Einbehalt ausgezahlt am",
+        "schluss": ("Schlussrechnung", formstand.ja_nein),
+    }
+
+
 def _bedingungen(auftraege: list[Angebot]) -> list[tuple[str, str]]:
     """Was in den Aufträgen zur Zahlung steht, zum Danebenlegen."""
     out = []
@@ -542,7 +620,7 @@ def _formular(
     p = _holen(con, Projekt, pid)
     auftraege = [a for a in pr.alle(con, Angebot, pid) if a.angenommen]
     if werte is None and x:
-        werte = _werte(con, x)
+        werte = formstand.mitgeben(_werte(con, x), _felder(con, x, planen))
     elif werte is None and art is Rechnung:
         firma = auftraege[0].firma if len(auftraege) == 1 else ""
         werte = {"datum": heute().isoformat(), "ueberweisung": "1", "firma": firma}
@@ -592,10 +670,14 @@ def _formular_speichern(request: Request, art, pid: int, x, w: dict):
     try:
         with db.schreiben() as con:
             _holen(con, Projekt, pid)
+            if x:
+                x = _holen(con, art, x.id)
+                haken = RECHNUNGSHAKEN if art is Rechnung and not planen else ()
+                formstand.abgleichen(w, _werte(con, x), _felder(con, x, planen), haken)
             if art is Angebot:
                 pr.angebot_speichern(con, pid, x, w)
             elif planen:
-                if x and not pr.holen(con, Rechnung, x.id).geplant:
+                if x and not x.geplant:
                     raise EingabeFehler("Dazu gibt es inzwischen eine Rechnung.")
                 pr.zahlung_planen(con, pid, x, w, heute())
             else:

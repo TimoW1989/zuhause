@@ -8,7 +8,7 @@ from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from fastapi import Request
+from fastapi import Request, Response
 from fastapi.templating import Jinja2Templates
 
 from app import einstellungen, personen
@@ -149,3 +149,28 @@ def render(request: Request, vorlage: str, status_code: int = 200, **ctx):
                 aktive = einstellungen.aktive_bereiche(con, state.bereiche)
             ctx["menue"] = menue(aktive, state.bausteine)
     return templates.TemplateResponse(request, vorlage, ctx, status_code=status_code)
+
+
+def fehlerseite(request: Request, status: int, text: str = "") -> Response:
+    """Für alles, was es nicht (mehr) gibt oder nicht geht, bei jeder Methode. Mit htmx lädt die
+    offene Seite neu und zeigt den Grund oben: Dort steht dann auch, was inzwischen anders ist."""
+    if not text and request.method == "GET":
+        text = "Diese Seite gibt es nicht."
+    elif not text and status == 422:
+        text = "Das ließ sich nicht speichern, eine Angabe fehlt oder passt nicht."
+    elif not text:
+        text = (
+            "Das gibt es nicht mehr. Gespeichert wurde nichts."
+        )
+    if "hx-request" in request.headers:
+        if request.method == "GET":
+            return Response(text, status, media_type="text/plain")
+        hinweis(request, text, "fehler")
+        return Response(text, status, {"HX-Refresh": "true"}, "text/plain")
+    kennung, _, dahinter = request.url.path.strip("/").partition("/")
+    bereich = next((b for b in einstellungen.BEREICHE if b.kennung == kennung and b.symbol), None)
+    if not dahinter or getattr(request.state, "person", None) is None:
+        bereich = None  # gerade dort klemmt es, oder niemand ist angemeldet
+    titel = {403: "Das geht nicht", 422: "Das hat nicht geklappt"}.get(status, "Nicht gefunden")
+    ctx = {"text": text, "titel": titel, "bereich": bereich}
+    return render(request, "fehler.html", status, pfad="", **ctx)

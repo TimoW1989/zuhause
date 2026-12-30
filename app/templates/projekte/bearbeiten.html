@@ -6,7 +6,7 @@
 {% block seite %}
 <section class="karte"><form class="formular" method="post" action="/projekte/{{ p.id }}/bearbeiten">
   {% if von == "plan" %}<input type="hidden" name="von" value="plan">{% endif %}
-  {{ m.fehlermeldung(fehler) }}
+  {{ m.fehlermeldung(fehler) }}{{ m.ausgang(werte) }}
   {{ f.text("name", "Name", werte.name, pflicht=true) }}
   {% if p.stand == "fertig" %}<div class="paar">{{ f.text("abschluss", "Fertig seit", werte.abschluss, art="date", pflicht=true) }}{{ f.text("gewaehr", "Gewährleistung bis", werte.gewaehr, art="date") }}</div>
   <input type="hidden" name="wunsch" value="{{ werte.wunsch }}">

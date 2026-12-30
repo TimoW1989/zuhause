@@ -9,7 +9,11 @@ from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import FastAPI, Request, Response
-from fastapi.exception_handlers import http_exception_handler
+from fastapi.exception_handlers import (
+    http_exception_handler,
+    request_validation_exception_handler,
+)
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
@@ -20,7 +24,13 @@ from app.config import Settings, laden
 from app.db import Datenbank
 from app.dienste.abruf import Speicher
 from app.einstellungen import alle_bereiche
-from app.web import EinrichtungNoetig, FremdeHerkunft, NichtAngemeldet, NurVerwalter, render
+from app.web import (
+    EinrichtungNoetig,
+    FremdeHerkunft,
+    NichtAngemeldet,
+    NurVerwalter,
+    fehlerseite,
+)
 
 HIER = Path(__file__).parent
 ANGEMELDET_BLEIBEN_S = 180 * 24 * 3600
@@ -122,7 +132,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
 
     @app.exception_handler(NurVerwalter)
     async def nur_verwalter(request: Request, exc: NurVerwalter) -> Response:
-        return PlainTextResponse("Das kann nur, wer „Zuhause“ verwaltet.", status_code=403)
+        return fehlerseite(request, 403, "Das kann nur, wer „Zuhause“ verwaltet.")
 
     @app.exception_handler(FremdeHerkunft)
     async def fremd(request: Request, exc: FremdeHerkunft) -> Response:
@@ -133,15 +143,24 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
         """Eine Nummer in der Adresse, die nicht einmal in die Datenbank passt."""
         return PlainTextResponse("Nicht gefunden", status_code=404)
 
+    def _daten(request: Request) -> bool:
+        """Bilder und nachgeladene Teile: Eine ganze Seite hätte dort nichts verloren."""
+        nachgeladen = request.method == "GET" and "hx-request" in request.headers
+        return nachgeladen or request.url.path.startswith(("/static/", "/teile/", "/foto/"))
+
     @app.exception_handler(HTTPException)
-    async def nicht_gefunden(request: Request, exc: HTTPException) -> Response:
+    async def abgelehnt(request: Request, exc: HTTPException) -> Response:
         """Ein alter Link oder gerade von der anderen Person gelöscht: Seite statt JSON."""
-        pfad, teil = request.url.path, ("/static/", "/teile/", "/foto/")
-        seite = request.method == "GET" and "hx-request" not in request.headers
-        if exc.status_code != 404 or not seite or pfad.startswith(teil):
+        if exc.status_code not in (404, 405, 422) or _daten(request):
             return await http_exception_handler(request, exc)
-        text = exc.detail if exc.detail != "Not Found" else "Diese Seite gibt es nicht."
-        return render(request, "fehler.html", 404, text=text, pfad="")
+        ohne_grund = exc.detail == HTTPException(exc.status_code).detail
+        return fehlerseite(request, exc.status_code, "" if ohne_grund else exc.detail)
+
+    @app.exception_handler(RequestValidationError)
+    async def unlesbar(request: Request, exc: RequestValidationError) -> Response:
+        if _daten(request):
+            return await request_validation_exception_handler(request, exc)
+        return fehlerseite(request, 422)
 
     app.add_exception_handler(schutz.Gesperrt, schutz.nachfragen)
 

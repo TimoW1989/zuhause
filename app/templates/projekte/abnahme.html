@@ -5,7 +5,7 @@
 {% block reiter %}{% endblock %}
 {% block seite %}
 <section class="karte"><form class="formular" method="post" action="/projekte/abnahme/{{ a.id }}">
-  {{ m.fehlermeldung(fehler) }}
+  {{ m.fehlermeldung(fehler) }}{{ m.ausgang(w) }}
   {% if maengel %}<p class="meldung meldung-warnung">{{ "Ein Mangel ist" if maengel | length == 1 else maengel | length ~ " Mängel sind" }} noch offen. <a href="/projekte/{{ p.id }}/tagebuch">Ansehen</a></p>{% endif %}
   {{ f.text("abnahme", "Abnahme am", w.abnahme or "", art="date", hilfe="Ein Termin in der Zukunft kommt eine Woche vorher unter „Steht an“.") }}
   {{ f.auswahl("jahre", "Gewährleistung ab der Abnahme", [("", "eigenes Datum"), ("5", "5 Jahre, oft bei Arbeiten am Haus"), ("4", "4 Jahre, oft bei VOB-Verträgen"), ("2", "2 Jahre, oft bei Kauf und kleinen Arbeiten")], w.jahre or "") }}

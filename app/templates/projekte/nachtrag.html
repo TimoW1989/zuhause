@@ -5,7 +5,7 @@
 {% block reiter %}{% endblock %}
 {% block seite %}
 <section class="karte"><form class="formular" method="post" action="/projekte/{{ 'nachtraege/' ~ n.id if n else p.id ~ '/nachtraege/neu' }}">
-  {{ m.fehlermeldung(fehler) }}
+  {{ m.fehlermeldung(fehler) }}{{ m.ausgang(w) }}
   {{ f.auswahl("angebot", "Zu welchem Auftrag?", ([] if auftraege | length == 1 else [("", "Bitte wählen")]) + auftraege, w.angebot) }}
   {{ f.text("was", "Was kommt dazu?", w.was or "", pflicht=true) }}
   {{ f.text("grund", "Warum?", w.grund or "", laenge=200) }}

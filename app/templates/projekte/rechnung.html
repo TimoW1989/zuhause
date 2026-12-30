@@ -7,7 +7,7 @@
 {% block seite %}
 {% include "projekte/fundstellen.html" %}
 <section class="karte"><form class="formular" method="post" action="/projekte/{{ 'rechnungen/' ~ x.id if x else p.id ~ '/rechnungen/neu' }}">
-  {{ m.fehlermeldung(fehler) }}
+  {{ m.fehlermeldung(fehler) }}{{ m.ausgang(werte) }}
   {% if zu %}{{ f.auswahl("zu", "Gehört zu", [("", zu_leer)] + zu + [("0", "nichts davon, kommt zusätzlich")], werte.zu or "", "Eine geplante Zahlung wird durch die Rechnung ersetzt. So zählt nichts doppelt.") }}{% endif %}
   {{ f.text("firma", "Firma oder Laden", werte.firma or "", pflicht=true) }}
   {{ g.geld("betrag", "Betrag", werte.betrag or "") }}

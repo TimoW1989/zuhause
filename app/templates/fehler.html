@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block titel %}Nicht gefunden{% endblock %}
+{% block titel %}{{ titel }}{% endblock %}
 {% block inhalt %}
-<h1>Nicht gefunden</h1>
+<h1>{{ titel }}</h1>
 <section class="karte"><p>{{ text }}</p>
-<p class="abstand"><a class="knopf knopf-haupt" href="/">Zur Startseite</a></p></section>
+<div class="knopfleiste abstand">{% if bereich %}<a class="knopf knopf-haupt" href="/{{ bereich.kennung }}">Zu {{ bereich.name }}</a>{% endif %}<a class="knopf{{ ' knopf-haupt' if not bereich }}" href="/">Zur Startseite</a></div></section>
 {% endblock %}

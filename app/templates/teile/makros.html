@@ -11,3 +11,5 @@
 {{ feld("passwort", "Passwort", art="password", auto="new-password", hilfe="Mindestens 8 Zeichen. Gut sind drei oder vier zufällige Wörter.") }}
 {{ feld("wiederholung", "Passwort wiederholen", art="password", auto="new-password") }}
 {% endmacro %}
+{# Was beim Öffnen im Formular stand, siehe app/formstand.py #}
+{% macro ausgang(werte) %}{% if werte.ausgangswerte %}<input type="hidden" name="ausgangswerte" value="{{ werte.ausgangswerte }}">{% endif %}{% endmacro %}
