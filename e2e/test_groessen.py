@@ -1418,6 +1418,32 @@ def test_essen_handy_ohne_javascript(browser, server, zustand):
         kontext.close()
 
 
+def test_langsame_antwort_zeigt_sich(browser, server, zustand):
+    """Erst nach einem Augenblick, sonst flackert jede schnelle Antwort."""
+    kontext = browser.new_context(
+        base_url=server[0], viewport={"width": 390, "height": 844}, storage_state=zustand
+    )
+    s = kontext.new_page()
+    halten = []
+    s.route("**/*", lambda r: halten.append(r) if r.request.method == "POST" else r.continue_())
+    try:
+        s.goto("/haushalt/einkauf?liste=todo.einkauf")
+        s.get_by_placeholder("Was fehlt?").fill("Senf")
+        s.locator("#artikel-dazu").click()
+        streifen = "+getComputedStyle(document.body, '::after').opacity"
+        assert s.evaluate(streifen) == 0
+        s.wait_for_timeout(900)
+        assert s.evaluate(streifen) == 1
+        if BILDER:
+            s.screenshot(path=f"{BILDER}/laedt-handy.png")
+        assert float(s.locator("#artikel-dazu").evaluate("e => getComputedStyle(e).opacity")) < 0.7
+        halten[0].abort()
+        s.wait_for_timeout(300)
+        assert s.evaluate("getComputedStyle(document.body, '::after').content") == "none"
+    finally:
+        kontext.close()
+
+
 def test_doppelter_tipp_am_handy_traegt_nur_einmal_ein(browser, server, zustand):
     kontext = browser.new_context(
         base_url=server[0], viewport={"width": 390, "height": 844}, storage_state=zustand
@@ -1744,29 +1770,3 @@ def test_anmelden_ohne_passwort(browser, server, zustand, groesse, schema):
     s.get_by_text("Alle anderen Geräte sind abgemeldet.").wait_for()
     assert [f for f in fehler if "422" not in f] == []
     kontext.close()
-
-
-def test_langsame_antwort_zeigt_sich(browser, server, zustand):
-    """Erst nach einem Augenblick, sonst flackert jede schnelle Antwort."""
-    kontext = browser.new_context(
-        base_url=server[0], viewport={"width": 390, "height": 844}, storage_state=zustand
-    )
-    s = kontext.new_page()
-    halten = []
-    s.route("**/*", lambda r: halten.append(r) if r.request.method == "POST" else r.continue_())
-    try:
-        s.goto("/haushalt/einkauf?liste=todo.einkauf")
-        s.get_by_placeholder("Was fehlt?").fill("Senf")
-        s.locator("#artikel-dazu").click()
-        streifen = "+getComputedStyle(document.body, '::after').opacity"
-        assert s.evaluate(streifen) == 0
-        s.wait_for_timeout(900)
-        assert s.evaluate(streifen) == 1
-        if BILDER:
-            s.screenshot(path=f"{BILDER}/laedt-handy.png")
-        assert float(s.locator("#artikel-dazu").evaluate("e => getComputedStyle(e).opacity")) < 0.7
-        halten[0].abort()
-        s.wait_for_timeout(300)
-        assert s.evaluate("getComputedStyle(document.body, '::after').content") == "none"
-    finally:
-        kontext.close()
