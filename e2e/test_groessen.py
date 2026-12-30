@@ -161,6 +161,7 @@ SEITEN = [
     "/einstellungen/bereiche",
     "/einstellungen/verbindungen",
     "/einstellungen/verbindungen?anbieter=anderer",
+    "/einstellungen/verbindungen/hausmeldungen",
     "/einstellungen/links",
     "/einstellungen/zugang",
 ]
@@ -960,6 +961,19 @@ def zustand(browser, server):
     s.goto("/einstellungen/astro")
     s.get_by_role("button", name="Aus Home Assistant übernehmen").click()
     expect(s.get_by_role("status")).to_contain_text("Standort aus Home Assistant")
+    s.goto("/einstellungen/verbindungen")
+    expect(s.get_by_text("verbunden", exact=True)).to_have_count(4)
+    s.get_by_role("link", name="Müll, Unwetter").click()
+    s.get_by_label("Schalter „Müll steht draußen“").select_option("Tonne steht an der Straße")
+    s.get_by_label("Sensor mit der Warnstufe").select_option("Warnstufe Wind")
+    s.get_by_role("button", name="Speichern", exact=True).click()
+    expect(s.get_by_role("status")).to_contain_text("Hinweise gespeichert")
+    s.get_by_text("Messwert hinzufügen").click()
+    s.get_by_label("So heißt es unter „Steht an“").fill("Filter wechseln")
+    s.get_by_label("Wert in Home Assistant").select_option("Filter Rest")
+    s.get_by_label("dieser Schwelle liegt").fill("20")
+    s.get_by_role("button", name="Hinzufügen").click()
+    expect(s.get_by_text("unter 20, jetzt 12 %")).to_be_visible()
     lernen(s)
     haushalt_fuellen(s)
     essen_fuellen(s)

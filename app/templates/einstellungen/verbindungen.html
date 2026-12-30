@@ -3,7 +3,7 @@
 {% block seite %}
 {% for d, name, was, hilfe, adresse in dienste %}
 <section class="karte" aria-labelledby="t-{{ d }}">
-  <div class="kopfzeile"><h2 id="t-{{ d }}">{{ name }}</h2>{% if adresse %}<span role="status" hx-get="/einstellungen/verbindungen/{{ d }}/stand" hx-trigger="load"><span class="marke">eingerichtet</span></span>{% else %}<span class="leise klein">noch nicht verbunden</span>{% endif %}</div>
+  <div class="kopfzeile"><h2 id="t-{{ d }}">{{ name }}</h2>{% if adresse %}<span aria-live="polite" hx-get="/einstellungen/verbindungen/{{ d }}/stand" hx-trigger="load"><span class="marke">eingerichtet</span></span>{% else %}<span class="leise klein">noch nicht verbunden</span>{% endif %}</div>
   {% if d == "sprachmodell" %}{% include "einstellungen/sprachmodell.html" %}{% else %}
   <form method="post" action="/einstellungen/verbindungen/{{ d }}" class="formular">
     {% if betroffen == d %}{{ m.fehlermeldung(fehler) }}{% endif %}

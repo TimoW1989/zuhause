@@ -69,5 +69,18 @@ def create_app():
         "rezepte.example/leer": httpx.Response(200, html=TEXT),
     }
     quellen_bereitstellen(attrappen)
+    attrappen.zustaende = {
+        "input_boolean.tonne_steht": ("off", "Tonne steht an der Straße", {}),
+        "sensor.wind_warnstufe": (
+            "3",
+            "Warnstufe Wind",
+            {
+                "warning_count": 1,
+                "warning_1_level": 3,
+                "warning_1_headline": "Sturmböen bis zum Abend",
+            },
+        ),
+        "sensor.filter_rest": ("12", "Filter Rest", {"unit_of_measurement": "%"}),
+    }
     attrappen.modell_dauer = 1.5  # damit der Zustand „entsteht gerade“ zu sehen ist
     return _create_app(transport=attrappen)

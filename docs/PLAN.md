@@ -43,13 +43,13 @@ Sie passen nur zu einem bestimmten Haus und liegen deshalb in einem eigenen, pri
 
 ## Lernen
 
-Der Lernstand gehört immer einer Person. Ein Thema kann gemeinsam sein: Plan, Lektionen und Quellen sind dann geteilt, Notizen, Karten im Stapel und eigene Karten nicht. Lernen hat eine eigene Kachel; unter „Steht an“ kommt nur ein fertiger Plan, der auf die Freigabe wartet, und nur bei der Person, die ihn bestellt hat.
+Der Lernstand gehört immer einer Person. Ein Thema kann gemeinsam sein: Plan, Lektionen und Quellen sind dann geteilt, Notizen, Karten im Stapel und eigene Karten nicht. Lernen hat eine eigene Kachel; unter „Steht an“ kommt nur ein fertiger Plan, der auf die Freigabe wartet, oder eine Recherche, die nicht weiterkommt, und nur bei der Person, die sie bestellt hat. Name, Ziel und Zeit eines geteilten Themas ändert nur, wer es angelegt hat.
 
 **Recherche** (`app/recherche.py`) in drei Schritten, jeder gesichert: Ein günstiges Modell sucht im Netz, `app/quellenpruefung.py` prüft jede Quelle selbst (Webseite erreichbar und Titel passend, YouTube über oEmbed, Bücher über die DNB), ein stärkeres Modell schreibt ohne Suche den Plan als JSON. Geprüft wird vor dem Planen, damit der Plan nur Bestätigtes nennen kann. Suchen geht nur mit OpenRouter; andere Anbieter schreiben Pläne ohne Quellen. Seiten, die automatische Abrufe ablehnen, fallen weg, das wird nicht umgangen.
 
-**Kosten** (`app/ki.py`): Vor jeder Anfrage steht die Schätzung im Buch, danach der genannte Betrag. Preise kommen aus der Modellliste des Anbieters und stehen nie im Programm. Welche Modellreihen die Einstellungen anbieten und empfehlen, steht nur in `app/modellwahl.py`; der Preis bei der Auswahl wird notiert, damit eine Änderung auffällt. Geldgrenze und Anfragengrenze gelten für Lernen und Rezepte zusammen. Bei OpenRouter verlangt das Dashboard zuerst Anbieter ohne Speicherung (`zdr`), sonst wenigstens solche, die keine Daten sammeln; für die Suchmaschine dahinter gilt das nicht.
+**Kosten** (`app/ki.py`): Vor jeder Anfrage steht die Schätzung im Buch, danach der genannte Betrag. Preise kommen aus der Modellliste des Anbieters und stehen nie im Programm. Gescheitertes ohne Kosten zählt nicht zur Anfragengrenze; nach zehn Fehlschlägen in einer Stunde ist Pause. Welche Modellreihen die Einstellungen anbieten und empfehlen, steht nur in `app/modellwahl.py`; der Preis bei der Auswahl wird notiert, damit eine Änderung auffällt. Geldgrenze und Anfragengrenze gelten für Lernen und Rezepte zusammen. Bei OpenRouter verlangt das Dashboard zuerst Anbieter ohne Speicherung (`zdr`), sonst wenigstens solche, die keine Daten sammeln; für die Suchmaschine dahinter gilt das nicht.
 
-**Karten** (`app/lernkarten.py`): Den Zeitplan rechnet FSRS (Paket `fsrs`) in ganzen Tagen und ohne Zufall, damit der Knopf genau den Termin nennt, der dann gilt. Zwei Abfragen derselben Karte kommen nie am selben Tag. Keine Serien, Punkte oder Ranglisten.
+**Karten** (`app/lernkarten.py`): Den Zeitplan rechnet FSRS (Paket `fsrs`) in ganzen Tagen und ohne Zufall, damit der Knopf genau den Termin nennt, der dann gilt. Zwei Abfragen derselben Karte kommen nie am selben Tag. Ist mehr als das Doppelte der Tagesmenge fällig, bleiben neue Karten weg, bis aufgeholt ist oder jemand „Trotzdem neue lernen“ tippt. Keine Serien, Punkte oder Ranglisten.
 
 ## Dokumente
 
@@ -75,7 +75,9 @@ Zutaten stehen als Text im Rezept, eine je Zeile. Gerechnet wird erst beim Anzei
 
 Was noch nicht eingerichtet ist (Kalender, Sensoren, Standort, Paperless, Immich, Einkaufslisten), steht in einer Karte „Noch einzurichten“ statt als Hinweis in jeder Kachel. Verbindungen sieht dort nur, wer verwaltet.
 
-Die Suche nimmt die Artikel der Einkaufslisten aus Home Assistant dazu: aus dem kurzen Speicher, sonst mit zwei Sekunden Geduld. Antwortet Home Assistant nicht, sucht der Rest ohne sie.
+Die Suche nimmt die Artikel der Einkaufslisten aus Home Assistant dazu: aus dem kurzen Speicher, sonst mit zwei Sekunden Geduld. Antwortet Home Assistant nicht, sucht der Rest ohne sie. Ein Baustein kann eigene Treffer beisteuern (`suche` in `app/bausteine.py`).
+
+**Hinweise fürs Haus** (`app/hausmeldungen.py`): Müll steht draußen, Unwetterwarnung und Wartung nach Messwert lesen nur mit. Welche Werte aus Home Assistant zählen, wählt man unter Verbindungen aus, im Programm steht keine Kennung.
 
 ## Große Projekte
 

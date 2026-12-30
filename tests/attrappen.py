@@ -147,6 +147,7 @@ class Attrappen(httpx.MockTransport):
         self.aufrufe: list[httpx.Request] = []
         self.aus: set[str] = set()
         self.antworten: dict[str, httpx.Response] = {}
+        self.zustaende: dict[str, tuple[str, str, dict]] = {}  # Kennung → Wert, Name, Merkmale
         self.erinnerungen = True
         self.wolken = 5
         self.paperless = Paperless(self.heute, TOKEN)
@@ -226,6 +227,10 @@ class Attrappen(httpx.MockTransport):
                 for k, (wert, einheit) in MESSWERTE.items()
             ] + [
                 {"entity_id": k, "state": "2", "attributes": self._merkmale(k)} for k in self.listen
+            ]
+            liste += [
+                {"entity_id": k, "state": wert, "attributes": {"friendly_name": name} | mehr}
+                for k, (wert, name, mehr) in self.zustaende.items()
             ]
             if r.url.path == "/api/states":
                 return httpx.Response(200, json=liste)
