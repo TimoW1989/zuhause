@@ -9,8 +9,10 @@ from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import FastAPI, Request, Response
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from app import bausteine, melder, personen, schutz
@@ -18,7 +20,7 @@ from app.config import Settings, laden
 from app.db import Datenbank
 from app.dienste.abruf import Speicher
 from app.einstellungen import alle_bereiche
-from app.web import EinrichtungNoetig, FremdeHerkunft, NichtAngemeldet, NurVerwalter
+from app.web import EinrichtungNoetig, FremdeHerkunft, NichtAngemeldet, NurVerwalter, render
 
 HIER = Path(__file__).parent
 ANGEMELDET_BLEIBEN_S = 180 * 24 * 3600
@@ -125,6 +127,16 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
     async def zahl_zu_gross(request: Request, exc: OverflowError) -> Response:
         """Eine Nummer in der Adresse, die nicht einmal in die Datenbank passt."""
         return PlainTextResponse("Nicht gefunden", status_code=404)
+
+    @app.exception_handler(HTTPException)
+    async def nicht_gefunden(request: Request, exc: HTTPException) -> Response:
+        """Ein alter Link oder gerade von der anderen Person gelöscht: Seite statt JSON."""
+        pfad, teil = request.url.path, ("/static/", "/teile/", "/foto/")
+        seite = request.method == "GET" and "hx-request" not in request.headers
+        if exc.status_code != 404 or not seite or pfad.startswith(teil):
+            return await http_exception_handler(request, exc)
+        text = exc.detail if exc.detail != "Not Found" else "Diese Seite gibt es nicht."
+        return render(request, "fehler.html", 404, text=text, pfad="")
 
     app.add_exception_handler(schutz.Gesperrt, schutz.nachfragen)
 

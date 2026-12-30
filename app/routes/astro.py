@@ -61,11 +61,11 @@ def begruendung(n: astro.Nacht) -> str:
     if not m.scheint:
         mond = "Der Mond stört nicht."
     elif m.aufgang and not (m.untergang and m.untergang < m.aufgang):
-        mond = f"Der Mond geht um {_uhr(m.aufgang)} Uhr auf ({m.anteil} %)."
+        mond = f"Der Mond geht um {_uhr(m.aufgang)} Uhr auf ({m.anteil}\u00a0%)."
     elif m.untergang:
-        mond = f"Der Mond geht um {_uhr(m.untergang)} Uhr unter ({m.anteil} %)."
+        mond = f"Der Mond geht um {_uhr(m.untergang)} Uhr unter ({m.anteil}\u00a0%)."
     else:
-        mond = f"Der Mond scheint die ganze Nacht ({m.anteil} %)."
+        mond = f"Der Mond scheint die ganze Nacht ({m.anteil}\u00a0%)."
     return f"{', '.join(teile)}. {mond}"
 
 

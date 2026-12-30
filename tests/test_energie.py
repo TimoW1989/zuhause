@@ -31,10 +31,10 @@ def test_satz(werte, satz):
 def test_kacheln():
     m = {"sonne": 3.44, "haus": None, "laden": 0.0, "entladen": 1.0, "bezug": 0.01}
     assert energie.kacheln(m) == [
-        ("Sonne", "3,4 kW"),
+        ("Sonne", "3,4\u00a0kW"),
         ("Haus", "–"),
-        ("Akku entlädt", "1,0 kW"),
-        ("Netz", "0,0 kW"),
+        ("Akku entlädt", "1,0\u00a0kW"),
+        ("Netz", "0,0\u00a0kW"),
     ]
 
 
@@ -72,7 +72,7 @@ def test_kachel(verbunden, attrappen):
     }
     c.post("/einstellungen/verbindungen/energie", data=daten)
     seite = c.get("/teile/energie").text
-    assert "lädt den Akku" in seite and "3,4 kW" in seite and "Akku 64 %" in seite
+    assert "lädt den Akku" in seite and "3,4\u00a0kW" in seite and "Akku 64&nbsp;%" in seite
     c.app.state.speicher.leeren()
     kaputt = {"state": "unavailable", "attributes": {"unit_of_measurement": "W"}}
     attrappen.antworten["/api/states/sensor.haus_house_power"] = httpx.Response(200, json=kaputt)

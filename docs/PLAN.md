@@ -50,6 +50,12 @@ Alles bleibt in Paperless, „Zuhause“ merkt sich nur Nummer, Titel, Absender,
 
 `suche.QUELLEN` durchsucht nur Titel und Absender des Eingeordneten, ohne Netz. Der Volltext läuft über Paperless und steht unter `/dokumente/suche?q=…`.
 
+## Startseite und Suche
+
+Was noch nicht eingerichtet ist (Kalender, Sensoren, Standort, Paperless, Immich, Einkaufslisten), steht in einer Karte „Noch einzurichten“ statt als Hinweis in jeder Kachel. Verbindungen sieht dort nur, wer verwaltet.
+
+Die Suche nimmt die Artikel der Einkaufslisten aus Home Assistant dazu: aus dem kurzen Speicher, sonst mit zwei Sekunden Geduld. Antwortet Home Assistant nicht, sucht der Rest ohne sie.
+
 ## Zwischen den Bereichen
 
 Nichts wird doppelt eingetippt: Ein eingeordnetes Dokument lässt sich als Rechnung oder Angebot in ein Projekt, als Gerät mit Garantie oder als Vertrag übernehmen (`?dokument=<Nummer>` an den Formularen, gefüllt aus `dokumente.uebernahme`). Im Menü stehen die eigenen Bereiche vor den Bausteinen, weil unten am Handy nur vier Platz haben.

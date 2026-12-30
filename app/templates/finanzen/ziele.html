@@ -15,7 +15,7 @@
 <div class="spalten">
 {% for a, kredit in aussichten %}{% set z = a.ziel %}<section class="karte" aria-labelledby="t-z{{ z.id }}">
   <div class="kopfzeile"><h2 id="t-z{{ z.id }}"><a href="/finanzen/ziele/{{ z.id }}">{{ z.name }}</a></h2>{% if not z.offen %}<span class="marke marke-gut">erreicht</span>{% elif hat_einnahmen and a.reicht is not none %}<span class="marke {{ 'marke-gut' if a.reicht else 'marke-warnung' }}">{{ "reicht" if a.reicht else "reicht nicht" }}</span>{% endif %}</div>
-  <div class="akku"><span>{{ z.vorhanden | euro }} von {{ z.netto | euro }}</span><progress max="100" value="{{ z.anteil }}" aria-label="Gespart in Prozent">{{ z.anteil }} %</progress></div>
+  <div class="akku"><span>{{ z.vorhanden | euro }} von {{ z.netto | euro }}</span><progress max="100" value="{{ z.anteil }}" aria-label="Gespart in Prozent">{{ z.anteil }}&nbsp;%</progress></div>
   {% if z.foerderung %}<p class="leise klein">{{ z.betrag | euro }} abzüglich {{ z.foerderung | euro }} Förderung</p>{% endif %}
   {% if z.offen %}
   {% if a.rate is not none %}<p class="abstand-klein"><strong>{{ a.rate | euro }} im Monat</strong> bis {{ z.bis | monat }}{% if z.bis < heute %}. Der Termin ist schon vorbei.{% endif %}</p>

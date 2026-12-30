@@ -52,7 +52,7 @@
       {% if leer %}<h2 class="leise klein" id="t-leer">Gerade leer</h2><ul class="leere" aria-labelledby="t-leer">{% for g in leer %}<li><a class="knopf" href="/haushalt/einkauf?liste={{ g.kennung | urlencode }}">{{ g.name }}</a></li>{% endfor %}</ul>{% endif %}
       {% if weg %}<p class="leise klein">Home Assistant liefert gerade nicht: {% for g in weg %}{{ g.name }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
     </div>{% endif %}
-    {% if gruppen | selectattr("zuletzt") | list %}<details class="karte abgehakt"{% if auf %} open{% endif %}><summary>Zuletzt abgehakt</summary><p class="leise klein">Antippen setzt es wieder auf die Liste.</p>
+    {% if gruppen | selectattr("zuletzt") | list %}<details class="karte abgehakt" id="abgehakt"{% if auf %} open{% endif %}><summary>Zuletzt abgehakt</summary><p class="leise klein">Antippen setzt es wieder auf die Liste.</p>
       {% for g in gruppen if g.zuletzt %}<h3 class="laden">{{ g.name }}</h3>{{ abgehakte(g) }}{% endfor %}</details>{% endif %}
   </div>
   {% endif %}

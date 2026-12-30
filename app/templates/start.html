@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block inhalt %}
-<div class="gruss"><div><h1>{{ gruss }}, {{ person.name }}</h1><p class="leise">{{ datum }}</p></div><a class="knopf nur-symbol" href="/suche" aria-label="Suchen">{{ symbol("lupe") }}</a></div>
+<div class="gruss"><div><h1>{{ gruss }}, {{ person.name[:1] | upper }}{{ person.name[1:] }}</h1><p class="leise">{{ datum }}</p></div><a class="knopf nur-symbol" href="/suche" aria-label="Suchen">{{ symbol("lupe") }}</a></div>
 {% if "termine" in aktive %}
 <div class="stapel" hx-get="/teile/woche" hx-trigger="load, every 15m"><section class="karte leise">Termine werden geladen …</section></div>
 {% endif %}
@@ -20,6 +20,10 @@
   </div>{% endif %}
 </div>
 {% endif %}
+{% if fehlt %}<section class="karte" aria-labelledby="t-einrichten">
+  <h2 id="t-einrichten">Noch einzurichten</h2>
+  <ul class="punkte">{% for text, ziel in fehlt %}<li><span class="text"><a href="{{ ziel }}">{{ text }}</a></span></li>{% endfor %}</ul>
+</section>{% endif %}
 <section aria-labelledby="t-links">
   <div class="kopfzeile"><h2 id="t-links">Unsere Links</h2></div>
   <ul class="links">

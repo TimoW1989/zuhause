@@ -21,8 +21,8 @@ class Termin:
     kalender: str
 
 
-def _abruf(v: Verbindung, transport=None) -> Abruf:
-    return Abruf(NAME, v, {"Authorization": f"Bearer {v.schluessel}"}, transport)
+def _abruf(v: Verbindung, transport=None, zeit: float = 8.0) -> Abruf:
+    return Abruf(NAME, v, {"Authorization": f"Bearer {v.schluessel}"}, transport, zeit)
 
 
 def kalender(v: Verbindung, transport=None) -> dict[str, str]:
@@ -118,10 +118,12 @@ def listen(v: Verbindung, transport=None) -> dict[str, str]:
     }
 
 
-def artikel(v: Verbindung, listen: list[str], transport=None) -> dict[str, list[Artikel]]:
+def artikel(
+    v: Verbindung, listen: list[str], transport=None, zeit: float = 8.0
+) -> dict[str, list[Artikel]]:
     """Alle Listen in einer Abfrage. Eine Liste, die es nicht mehr gibt, fehlt im Ergebnis."""
     frage = {"entity_id": listen, "status": ["needs_action", "completed"]}
-    with _abruf(v, transport) as a:
+    with _abruf(v, transport, zeit) as a:
         daten = a.json("POST", "/api/services/todo/get_items?return_response", dict, json=frage)
     try:
         return {

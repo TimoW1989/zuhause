@@ -3,8 +3,8 @@
 {% block titel %}Dokumente{% endblock %}
 {% block stil %}<link rel="stylesheet" href="/static/css/dokumente.css">{% endblock %}
 {% block inhalt %}
-<div class="kopfzeile"><h1>Dokumente</h1><a class="knopf" href="/dokumente/hochladen">{{ symbol("plus") }}Hochladen</a></div>
-{{ f.suchfeld() }}
+<div class="kopfzeile"><h1>Dokumente</h1>{% if verbunden %}<a class="knopf" href="/dokumente/hochladen">{{ symbol("plus") }}Hochladen</a>{% endif %}</div>
+{% if verbunden %}{{ f.suchfeld() }}{% endif %}
 <div class="zwei">
   <div class="stapel">
     <div id="neu" class="stapel" hx-get="/teile/dokumente/neu" hx-trigger="load" hx-swap="outerHTML"><section class="karte leise">Neue Post wird geladen … <noscript><a href="/dokumente/neu">Neue Post ansehen</a></noscript></section></div>

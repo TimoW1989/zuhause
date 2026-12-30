@@ -214,7 +214,13 @@ def haushalt_fuellen(s):
     s.screenshot(path=f"{BILDER}/haushalt-spaeter.png") if BILDER else None
     s.get_by_role("button", name="Morgen").click()
     expect(zeile).to_contain_text("morgen")
-    for name, vor_tagen in (("Altglas wegbringen", 3), ("Paket abholen", 0), ("Müll sortieren", 0)):
+    lang = "Geschirrspülmaschinenreinigungstabsvorratsbehälter"  # darf nichts breiter machen
+    for name, vor_tagen in (
+        ("Altglas wegbringen", 3),
+        ("Paket abholen", 0),
+        ("Müll sortieren", 0),
+        (lang, -20),
+    ):
         s.goto("/haushalt/neu")
         s.get_by_label("Was ist zu tun?").fill(name)
         s.get_by_label("Fällig am").fill((heute() - timedelta(days=vor_tagen)).isoformat())
@@ -263,6 +269,14 @@ def haushalt_fuellen(s):
     s.get_by_text("Zuletzt abgehakt").click()
     s.get_by_role("button", name="Wieder auf die Liste: Milch").click()
     expect(s.get_by_role("button", name="Wieder auf die Liste: Brot")).to_be_visible()  # bleibt auf
+    # auch wenn die Liste von selbst nachlädt (sonst alle 30 Sekunden)
+    with s.expect_response("**/teile/haushalt/einkauf"):
+        s.evaluate(
+            "htmx.ajax('GET', '/teile/haushalt/einkauf',"
+            " {target: '#artikelliste', select: '#artikelliste', swap: 'outerHTML'})"
+        )
+    expect(s.get_by_role("button", name="Abhaken: Milch")).to_be_visible()
+    expect(s.get_by_role("button", name="Wieder auf die Liste: Brot")).to_be_visible()
     expect(s.get_by_role("button", name="Abhaken: Milch")).to_be_visible()
 
 

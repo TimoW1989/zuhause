@@ -3,5 +3,5 @@
   {% if fehler %}<p class="leise">{{ fehler }}{% if person.verwalter %} <a href="/einstellungen/verbindungen">Verbindungen öffnen</a>{% endif %}</p>
   {% else %}<p class="satz">{{ satz }}</p>
   <dl class="fluss">{% for name, wert in kacheln %}<div><dt>{{ name }}</dt><dd>{{ wert }}</dd></div>{% endfor %}</dl>
-  {% if akku is not none %}<div class="akku"><label for="akkustand">Akku {{ akku | round | int }} %</label><progress id="akkustand" max="100" value="{{ akku | round | int }}"></progress></div>{% endif %}{% endif %}
+  {% if akku is not none %}<div class="akku"><label for="akkustand">Akku {{ akku | round | int }}&nbsp;%</label><progress id="akkustand" max="100" value="{{ akku | round | int }}"></progress></div>{% endif %}{% endif %}
 </section>

@@ -727,3 +727,42 @@ def test_uhrzeit_schon_vorbei_beginnt_morgen(con):
     assert haushalt.gemeldet(con, ALEX) == heute().isoformat()
     haushalt.nachricht_speichern(con, KIM, "mobile_app_handy", "07:00", _uhr(6))
     assert haushalt.gemeldet(con, KIM) == ""
+
+
+def test_suche_findet_einkauf(einkauf, attrappen):
+    seite = einkauf.get("/suche?q=milch").text
+    assert "Einkauf</h2>" in seite and "steht auf der Liste Supermarkt" in seite
+    assert 'href="/haushalt/einkauf?liste=todo.einkauf"' in seite
+    assert "zuletzt abgehakt, Liste Drogerie" in einkauf.get("/suche?q=dusch").text
+    assert "Milch" in einkauf.get("/suche?q=2 liter").text, "auch Menge und Sorte"
+    assert len(_abfragen(attrappen)) == 1, "die Suche nimmt, was der kurze Speicher schon hat"
+
+
+def test_suche_ohne_home_assistant(einkauf, attrappen):
+    """Antwortet Home Assistant nicht, sucht der Rest trotzdem und wartet nicht jedes Mal."""
+    _neu(einkauf, name="Milchaufschäumer entkalken")
+    attrappen.aus.add("ha.example")
+    einkauf.app.state.speicher.leeren()
+    for _ in range(2):
+        r = einkauf.get("/suche?q=milch")
+        assert r.status_code == 200 and "Milchaufschäumer" in r.text
+        assert "Einkauf</h2>" not in r.text
+    assert len([r for r in attrappen.aufrufe if r.url.path.endswith("get_items")]) == 1
+
+
+def test_suche_ohne_listen(ha, an):
+    assert "Nichts gefunden" in ha.get("/suche?q=milch").text
+
+
+def test_aufgeklappt_bleibt_beim_nachladen(einkauf):
+    """`offen.js` merkt sich jedes <details> mit id, das Nachladen alle 30 s klappte es sonst zu."""
+    seite = einkauf.get("/haushalt/einkauf").text
+    assert '<details class="karte abgehakt" id="abgehakt">' in seite
+    assert 'src="/static/offen.js"' in seite
+    assert "details[open][id]" in einkauf.get("/static/offen.js").text
+
+
+def test_geloeschte_aufgabe_zeigt_eine_seite(an):
+    r = an.get("/haushalt/aufgaben/999")
+    assert r.status_code == 404 and "Diese Aufgabe gibt es nicht mehr" in r.text
+    assert "Zur Startseite" in r.text and "{" not in r.text.split("<main")[1]

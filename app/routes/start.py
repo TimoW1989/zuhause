@@ -43,6 +43,46 @@ def _verbindung(request: Request, bereich: str) -> einstellungen.Verbindung | No
         return einstellungen.verbindung(con, dienst, request.app.state.settings.secret_key)
 
 
+def einzurichten(con, aktive: list[str], schluessel: str) -> dict[str, tuple[str, str]]:
+    """Bereich → was noch fehlt und wo es sich einstellen lässt.
+
+    Solange etwas fehlt, steht auf der Startseite statt der Kachel eine Zeile in einer Karte.
+    """
+    ha, wo = (
+        einstellungen.verbindung(con, "homeassistant", schluessel),
+        "/einstellungen/verbindungen",
+    )
+    einkauf = einstellungen.lesen(con, "haushalt_einkauf") or {}
+    kalender = einstellungen.lesen(con, "kalender", []) or einstellungen.lesen(
+        con, "kalender_muell"
+    )
+    fehlt = {
+        "termine": (not ha or not kalender, "Kalender für Müllabfuhr und Termine", wo),
+        "haushalt": (
+            ha and not (einkauf.get("listen") or einkauf.get("kennung")),
+            "Einkaufslisten auswählen",
+            "/haushalt/einkauf",
+        ),
+        "dokumente": (
+            not einstellungen.verbindung(con, "paperless", schluessel),
+            "Paperless für neue Post",
+            wo,
+        ),
+        "astro": (not einstellungen.astro(con).ort, "Standort für Astro", "/einstellungen/astro"),
+        "energie": (
+            not ha or not einstellungen.lesen(con, "energie"),
+            "Sensoren für die Energie",
+            wo,
+        ),
+        "foto": (
+            not einstellungen.verbindung(con, "immich", schluessel),
+            "Immich für das Foto des Tages",
+            wo,
+        ),
+    }
+    return {k: (text, ziel) for k, (offen, text, ziel) in fehlt.items() if offen and k in aktive}
+
+
 def _gruss(stunde: int) -> str:
     if 5 <= stunde < 11:
         return "Guten Morgen"
@@ -55,17 +95,25 @@ def start(request: Request):
     with request.app.state.db.lesen() as con:
         aktive = einstellungen.aktive_bereiche(con, request.app.state.bereiche)
         links = einstellungen.links(con)
+        fehlt = einzurichten(con, aktive, state.settings.secret_key)
+    darf = request.state.person.verwalter
     return render(
         request,
         "start.html",
         gruss=_gruss(jetzt.hour),
         datum=f"{WOCHENTAGE[jetzt.weekday()]}, {jetzt.day}. {MONATE[jetzt.month - 1]} {jetzt.year}",
-        aktive=aktive,
+        aktive=[k for k in aktive if k not in fehlt],
+        # Verbindungen richtet ein, wer verwaltet; alle anderen sehen nur, was sie selbst können
+        fehlt=[x for x in fehlt.values() if darf or not x[1].startswith("/einstellungen")],
         steht_an=any(
             k in aktive
             for k in (*anstehend.QUELLEN, "termine", *(b.kennung for b in state.bausteine))
         ),
-        kacheln=[b for b in einstellungen.BEREICHE if b.kachel and b.kennung in aktive],
+        kacheln=[
+            b
+            for b in einstellungen.BEREICHE
+            if b.kachel and b.kennung in aktive and b.kennung not in fehlt
+        ],
         bausteine=[b for b in request.app.state.bausteine if b.kennung in aktive],
         links=links,
         pfad="/",
