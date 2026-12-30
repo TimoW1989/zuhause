@@ -26,7 +26,7 @@
 .plantag-frei .text { color: var(--farbe-akzent); font-weight: 600; }
 .plantag-frei .leise { color: var(--farbe-text-leise); font-weight: 400; }
 .plantag-vorbei .gericht-bild { opacity: 0.6; }
-@media (min-width: 1024px) {
+@media (min-width: 64rem) {
   /* Ein Tag als Spalte: sieben nebeneinander, wo sie Platz haben, sonst vier und drei */
   .wochenplan { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .plantag { flex-direction: column; align-items: stretch; gap: 0.625rem; min-height: 13rem; padding: 0.75rem; }
@@ -36,7 +36,7 @@
   .plantag-heute { background: var(--farbe-akzent-leise); }
   .plantag-heute .datum { color: var(--farbe-text); font-weight: 600; }
 }
-@media (min-width: 1180px) { .wochenplan { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+@media (min-width: 73.75rem) { .wochenplan { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 .knopfleiste:empty, .wochenwahl:empty { display: none; }
 
 /* Ein Tag, auch im Blatt von unten */
@@ -49,6 +49,8 @@
 .gericht-kopf { display: flex; align-items: center; gap: 0.875rem; }
 .gerichtliste li + li { border-top: 1px solid var(--farbe-rahmen); }
 .gerichtzeile { display: flex; align-items: center; gap: 0.875rem; width: 100%; min-height: 3.75rem; padding: 0.375rem 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.gerichtzeile.fest { cursor: default; }
+.gerichtzeile.fest:hover .name { text-decoration: none; }
 .gerichtzeile:hover .name { text-decoration: underline; }
 .portionswahl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; }
 .portionswahl input { width: 5rem; }
@@ -120,7 +122,7 @@ input[type="file"] { padding: 0.6rem 0.875rem; }
 .wecker li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0.5rem 0.5rem 1rem; border-radius: 12px; background: var(--farbe-akzent-leise); font-size: 1.1875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .wecker .um { background: var(--farbe-warnung-leise); }
 
-@media (max-width: 760px) {
+@media (max-width: 47.5rem) {
   .gericht { grid-template-columns: minmax(0, 1fr); gap: 1.125rem; }
   .zutaten b { width: 5.25rem; }
   .gericht .knopfleiste > *, .schicken > * { flex: 1 1 100%; }
@@ -155,7 +157,7 @@ input[type="file"] { padding: 0.6rem 0.875rem; }
 .dazu-posten .knopf { padding: 0 0.875rem; }
 .druckrahmen { position: fixed; right: 0; bottom: 0; width: 1px; height: 1px; border: 0; opacity: 0; }
 @media (pointer: fine) { .nur-touch { display: none; } }
-@media (max-width: 760px) {
+@media (max-width: 47.5rem) {
   /* Eine Zeile zum Wischen, was gewählt ist, steht vorn */
   .leiste { flex-wrap: nowrap; margin: 0 -1rem; padding: 2px 1rem; overflow-x: auto; scrollbar-width: none; }
   .leiste .knopf { white-space: nowrap; }

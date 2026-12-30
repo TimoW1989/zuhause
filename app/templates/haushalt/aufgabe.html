@@ -7,7 +7,7 @@
 <form class="formular" method="post" action="{{ '/haushalt/aufgaben/' ~ a.id if a else '/haushalt/neu' }}">
   {{ m.fehlermeldung(fehler) }}
   {{ f.text("name", "Was ist zu tun?", werte.name, pflicht=true) }}
-  <div class="paar">{{ f.auswahl("bereich", "Bereich", bereiche, werte.bereich or "") }}
+  <div class="paar paar-lang">{{ f.auswahl("bereich", "Bereich", bereiche, werte.bereich or "") }}
   {{ f.text("faellig", "Fällig am", werte.faellig, art="date", hilfe="Leer: ohne Termin") }}</div>
   <details{% if werte.neuer_bereich %} open{% endif %}><summary>Neuer Bereich</summary>{{ f.text("neuer_bereich", "Name des neuen Bereichs", werte.neuer_bereich or "", hilfe="Entsteht beim Speichern und gilt statt der Auswahl.") }}</details>
   <fieldset><legend>Wiederholen alle</legend>

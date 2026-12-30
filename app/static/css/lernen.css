@@ -42,7 +42,7 @@ h1, .lernkarte h2, .gross { overflow-wrap: anywhere; }
 .kartenleiste { justify-content: center; gap: 0.25rem; }
 .kartenleiste form { display: contents; }
 .kartenleiste .knopf { padding: 0 0.75rem; border-color: transparent; color: var(--farbe-text-leise); font-size: 0.9375rem; font-weight: 500; }
-@media (min-width: 641px) {
+@media (min-width: 40.0625rem) {
   .abfrage { width: 100%; max-width: var(--lesebreite); margin: 0 auto; }
   .abfrage .lernkarte { padding: 1.5rem 2rem 2rem; }
   .abfrage .vorderseite { display: grid; place-items: center; min-height: 10rem; font-size: 1.75rem; text-align: center; }
@@ -121,11 +121,11 @@ h1, .lernkarte h2, .gross { overflow-wrap: anywhere; }
 .zeichenerklaerung ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.25rem 1rem; margin: 0; padding: 0; list-style: none; }
 .zeichenerklaerung li { display: flex; align-items: center; gap: 0.6rem; }
 .station .schliessen { float: right; margin: -0.6rem 0 0 0.75rem; }
-@media (min-width: 1024px) {
+@media (min-width: 64rem) {
   .lernkarte-raster:has(.station) { grid-template-columns: minmax(0, 1fr) 22rem; align-items: start; }
   .station { position: sticky; top: 6rem; }
 }
-@media (max-width: 1023px) {
+@media (max-width: 63.99rem) {
   .station-vorschlag { display: none; }
   .station-blatt { position: fixed; z-index: 9; inset: auto 0 0; max-width: 40rem; max-height: 60dvh; margin: 0 auto; overflow-y: auto; padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; box-shadow: 0 0 0 1px var(--farbe-rahmen), 0 -6px 24px rgb(10 20 32 / 0.25); }
 }
@@ -135,7 +135,7 @@ h1, .lernkarte h2, .gross { overflow-wrap: anywhere; }
 /* Heute: Karten und nächste Lektion nebeneinander, die Knöpfe auf einer Höhe */
 .heute { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.125rem; }
 .heute:not(:has(> *)) { display: none; }
-@media (min-width: 1024px) {
+@media (min-width: 64rem) {
   .heute { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
   .heute:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .heute > :only-child, .heute > :nth-child(n + 5):nth-child(odd):last-child { grid-column: 1 / -1; }
@@ -146,8 +146,8 @@ h1, .lernkarte h2, .gross { overflow-wrap: anywhere; }
 
 /* Lektion: Quellen und Tutor stehen daneben und laufen mit */
 .lektion { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
-@media (max-width: 1023px) { .lektion { gap: 1.125rem; } .nur-neben, .lektion-neben:not(:has(> :not(.nur-neben))) { display: none; } }
-@media (min-width: 1024px) {
+@media (max-width: 63.99rem) { .lektion { gap: 1.125rem; } .nur-neben, .lektion-neben:not(:has(> :not(.nur-neben))) { display: none; } }
+@media (min-width: 64rem) {
   .lektion { grid-template-columns: minmax(0, 49rem); }
   .lektion:has(> .lektion-neben) { grid-template: auto 1fr / minmax(0, 49rem) minmax(22rem, 1fr); }
   .lektion-neben { position: sticky; top: min(1.5rem, calc(100vh - var(--hoch, 0px) - 1.5rem)); grid-row: 1 / span 2; grid-column: 2; align-self: start; }

@@ -5,6 +5,7 @@
 {% block reiter %}{% endblock %}
 {% macro schalter(w) %}<label class="wahl"><input type="checkbox" name="woche" value="1"{% if w.woche %} checked{% endif %}><span>Im Wochenplan vorschlagen</span></label>
 <label class="wahl"><input type="checkbox" name="original" value="1"{% if w.original %} checked{% endif %}><span>Mengen lassen, wie sie im Rezept stehen<br><span class="leise klein">Sinnvoll beim Backen. Sonst rechnet das Dashboard auf zwei Portionen um.</span></span></label>{% endmacro %}
+{% macro folgen(k) %}{% set n = nur_hier[k.id] %}Die Rezepte bleiben.{% if n %} {{ "Eines hat" if n == 1 else n ~ " haben" }} danach keine Kategorie mehr{% if not k.woche %}, {{ "steht" if n == 1 else "stehen" }} wieder unter den Vorschlägen für den Wochenplan{% endif %}{% if k.original %}{{ " und " if not k.woche else ", " }}{{ "wird" if n == 1 else "werden" }} auf zwei Portionen umgerechnet{% endif %}.{% endif %}{% endmacro %}
 {% block seite %}
 {% if ohne %}<p class="leise">{{ "Ein Rezept hat" if ohne == 1 else ohne ~ " Rezepte haben" }} noch keine Kategorie. <a href="/essen/einordnen">Jetzt einordnen</a></p>{% endif %}
 <div class="zwei oben">
@@ -15,7 +16,7 @@
     <form class="formular" method="post" action="/essen/kategorien/{{ k.id }}">{% if hier %}{{ m.fehlermeldung(fehler) }}{% endif %}
       {{ f.text("name", "Name", werte.name if hier else k.name, pflicht=true, laenge=40, id="name-" ~ k.id) }}{{ schalter(werte if hier else k) }}
       <div><button class="knopf" type="submit">Speichern</button></div></form>
-    {{ f.loeschen("/essen/kategorien/" ~ k.id ~ "/entfernen", "Die Rezepte bleiben, nur diese Kategorie verschwindet.") }}</details></li>{% endfor %}</ul></section>
+    {{ f.loeschen("/essen/kategorien/" ~ k.id ~ "/entfernen", folgen(k)) }}</details></li>{% endfor %}</ul></section>
 <section class="karte" aria-labelledby="t-neu"><h2 id="t-neu">Neue Kategorie</h2>
   <form class="formular" method="post" action="/essen/kategorien">{% if fehler and not bei %}{{ m.fehlermeldung(fehler) }}{% endif %}
     {{ f.text("name", "Name", werte.name if fehler and not bei else "", pflicht=true, laenge=40) }}{{ schalter(werte if fehler and not bei else {"woche": true}) }}

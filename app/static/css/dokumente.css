@@ -64,13 +64,13 @@ input[type="file"] { padding: 0.55rem 0.75rem; }
 .jahre a[aria-current] { background: var(--farbe-akzent-leise); color: var(--farbe-text); }
 .marke-offen { background: var(--farbe-warnung-leise); color: var(--farbe-warnung); }
 
-@media (max-width: 1023px) {
+@media (max-width: 63.99rem) {
   .blatt { grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); gap: 1.125rem; }
   .unterlagen { gap: 0.25rem 0.75rem; }
   .unterlagen a { gap: 0.5rem; font-size: 0.9375rem; }
   .unterlagen .zeichen { width: 2rem; height: 2rem; }
 }
-@media (max-width: 640px) {
+@media (max-width: 40rem) {
   .blatt { grid-template-columns: minmax(0, 1fr); }
   .blatt-bild { grid-template-columns: 6rem minmax(0, 1fr); align-items: center; }
   .blatt-bild img { height: 8rem; object-fit: cover; object-position: top; }

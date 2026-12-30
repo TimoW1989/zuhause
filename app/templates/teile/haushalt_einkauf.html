@@ -5,7 +5,8 @@
 {% macro plus() %}<button class="knopf" id="artikel-dazu" type="submit" aria-label="Auf die Liste">{{ symbol("plus") }}</button>{% endmacro %}
 {% macro offene(g) %}<ul class="artikelliste">{% for x in g.sichtbar %}<li>{{ formular("/setzen") }}{{ versteckt(g.kennung) }}<input type="hidden" name="kennung" value="{{ x.kennung }}"><button class="artikel" type="submit"><span class="abhaken">{{ symbol("haken") }}</span><span><span class="nur-sr">Abhaken: </span>{{ x.name }}{% if x.zusatz %} <span class="leise klein">{{ x.zusatz }}</span>{% endif %}</span></button></form></li>{% endfor %}</ul>{% endmacro %}
 {% macro abgehakte(g) %}<ul class="zuletzt">{% for x in g.zuletzt %}<li>{{ formular("/setzen") }}{{ versteckt(g.kennung) }}<input type="hidden" name="kennung" value="{{ x.kennung }}"><input type="hidden" name="offen" value="1"><button class="knopf" type="submit">{{ symbol("plus") }}<span class="nur-sr">Wieder auf die Liste: </span>{{ x.name }}</button></form></li>{% endfor %}</ul>{% endmacro %}
-{% macro nachladen() %}{% if not kurz %} hx-get="/teile/haushalt/einkauf{% if nur %}?liste={{ nur | urlencode }}{% endif %}" hx-trigger="every 30s" hx-select="#artikelliste" hx-target="this" hx-swap="outerHTML"{% endif %}{% endmacro %}
+{% macro nachladen() %}{% if not kurz %} hx-get="/teile/haushalt/einkauf{% if nur %}?liste={{ nur | urlencode }}{% endif %}" hx-trigger="{{ "load" if laedt else "every 30s" }}" hx-select="#artikelliste" hx-target="this" hx-swap="outerHTML"{% endif %}{% endmacro %}
+{% macro warten() %}<p class="leise abstand" role="status">Einkaufsliste wird geladen …</p><noscript><a class="knopf" href="/haushalt/einkauf?warten=1{% if nur %}&amp;liste={{ nur | urlencode }}{% endif %}">Liste anzeigen</a></noscript>{% endmacro %}
 <div class="stapel" id="einkauf">
 {% if einzeln %}{% set g = einzeln %}
   <section class="karte" aria-labelledby="t-einkauf">
@@ -16,6 +17,7 @@
       {{ fehlermeldung(stoerung) }}
       {% if g.offen %}{{ offene(g) }}
       {% elif g.fehlt %}<p class="leise abstand">Diese Liste liefert Home Assistant gerade nicht.</p>
+      {% elif laedt %}{{ warten() }}
       {% elif not stoerung %}<p class="leise abstand">Es fehlt gerade nichts.</p>{% endif %}
       {% if g.zuletzt %}<h3>Zuletzt abgehakt</h3><p class="leise klein">Antippen setzt es wieder auf die Liste.</p>{{ abgehakte(g) }}{% endif %}
     </div>
@@ -45,8 +47,8 @@
       <div class="kopfzeile laden-kopf"><h2 id="t-liste-{{ loop.index }}"><a href="/haushalt/einkauf?liste={{ g.kennung | urlencode }}">{{ g.name }}</a></h2><span class="leise klein">{{ g.offen | length }} offen</span></div>
       {{ offene(g) }}
     </section>
-    {% else %}{% if not stoerung %}<section class="karte"><p class="leise">Es fehlt gerade nichts.</p></section>{% endif %}{% endfor %}
-    {% set leer = gruppen | rejectattr("offen") | rejectattr("fehlt") | list %}
+    {% else %}{% if laedt %}<section class="karte">{{ warten() }}</section>{% elif not stoerung %}<section class="karte"><p class="leise">Es fehlt gerade nichts.</p></section>{% endif %}{% endfor %}
+    {% set leer = [] if stoerung or laedt else gruppen | rejectattr("offen") | rejectattr("fehlt") | list %}
     {% set weg = gruppen | selectattr("fehlt") | list %}
     {% if leer or weg %}<div class="nebenbei">
       {% if leer %}<h2 class="leise klein" id="t-leer">Gerade leer</h2><ul class="leere" aria-labelledby="t-leer">{% for g in leer %}<li><a class="knopf" href="/haushalt/einkauf?liste={{ g.kennung | urlencode }}">{{ g.name }}</a></li>{% endfor %}</ul>{% endif %}

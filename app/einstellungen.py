@@ -143,7 +143,10 @@ def aktive_bereiche(con: sqlite3.Connection, bereiche: tuple[Bereich, ...]) -> l
     return [b.kennung for b in bereiche if b.kennung in an]
 
 
-def adresse_pruefen(roh: str) -> str:
+def adresse_pruefen(
+    roh: str, sonst: str = "Der Link muss mit https:// oder http:// beginnen."
+) -> str:
+    """`sonst` ist die Meldung, wenn es keine Adresse ist."""
     adresse = roh.strip()
     if adresse and "://" not in adresse:
         adresse = f"http://{adresse}"
@@ -160,7 +163,7 @@ def adresse_pruefen(roh: str) -> str:
         or any(z.isspace() for z in adresse)
         or len(adresse) > 500
     ):
-        raise EingabeFehler("Bitte eine Adresse wie http://server.example:8123 eingeben.")
+        raise EingabeFehler(sonst)
     return adresse
 
 
@@ -219,7 +222,8 @@ def verbindung(con: sqlite3.Connection, dienst: str, secret_key: str) -> Verbind
 def verbindung_pruefen(alt: Verbindung | None, dienst: str, adresse: str, schluessel: str):
     """Baut eine Verbindung aus der Eingabe. Ohne neuen Schlüssel gilt der gespeicherte weiter,
     aber nur für dieselbe Adresse: Sonst bekäme ein fremder Server den alten Schlüssel."""
-    adresse = adresse_pruefen(adresse).split("?")[0].split("#")[0].rstrip("/")
+    beispiel = "Bitte eine Adresse wie http://server.example:8123 eingeben."
+    adresse = adresse_pruefen(adresse, beispiel).split("?")[0].split("#")[0].rstrip("/")
     schluessel = schluessel.strip()
     if not schluessel:
         if alt is None:

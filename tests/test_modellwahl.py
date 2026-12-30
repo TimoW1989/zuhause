@@ -94,10 +94,12 @@ def test_auswahl_ist_kurz_passend_und_sortiert(liste, aufgabe):
     a, f = modellwahl.AUFGABEN[aufgabe], modellwahl.feld(aufgabe, liste, TAG)
     assert a.empfohlen in a.reihen and set(a.reihen) <= set(modellwahl.REIHEN)
     assert f.gewaehlt == a.empfohlen
-    neueste, fest = (dict(z) for _, z in f.gruppen)
+    ((_, zeilen),) = f.gruppen
+    neueste = dict(zeilen)
+    assert len({t.split(",")[0] for t in neueste.values()}) == len(neueste), "keines doppelt"
     assert 3 <= len(neueste) <= 6 and set(neueste) == set(a.reihen)
     assert "(empfohlen)" in neueste[a.empfohlen]
-    assert not any("unbekannt" in t for t in (*neueste.values(), *fest.values()))
+    assert not any("unbekannt" in t for t in neueste.values())
     betraege = [modellwahl.betrag(aufgabe, liste[k].preis) for k in neueste]
     assert betraege == sorted(betraege)
     for k in _kennungen(f):

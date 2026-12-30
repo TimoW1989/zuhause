@@ -172,6 +172,7 @@ class Attrappen(httpx.MockTransport):
             ],
             "todo.baumarkt": [],
         }
+        self.nummer = 0  # der neuen Einträge
         self.listennamen = {"todo.einkauf": "Supermarkt"}
         # Fremde Webseiten: „name/pfad“ → Antwort oder Funktion. Verbunden wird mit einer Nummer,
         # der Name steht wie im Netz nur in der Kopfzeile.
@@ -310,7 +311,8 @@ class Attrappen(httpx.MockTransport):
         if liste is None:
             return httpx.Response(400)
         if dienst == "add_item":
-            neu = {"uid": f"n{len(liste)}", "summary": daten["item"], "status": "needs_action"}
+            self.nummer += 1
+            neu = {"uid": f"n{self.nummer}", "summary": daten["item"], "status": "needs_action"}
             if "description" in daten:
                 if daten["entity_id"] not in self.notiz:
                     return httpx.Response(400)
@@ -320,7 +322,10 @@ class Attrappen(httpx.MockTransport):
         treffer = [x for x in liste if daten["item"] in (x["uid"], x["summary"])]
         if dienst != "update_item" or not treffer:
             return httpx.Response(500)
-        treffer[0]["status"] = daten["status"]
+        treffer[0]["status"] = daten.get("status", treffer[0]["status"])
+        treffer[0]["summary"] = daten.get("rename", treffer[0]["summary"])
+        if "description" in daten:
+            treffer[0]["description"] = daten["description"]
         return httpx.Response(200, json=[])
 
     def _wetter(self, r: httpx.Request) -> httpx.Response:

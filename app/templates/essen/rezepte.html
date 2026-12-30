@@ -3,6 +3,7 @@
 {% block ueberschrift %}Rezepte{% endblock %}
 {% block neben %}{% if not leer %}<a class="knopf knopf-haupt" href="/essen/holen">{{ symbol("plus") }}Rezept</a>{% endif %}{% endblock %}
 {% block seite %}
+{{ g.entwuerfe(entwuerfe, quelle, "rezepte") }}
 {% if leer %}{{ g.erstes() }}{% else %}
 <form class="suchfeld" method="get" action="/essen/rezepte" role="search"><label class="nur-sr" for="q">Rezept oder Zutat suchen</label><input id="q" name="q" type="search" value="{{ q }}" placeholder="Rezept oder Zutat suchen" maxlength="100" enterkeyhint="search">{% if wahl %}<input type="hidden" name="filter" value="{{ wahl }}">{% endif %}{% if kat %}<input type="hidden" name="kategorie" value="{{ kat }}">{% endif %}<button class="knopf nur-symbol" type="submit" aria-label="Suchen">{{ symbol("lupe") }}</button></form>
 <div class="auswahl">

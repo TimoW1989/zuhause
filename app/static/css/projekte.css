@@ -34,7 +34,7 @@
 .euro input { padding-right: 2.25rem; }
 .euro span { position: absolute; top: 0; right: 0.875rem; color: var(--farbe-text-leise); line-height: 3rem; pointer-events: none; }
 .regeln { display: grid; gap: 0.5rem; margin: 0; padding-left: 1.2em; }
-@media (max-width: 640px) {
+@media (max-width: 40rem) {
   .schritt-neu { grid-template-columns: minmax(0, 1fr); }
   .punkte > .beleg { flex-wrap: wrap; }
   .beleg form { flex: 1 0 100%; }
@@ -107,7 +107,7 @@ input[type="file"] { padding: 0.6rem 0.875rem; }
 .fotos li { display: grid; gap: 0.5rem; }
 .fotos a { display: block; border-radius: 10px; }
 .fotos img { display: block; width: 100%; aspect-ratio: 1; border-radius: 10px; background: var(--farbe-flaeche-2); object-fit: cover; }
-@media (max-width: 900px) { .rate { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 56.25rem) { .rate { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .anhaengen { flex: 1 0 100%; }
 
 /* Investitionsplan: am PC Reihenfolge und Jahre nebeneinander, sonst eines von beiden */
@@ -159,11 +159,11 @@ input[type="file"] { padding: 0.6rem 0.875rem; }
 .angaben-reihe dd { margin: 0; font-weight: 600; text-align: right; }
 .planen { padding-block: 0.25rem; }
 .planen legend { font-size: 1.0625rem; font-weight: 600; }
-@media (min-width: 1024px) {
+@media (min-width: 64rem) {
   .plan { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 1.5rem; align-items: start; }
   .plan-wahl { display: none; }
 }
-@media (max-width: 1023px) {
+@media (max-width: 63.99rem) {
   .plan[data-teil="liste"] .plan-jahre, .plan[data-teil="jahre"] .plan-liste { display: none; }
   .plan-wahl { width: 100%; }
   .plan-wahl a { flex: 1; justify-content: center; padding: 0 0.5rem; }

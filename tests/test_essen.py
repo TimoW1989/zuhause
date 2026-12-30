@@ -9,7 +9,7 @@ from datetime import date, timedelta
 import httpx
 import pytest
 
-from app import einstellungen, essen, haushalt, ki, morgen, rezeptauftrag
+from app import einstellungen, essen, essen_kategorien, haushalt, ki, morgen, rezeptauftrag
 from app import zutaten as zt
 from app.einstellungen import EingabeFehler
 from app.ki import ohne_persoenliches
@@ -389,6 +389,125 @@ def test_nachkauf_schickt_nur_was_fehlt(ha, attrappen, uhr):
     assert z["Möhren"].menge == "2 Stück" and z["Kartoffeln"].menge == "800 g"
 
 
+# Reicht für mehr Linsen als die Suppe allein: ihr Eintrag wächst mit
+SALAT = PFANNE | {"name": "Linsensalat", "zutaten": "125 g Linsen"}
+
+
+def _nachkauf(ha):
+    _anlegen(ha, SUPPE, SALAT)
+    _planen(ha, MO, 1)
+    _schicken(ha)
+    _planen(ha, _tag(2), 2)
+
+
+def test_nachkauf_aendert_den_eigenen_eintrag(ha, attrappen):
+    _nachkauf(ha)
+    assert _einkauf(ha)["Linsen"].menge == "125 g"
+    _schicken(ha)
+    assert _neu(attrappen) == [("Linsen", "250 g"), ("Möhren", "2 Stück")]
+    assert "nichts mehr zu schicken" in _schicken(ha)
+    _planen(ha, _tag(3), 2)
+    _schicken(ha)
+    assert _neu(attrappen)[0] == ("Linsen", "375 g"), "auch beim zweiten Mal"
+
+
+def test_nachkauf_ohne_mengenfeld(ha, attrappen):
+    attrappen.notiz.clear()
+    _nachkauf(ha)
+    _schicken(ha)
+    assert _neu(attrappen) == [("Linsen (250 g)", ""), ("Möhren (2 Stück)", "")]
+
+
+@pytest.mark.parametrize(
+    "aendern",
+    [
+        lambda x: x.update(status="completed"),
+        lambda x: x.update(description="500 g"),
+        lambda x: x.update(summary="Rote Linsen"),
+    ],
+)
+def test_nachkauf_laesst_geaendertes_und_gekauftes(ha, attrappen, aendern):
+    _nachkauf(ha)
+    linsen = next(x for x in attrappen.listen["todo.einkauf"] if x["summary"] == "Linsen")
+    aendern(linsen)
+    vorher = dict(linsen)
+    _schicken(ha)
+    assert linsen == vorher and _neu(attrappen)[-1] == ("Linsen", "125 g")
+
+
+def test_nachkauf_fasst_fremdes_nicht_an(ha, attrappen):
+    """Zweimal derselbe Text auf der Liste: Der von Hand eingetragene bleibt."""
+    attrappen.listen["todo.einkauf"].append(
+        {"uid": "hand", "summary": "Linsen", "description": "125 g", "status": "needs_action"}
+    )
+    _nachkauf(ha)
+    _schicken(ha)
+    von_hand = next(x for x in attrappen.listen["todo.einkauf"] if x["uid"] == "hand")
+    assert von_hand["description"] == "125 g"
+    assert ("Linsen", "250 g") in _neu(attrappen)
+
+
+def test_nachkauf_geaendert_aber_die_antwort_blieb_aus(ha, attrappen, monkeypatch):
+    _nachkauf(ha)
+    echt, faelle = attrappen._todo, []
+
+    def wackelig(r):
+        antwort = echt(r)
+        if r.url.path.endswith("update_item") and not faelle:
+            faelle.append(1)
+            raise httpx.ReadTimeout("zu spät", request=r)
+        return antwort
+
+    monkeypatch.setattr(attrappen, "_todo", wackelig)
+    _schicken(ha)
+    assert faelle and not _einkauf(ha)["Linsen"].fertig
+    _schicken(ha)
+    assert _neu(attrappen) == [("Linsen", "250 g"), ("Möhren", "2 Stück")]
+    assert _einkauf(ha)["Linsen"].fertig
+
+
+def test_salz_steht_einmal_da(e):
+    mit = PFANNE | {"zutaten": "1 Prise Salz\n2 Möhren\nMöhren"}
+    _anlegen(e, SUPPE, mit)
+    _planen(e, MO, 1)
+    _planen(e, _tag(1), 2)
+    zeilen = [z for z in _lesen(e, essen.einkauf, MO, MO) if "Salz" in z.name]
+    assert [z.tage for z in zeilen] == ["Mo und Di"]
+    namen = [z.name for z in _lesen(e, essen.einkauf, MO, MO)]
+    assert namen.count("Möhren") == 2, "was selten im Haus ist, bleibt getrennt"
+
+
+def test_tagblatt_suche_und_schon_geplantes(e):
+    _anlegen(e, *(PFANNE | {"name": f"Gericht {i}"} for i in range(1, 7)), SUPPE)
+    _planen(e, _tag(1), 7)
+    seite = e.get(f"/essen/tag/{MO}").text
+    assert "diese Woche schon am Dienstag" in seite
+    treffer = e.get(f"/essen/tag/{MO}", params={"q": "linsen"}).text
+    assert "Ein Rezept passt" in treffer and "Gericht 1" not in treffer
+    assert 'value="linsen"' in treffer
+    assert "steht hier schon" in e.get(f"/essen/tag/{_tag(1)}", params={"q": "linsen"}).text
+    assert "Kein Rezept passt" in e.get(f"/teile/essen/tag/{MO}", params={"q": "zzz"}).text
+    _planen(e, MO, 7)  # und zweimal in der Woche geht
+
+
+def test_tagblatt_nennt_den_tag(e):
+    teil = e.get(f"/teile/essen/tag/{_tag(2)}").text
+    assert "Mittwoch, 6. Januar</h2>" in teil and "data-blatt-zu" in teil
+    assert "data-blatt-zu" not in e.get(f"/essen/tag/{MO}").text
+
+
+def test_doppeltes_rezept_wird_gefragt(e):
+    _anlegen(e, SUPPE | {"link": LINK})
+    for daten in (SUPPE | {"name": " linsensuppe "}, SUPPE | {"name": "Neu", "link": LINK}):
+        r = e.post("/essen/rezepte/neu", data=daten)
+        assert r.status_code == 422 and "gibt es schon" in r.text and "Trotzdem speichern" in r.text
+    assert len(_lesen(e, essen.rezepte, MO)) == 1
+    _anlegen(e, SUPPE | {"trotzdem": "1"})
+    assert len(_lesen(e, essen.rezepte, MO)) == 2
+    r = e.post("/essen/rezepte/1/bearbeiten", data=SUPPE)
+    assert r.status_code == 303, "beim Ändern fragt niemand"
+
+
 def test_wieder_anbieten(ha, attrappen):
     _anlegen(ha, SUPPE)
     _planen(ha, MO)
@@ -547,6 +666,32 @@ def test_erst_aendern_und_verwerfen(e, attrappen):
     assert e.get(ort).status_code == 404
 
 
+def test_offene_entwuerfe_sind_wieder_zu_finden(e, attrappen):
+    attrappen.seiten = {
+        "rezepte.example/kuerbis": _html(LD),
+        "rezepte.example/leer": httpx.Response(404),
+    }
+    ort = _holen(e)
+    e.post("/essen/holen", data={"link": "https://rezepte.example/leer"})
+    for wo in ("rezepte", "holen"):
+        seite = e.get(f"/essen/{wo}").text
+        assert "Noch nicht fertig" in seite and "Kürbissuppe" in seite and f'href="{ort}"' in seite
+        assert seite.count('class="entwurf"') == 1, "eine Seite ohne Rezept ist kein Entwurf"
+    r = e.post(f"{ort}/verwerfen", data={"von": "rezepte"})
+    assert r.headers["location"] == "/essen/rezepte"
+    assert "Noch nicht fertig" not in e.get("/essen/rezepte").text
+
+
+def test_geholtes_doppelt(e, attrappen):
+    attrappen.seiten = {"rezepte.example/kuerbis": _html(LD)}
+    assert e.post(f"{_holen(e)}/speichern").status_code == 303
+    ort = _holen(e)
+    assert "gibt es schon. Trotzdem speichern?" in e.get(ort).text
+    assert e.post(f"{ort}/speichern").status_code == 422
+    assert e.post(f"{ort}/speichern", data={"trotzdem": "1"}).status_code == 303
+    assert len(_lesen(e, essen.rezepte, MO)) == 2
+
+
 def test_link_ohne_rezept_und_ohne_modell(e, attrappen):
     attrappen.seiten = {"rezepte.example/kuerbis": _html(rumpf="<p>Nur eine Geschichte</p>")}
     ort = _holen(e)
@@ -677,6 +822,8 @@ def test_modell_scheitert(modell, attrappen, antwort, text):
     _warten()
     seite = modell.get(ort).text
     assert text in seite and "Von Hand eintragen" in seite and "Noch einmal versuchen" in seite
+    assert "Du kannst es noch einmal versuchen" in seite and "kann den Text" not in seite
+    assert f'action="{ort}/verwerfen"' in seite
     attrappen.modell_antworten.clear()
     modell.post(f"{ort}/lesen")
     _warten()
@@ -783,3 +930,18 @@ def test_portionen_pruefen():
     with pytest.raises(EingabeFehler):
         essen.zahl("1e3", "Portionen", 99)
     assert essen.zahl(" 4 ", "Portionen", 99) == 4
+
+
+def test_unsinniger_link_nennt_keinen_server(e):
+    r = e.post("/essen/rezepte/neu", data=SUPPE | {"link": "ftp://rezepte.example/x"})
+    assert r.status_code == 422 and "8123" not in r.text and "https://" in r.text
+
+
+def test_kategorie_loeschen_nennt_die_folgen(e):
+    seite = e.get("/essen/kategorien").text
+    assert "danach keine Kategorie" not in seite
+    with e.app.state.db.lesen() as con:
+        kuchen = next(k for k in essen_kategorien.alle(con) if not k.woche and k.original)
+    _anlegen(e, SUPPE | {f"k-{kuchen.id}": "1"})
+    seite = e.get("/essen/kategorien").text
+    assert "Eines hat danach keine Kategorie mehr" in seite and "zwei Portionen umger" in seite

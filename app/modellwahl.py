@@ -235,18 +235,11 @@ def feld(
             teile.append(kosten(aufgabe, m.preis))
         return k, ", ".join(teile)
 
-    fest = [
-        m.kennung
-        for m in (liste.get(liste[k].ziel) for k in reihen if k in liste)
-        if m and _kann(m, aufgabe) and not _laeuft_ab(m, heute)
-    ]
     if not gewaehlt:
         gewaehlt = a.empfohlen if a.empfohlen in reihen else next(iter(reihen), ANDERES)
-    gruppen = [
-        ("Immer das neueste der Reihe", [zeile(k) for k in reihen]),
-        ("Feste Version", [zeile(k) for k in dict.fromkeys(fest)]),
-    ]
-    if gewaehlt not in (*reihen, *fest, ANDERES):
+    # Die feste Version stünde mit fast demselben Namen daneben. Wer sie will: „Anderes Modell“
+    gruppen = [("Immer das neueste der Reihe", [zeile(k) for k in reihen])]
+    if gewaehlt not in (*reihen, ANDERES):
         gruppen.insert(0, ("Bisher gewählt", [zeile(gewaehlt)]))
     hilfe = a.hilfe
     if m := _finden(liste, gewaehlt):  # am Handy schneidet das geschlossene Dropdown den Preis ab

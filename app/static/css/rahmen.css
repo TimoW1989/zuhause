@@ -57,17 +57,18 @@
 
 .zuhause-punkte .nur-klein { display: none; }
 
-/* Alle Bereiche samt „Nebenkosten“ passen erst ab 1400 px mit vollem Abstand */
-@media screen and (min-width: 1024px) and (max-width: 1399px) {
+/* Alle Bereiche samt „Nebenkosten“ passen erst ab 1400 px mit vollem Abstand. Die Umbrüche stehen in rem:
+ * Mit doppelt so großer Schrift wird aus dem PC die Ansicht fürs iPad. */
+@media screen and (min-width: 64rem) and (max-width: 87.49rem) {
   .zuhause-punkte a { padding-inline: 0.5rem; }
 }
 
-@media screen and (max-width: 1279px) {
+@media screen and (max-width: 79.99rem) {
   .zuhause-punkte .nur-klein { display: list-item; }
   .zuhause-punkte .nur-gross { display: none; }
 }
 
-@media screen and (max-width: 1023px) {
+@media screen and (max-width: 63.99rem) {
   body.mit-menue { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
   .zuhause-menue {
     position: fixed;
@@ -87,7 +88,7 @@
     gap: 0.2rem;
     min-height: 3.5rem;
     padding: 0 0.25rem;
-    font-size: 0.8125rem;
+    font-size: min(0.8125rem, 3.65vw); /* fünf Bereiche passen auch mit großer Schrift */
   }
 }
 
@@ -107,7 +108,7 @@
   .rand-oben:has(~ .kopf) { background-color: var(--farbe-kopf); }
   .kopf { padding-top: 12px; }
 }
-@media screen and (pointer: coarse) and (min-width: 1024px) {
+@media screen and (pointer: coarse) and (min-width: 64rem) {
   .rand-oben:has(~ .zuhause-menue) { background-color: var(--farbe-kopf); }
   .zuhause-innen { padding-top: 12px; }
   .zuhause-menue ~ .kopf { padding-top: 0; }

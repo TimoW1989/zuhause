@@ -1106,6 +1106,56 @@ def test_ausgabe_von_der_startseite(browser, server, zustand, groesse, schema):
         kontext.close()
 
 
+GROSSE_SCHRIFT = [(b, s) for s in (24, 32) for b in (360, 390, 820, 1440, 1920)]
+
+ZU_BREIT = """breite => {
+  const name = e => e.tagName.toLowerCase() + (e.className?.baseVal ?? e.className ? '.' + String(
+    e.className?.baseVal ?? e.className).trim().replace(/\\s+/g, '.') : '');
+  const alle = [...document.querySelectorAll('body *')].filter(
+    e => e.offsetParent && !e.closest('.nur-sr, table, .leiste'));
+  const raus = document.documentElement.scrollWidth <= breite ? [] : ['zu breit',
+    ...alle.filter(e => e.getBoundingClientRect().right > breite + 1).slice(0, 4).map(name)];
+  // Text, der aus seinem Knopf oder Feld ragt, überdeckt den Nachbarn
+  const eng = [...document.querySelectorAll('.knopf, .zuhause-punkte a, .tag, .naechte li, .marke')]
+    .filter(e => e.offsetParent && !e.closest('.leiste') && e.scrollWidth > e.clientWidth + 2)
+    .slice(0, 4).map(e => name(e) + ': ' + e.textContent.trim().slice(0, 30));
+  // Ein Buchstabe je Zeile passt zwar, lesen kann es niemand
+  const schmal = [...document.querySelectorAll('.text')]
+    .filter(e => e.offsetParent && e.textContent.trim())
+    .filter(e => e.clientWidth && e.clientWidth < 3 * parseFloat(getComputedStyle(e).fontSize))
+    .slice(0, 4).map(e => 'schmal ' + e.textContent.trim().slice(0, 30));
+  const leiste = [...document.querySelectorAll('.zuhause-punkte a')].filter(e => e.offsetParent)
+    .filter(e => e.getBoundingClientRect().right > breite).map(e => e.textContent.trim());
+  return [...raus, ...eng, ...schmal, ...leiste];
+}"""
+
+
+@pytest.mark.parametrize(("breite", "schrift"), GROSSE_SCHRIFT)
+def test_grosse_schrift(browser, server, zustand, breite, schrift):
+    """Grundschrift des Geräts auf 150 und 200 Prozent: Nichts ragt hinaus oder in den Nachbarn."""
+    b = browser.browser_type.launch(args=[f"--blink-settings=defaultFontSize={schrift}"])
+    try:
+        s = b.new_page(
+            base_url=server[0], viewport={"width": breite, "height": 900}, storage_state=zustand
+        )
+        s.set_default_timeout(10000)
+        schlecht = {}
+        for pfad in SEITEN:
+            assert s.goto(pfad).status == 200
+            if "/entsperren" in s.url:
+                entsperren(s)
+            s.wait_for_load_state("networkidle")
+            if BILDER:
+                name = re.sub(r"\W+", "-", pfad.strip("/")) or "start"
+                s.screenshot(path=f"{BILDER}/{name}-{breite}-{schrift}.png", full_page=True)
+            if funde := s.evaluate(ZU_BREIT, breite):
+                schlecht[pfad] = funde
+        assert s.evaluate("getComputedStyle(document.documentElement).fontSize") == f"{schrift}px"
+    finally:
+        b.close()
+    assert not schlecht, "\n".join(f"{k}: {v}" for k, v in schlecht.items())
+
+
 @pytest.mark.parametrize("groesse", ["handy", "ipad-quer"])
 def test_oberer_rand_ist_fest_und_einfarbig(browser, server, zustand, groesse):
     """Sonst zeichnet iOS bei Apps vom Home-Bildschirm den oberen Rand weich."""
@@ -1380,6 +1430,32 @@ def test_essen_handy_ohne_javascript(browser, server, zustand):
             s.goto(pfad)
             breite = s.evaluate("document.documentElement.scrollWidth")
             assert breite <= 360, pfad
+    finally:
+        kontext.close()
+
+
+def test_langsame_antwort_zeigt_sich(browser, server, zustand):
+    """Erst nach einem Augenblick, sonst flackert jede schnelle Antwort."""
+    kontext = browser.new_context(
+        base_url=server[0], viewport={"width": 390, "height": 844}, storage_state=zustand
+    )
+    s = kontext.new_page()
+    halten = []
+    s.route("**/*", lambda r: halten.append(r) if r.request.method == "POST" else r.continue_())
+    try:
+        s.goto("/haushalt/einkauf?liste=todo.einkauf")
+        s.get_by_placeholder("Was fehlt?").fill("Senf")
+        s.locator("#artikel-dazu").click()
+        streifen = "+getComputedStyle(document.body, '::after').opacity"
+        assert s.evaluate(streifen) == 0
+        s.wait_for_timeout(900)
+        assert s.evaluate(streifen) == 1
+        if BILDER:
+            s.screenshot(path=f"{BILDER}/laedt-handy.png")
+        assert float(s.locator("#artikel-dazu").evaluate("e => getComputedStyle(e).opacity")) < 0.7
+        halten[0].abort()
+        s.wait_for_timeout(300)
+        assert s.evaluate("getComputedStyle(document.body, '::after').content") == "none"
     finally:
         kontext.close()
 

@@ -1519,3 +1519,43 @@ def test_uebersicht_zeigt_das_wort_des_dringendsten(an):
         )
     seite = an.get("/haushalt?ansicht=bereiche").text
     assert "1 heute" in seite and "jetzt dran" in seite and "in Ordnung" not in seite
+
+
+def test_langsames_home_assistant_haelt_die_seite_nicht_auf(einkauf, attrappen, monkeypatch):
+    echt = attrappen._todo
+
+    def langsam(r):
+        if r.extensions["timeout"]["read"] < 5:
+            raise httpx.ReadTimeout("dauert", request=r)
+        return echt(r)
+
+    monkeypatch.setattr(attrappen, "_todo", langsam)
+    einkauf.app.state.speicher.leeren()
+    seite = einkauf.get("/haushalt/einkauf").text
+    assert "wird geladen" in seite and 'hx-trigger="load"' in seite and "Gerade leer" not in seite
+    assert "warten=1" in seite, "ohne JavaScript"
+    teil = einkauf.get("/teile/haushalt/einkauf").text
+    assert 'hx-trigger="every 30s"' in teil and "wird geladen" not in teil
+
+
+def test_ohne_antwort_ist_keine_liste_leer(einkauf, attrappen):
+    attrappen.aus.add("ha.example")
+    einkauf.app.state.speicher.leeren()
+    seite = einkauf.get("/haushalt/einkauf").text
+    assert "nicht erreichbar" in seite and "Gerade leer" not in seite
+
+
+def test_einzeln_eingetragenes_verteilt_sich(an):
+    _neu(an, neuer_bereich="Werkstatt", ende="")
+    with an.app.state.db.lesen() as con:
+        b = next(b for b in haushalt.bereiche(con) if b.name == "Werkstatt")
+    for name in ("Lüften", "Wischen", "Regale"):
+        an.post(f"/haushalt/bereiche/{b.id}/dazu", data={"aufgaben": name, "takt": "1-wochen"})
+    with an.app.state.db.lesen() as con:
+        tage = [(a.faellig - heute()).days for a in haushalt.aufgaben(con) if a.bereich_id == b.id]
+    assert sorted(tage) == [0, 2, 4, 6]
+
+
+def test_pause_gilt_fuer_alle(an):
+    _neu(an)
+    assert "Die Pause gilt für alle im Haushalt" in an.get("/haushalt").text

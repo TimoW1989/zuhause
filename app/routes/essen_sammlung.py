@@ -59,7 +59,8 @@ def _kategorien(request: Request, fehler: str = "", bei: int = 0, werte: dict | 
         alle = kat.alle(con)
         rezepte = essen.rezepte(con, seiten.heute())
     anzahl = {k.id: sum(k in r.kategorien for r in rezepte) for k in alle}
-    ctx = {"kategorien": alle, "anzahl": anzahl, "werte": werte or {}}
+    nur_hier = {k.id: sum(r.kategorien == (k,) for r in rezepte) for k in alle}
+    ctx = {"kategorien": alle, "anzahl": anzahl, "nur_hier": nur_hier, "werte": werte or {}}
     ctx |= {"ohne": sum(not r.kategorien for r in rezepte), "fehler": fehler, "bei": bei}
     return _seite(request, "kategorien", 422 if fehler else 200, **ctx)
 

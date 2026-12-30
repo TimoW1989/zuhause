@@ -23,6 +23,7 @@ ARTIKEL_MAX = 100
 ARTIKEL_KACHEL = 6
 ZULETZT = 12
 WOCHE = "/haushalt/woche"
+SEITE_WARTET_S = 1.0  # danach steht die Seite schon da, und die Listen laden nach
 SUCHE_WARTET_S = 2.0  # so lange wartet die Suche höchstens auf die Einkaufslisten
 # Tage → Beschriftung, wenn es heute fällig ist, und wenn es erst noch kommt
 SPAETER = {
@@ -105,7 +106,7 @@ def _gruppen(con, pid: int) -> dict:
     return {
         "gruppen": [
             ("Heute", [z for z in jetzt if z.eintrag or z.a.id not in warten]),
-            ("Diese Woche", [z for z in zeilen if tag < z.faellig <= woche]),
+            ("In den nächsten 7 Tagen", [z for z in zeilen if tag < z.faellig <= woche]),
             ("Später", [z for z in zeilen if z.faellig > woche]),
         ],
         "warten": [z for z in jetzt if not z.eintrag and z.a.id in warten],
@@ -842,14 +843,26 @@ def einkauf_suche(request: Request, text: str) -> list[suche.Treffer]:
 
 
 def _einkauf(
-    request: Request, v, nur: str = "", kurz: int = 0, fehler: str = "", artikel: str = ""
+    request: Request,
+    v,
+    nur: str = "",
+    kurz: int = 0,
+    fehler: str = "",
+    artikel: str = "",
+    nachladen: bool = False,
 ):
-    """Die Listen mit ihrem Stand. Antwortet Home Assistant nicht, steht das statt der Artikel."""
+    """Die Listen mit ihrem Stand. Antwortet Home Assistant nicht, steht das statt der Artikel.
+    Mit `nachladen` wartet die Seite nur kurz und holt die Artikel danach."""
     (listen, zuletzt), stand, stoerung, rest = _listen(request), None, "", kurz
+    kennungen, laedt = [x["kennung"] for x in listen], False
     try:
-        stand = _stand(request, v, [x["kennung"] for x in listen])
+        stand = _stand(request, v, kennungen, SEITE_WARTET_S if nachladen else 8.0)
     except DienstFehler as f:
-        stoerung = str(f)
+        if nachladen and f.zu_spaet:
+            request.app.state.speicher.vergessen(("einkauf", v.adresse, *kennungen))
+            laedt = True
+        else:
+            stoerung = str(f)
     gruppen = []
     for x in listen:
         alle = (stand or {}).get(x["kennung"], [])
@@ -876,6 +889,7 @@ def _einkauf(
         "weitere": sum(len(g["offen"]) - len(g["sichtbar"]) for g in gruppen),
         "kurz": kurz,
         "fehler": fehler,
+        "laedt": laedt,
         "stoerung": "" if stoerung == fehler else stoerung,
         "artikel": artikel,
     }
@@ -921,8 +935,8 @@ def _einkauf_seite(request: Request, status: int = 200, auswahl: bool = False, *
 
 
 @router.get("/haushalt/einkauf")
-def einkauf(request: Request, auswahl: bool = False, liste: str = ""):
-    return _einkauf_seite(request, auswahl=auswahl, nur=liste)
+def einkauf(request: Request, auswahl: bool = False, liste: str = "", warten: bool = False):
+    return _einkauf_seite(request, auswahl=auswahl, nur=liste, nachladen=not warten)
 
 
 @router.post("/haushalt/einkauf/liste")

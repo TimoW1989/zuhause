@@ -87,7 +87,7 @@ def test_auf_geloeschtes_speichern_ist_eine_seite(c):
 
 def test_gruss():
     stunden = [_gruss(h) for h in (3, 8, 14, 20)]
-    assert stunden == ["Guten Abend", "Guten Morgen", "Guten Tag", "Guten Abend"]
+    assert stunden == ["Hallo", "Guten Morgen", "Guten Tag", "Guten Abend"]
 
 
 def test_noch_nichts_verbunden(c):
@@ -373,3 +373,14 @@ def test_trennen_fragt_nach(verbunden):
     seite = verbunden.get("/einstellungen/verbindungen").text
     assert "formaction" not in seite and seite.count("Jetzt trennen") == 2
     assert seite.index("werden gelöscht") < seite.index("Jetzt trennen")
+
+
+def test_so_faengst_du_an(c):
+    c.post("/einstellungen/bereiche", data={"bereich": ["haushalt", "essen"]})
+    seite = c.get("/").text
+    assert (
+        "So fängst du an" in seite and "/haushalt/vorschlaege" in seite and "/essen/holen" in seite
+    )
+    assert "/finanzen/vertraege" not in seite
+    c.post("/haushalt/neu", data={"name": "Fegen", "faellig": "2027-03-10"})
+    assert "So fängst du an" not in c.get("/").text

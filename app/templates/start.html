@@ -35,6 +35,10 @@
   </div>{% endif %}
 </div>
 {% endif %}
+{% if anfang %}<section class="karte" aria-labelledby="t-anfang">
+  <h2 id="t-anfang">So fängst du an</h2>
+  <ul class="punkte">{% for text, ziel in anfang %}<li><span class="text"><a href="{{ ziel }}">{{ text }}</a></span></li>{% endfor %}</ul>
+</section>{% endif %}
 {% if fehlt %}<section class="karte" aria-labelledby="t-einrichten">
   <h2 id="t-einrichten">Noch einzurichten</h2>
   <ul class="punkte">{% for text, ziel in fehlt %}<li><span class="text"><a href="{{ ziel }}">{{ text }}</a></span></li>{% endfor %}</ul>

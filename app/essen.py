@@ -6,10 +6,10 @@ import re
 import sqlite3
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
-from app import essen_kategorien, suche
+from app import einstellungen, essen_kategorien, suche
 from app import zutaten as zt
 from app.dienste.abruf import DienstFehler
 from app.einstellungen import EingabeFehler, adresse_pruefen
@@ -294,6 +294,15 @@ def speichern(con: sqlite3.Connection, rid: int | None, werte: dict) -> int:
     return rid
 
 
+def gibt_es(con: sqlite3.Connection, name: str, link: str = "") -> sqlite3.Row | None:
+    """Ein Rezept mit diesem Namen oder von derselben Seite."""
+    name, link = " ".join(name.split()).casefold(), link.strip().rstrip("/")
+    for z in con.execute("SELECT id, name, link FROM essen_rezept ORDER BY id"):
+        if z["name"].casefold() == name or (link and z["link"].rstrip("/") == link):
+            return z
+    return None
+
+
 def loeschen(con: sqlite3.Connection, rid: int) -> None:
     con.execute("DELETE FROM essen_rezept WHERE id = ?", (rid,))
 
@@ -419,13 +428,19 @@ def dazu_leeren(con: sqlite3.Connection, tag: date, rezept_id: int) -> None:
     )
 
 
+def tage_im_plan(con: sqlite3.Connection, tag: date, heute: date) -> dict[int, list[date]]:
+    """Rezept → an welchen Tagen dieser Woche es schon Gericht ist."""
+    von, out = montag(tag), {}
+    for t, g in plan(con, von, von + timedelta(days=6), heute).items():
+        if g.rezept:
+            out.setdefault(g.rezept.id, []).append(t)
+    return out
+
+
 def vorschlaege(con: sqlite3.Connection, tag: date, heute: date) -> list[Rezept]:
     """Was in dieser Woche noch nicht vorkommt, lange nicht Gekochtes zuerst. Was seine Kategorie
     nicht für den Wochenplan vorsieht (`fuer_die_woche`), ist dabei, die Seite zeigt es getrennt."""
-    von = montag(tag)
-    geplant = {
-        g.rezept.id for g in plan(con, von, von + timedelta(days=6), heute).values() if g.rezept
-    }
+    geplant = tage_im_plan(con, tag, heute)
     frei = [r for r in rezepte(con, heute) if r.id not in geplant]
     return sorted(frei, key=lambda r: r.zuletzt or date.min)
 
@@ -444,6 +459,8 @@ class Zeile:
     fertig: bool  # schon auf der Einkaufsliste
     bedarf: float  # der ganzen Woche, gilt nach dem Schicken als gedeckt
     versuch: str
+    einheit: str = zt.OHNE
+    rest: float = 0.0  # `menge` als Zahl in `einheit`
 
     @property
     def kennung(self) -> str:
@@ -462,6 +479,22 @@ def _rest(einheit: str, ab_heute: float, woche: float, gedeckt: float) -> float:
     return max(0.0, min(ab_heute, woche - gedeckt))
 
 
+def _ohne_doppelte_vorraete(offen: dict[str, zt.Posten], merker: dict) -> dict[str, zt.Posten]:
+    """„Salz“ und „1 Prise Salz“ sind ein Artikel. Nur bei dem, was meist im Haus ist: Bei anderem
+    stünde sonst zu wenig auf der Liste. Wer „Salz“ eigens angekreuzt hat, behält es."""
+    out = dict(offen)
+    for k, p in offen.items():
+        gewollt = k in merker and merker[k]["an"]
+        if p.einheit != zt.OHNE or gewollt or zt.abteilung(p.name) != zt.VORRAT:
+            continue
+        name = k.rpartition("|")[0]
+        mit = next((x for x in out if x != k and x.rpartition("|")[0] == name), None)
+        if mit:
+            out[mit] = replace(out[mit], tage=sorted({*out[mit].tage, *p.tage}))
+            del out[k]
+    return out
+
+
 def einkauf(con: sqlite3.Connection, woche: date, heute: date) -> list[Zeile]:
     """Alles ab heute Geplante dieser Woche, gleiche Zutaten zusammengezählt."""
     ende = woche + timedelta(days=6)
@@ -478,7 +511,7 @@ def einkauf(con: sqlite3.Connection, woche: date, heute: date) -> list[Zeile]:
         for z in con.execute("SELECT * FROM essen_einkauf WHERE woche = ?", (woche.isoformat(),))
     }
     out = []
-    for k, p in offen.items():
+    for k, p in _ohne_doppelte_vorraete(offen, merker).items():
         m = merker.get(k)
         bedarf, abteilung = ganze[k].menge, zt.abteilung(p.name)
         rest = _rest(p.einheit, p.menge, bedarf, m["gedeckt"] if m else 0.0)
@@ -495,6 +528,8 @@ def einkauf(con: sqlite3.Connection, woche: date, heute: date) -> list[Zeile]:
                 fertig=fertig,
                 bedarf=bedarf,
                 versuch=m["versuch"] if m else "",
+                einheit=p.einheit,
+                rest=rest,
             )
         )
     return sorted(out, key=lambda z: z.name.casefold())
@@ -515,6 +550,26 @@ def auswaehlen(con: sqlite3.Connection, woche: date, zutat: str, an: bool) -> No
 def wieder_anbieten(con: sqlite3.Connection, woche: date, zutat: str) -> None:
     """Jemand hat den Artikel von der Liste genommen und braucht ihn doch."""
     _merken(con, woche, zutat, "gedeckt", 0.0)
+    geschickt_merken(con, woche, zutat, None)
+
+
+def geschickt(con: sqlite3.Connection, woche: date) -> dict[str, dict]:
+    """Zutat → der Eintrag, den das Dashboard dafür angelegt hat, siehe `app/nachkauf.py`."""
+    return einstellungen.lesen(con, "essen_geschickt", {}).get(woche.isoformat(), {})
+
+
+def geschickt_merken(
+    con: sqlite3.Connection, woche: date, zutat: str, eintrag: dict | None
+) -> None:
+    ab = (woche - timedelta(days=14)).isoformat()
+    alle = einstellungen.lesen(con, "essen_geschickt", {})
+    alle = {w: e for w, e in alle.items() if w >= ab}  # Älteres kauft niemand mehr nach
+    diese = alle.setdefault(woche.isoformat(), {})
+    if eintrag:
+        diese[zutat] = eintrag
+    else:
+        diese.pop(zutat, None)
+    einstellungen.setzen(con, "essen_geschickt", alle)
 
 
 class Abgebrochen(DienstFehler):

@@ -790,6 +790,8 @@ def fuellen(con: sqlite3.Connection, b: Bereich, w: dict[str, str], heute: date)
     for i, name in enumerate(namen):
         wer = f"wechsel-{leute[i % len(leute)]}" if wechsel else zustaendig
         termin = heute + timedelta(days=i * spanne // len(namen))
+        if len(namen) == 1 and anzahl:  # im Blatt kommt eine nach der anderen
+            termin = min(_versetzt(spanne, len(da), heute), heute + timedelta(days=spanne - 1))
         werte = {"name": name, "anzahl": str(anzahl), "einheit": einheit, "zustaendig": wer}
         werte |= {"faellig": termin.isoformat() if anzahl else "", "bereich": str(b.id)}
         aufgabe_speichern(con, None, werte, heute)
@@ -1408,7 +1410,10 @@ def _erster_termin(v: Vorschlag, stelle: int, heute: date) -> date:
     if v.monat_tag:
         t = date(heute.year, *v.monat_tag)
         return t if t >= heute else t.replace(year=t.year + 1)
-    abstand = v.anzahl * EINHEITEN[v.einheit][0]
+    return _versetzt(v.anzahl * EINHEITEN[v.einheit][0], stelle, heute)
+
+
+def _versetzt(abstand: int, stelle: int, heute: date) -> date:
     if abstand <= 14:
         return heute + timedelta(days=stelle * 2 % 7)
     return heute + timedelta(days=min(7 + stelle * 5, abstand))

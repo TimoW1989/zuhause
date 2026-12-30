@@ -98,6 +98,14 @@ def holen(con: sqlite3.Connection, iid: int) -> Import | None:
     )
 
 
+def offene(con: sqlite3.Connection) -> list[Import]:
+    """Was gelesen wird, geprüft werden will oder beim Lesen scheiterte, das Neueste zuerst. Eine
+    Seite, die gar nichts hergab, gehört nicht dazu: Da ist nichts fertig zu machen."""
+    ids = con.execute("SELECT id FROM essen_import ORDER BY beginn DESC, id DESC").fetchall()
+    alle = [holen(con, z["id"]) for z in ids]
+    return [x for x in alle if x and (x.laeuft or x.fund or x.text or x.modell)]
+
+
 def bild(con: sqlite3.Connection, iid: int) -> tuple[str, bytes] | None:
     z = con.execute("SELECT bild_art, bild FROM essen_import WHERE id = ?", (iid,)).fetchone()
     return (z["bild_art"], z["bild"]) if z and z["bild"] else None

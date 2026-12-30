@@ -4,7 +4,7 @@
   const leiste = document.querySelector(".zuhause-menue");
   const inhalt = document.getElementById("inhalt");
   if (!leiste || !inhalt) return;
-  const klein = matchMedia("(max-width: 1023px)");
+  const klein = matchMedia("(max-width: 63.99rem)");
   const wurzel = document.documentElement;
 
   const schleier = document.createElement("div");
@@ -136,6 +136,7 @@
     if (!a || !einfach(e)) return;
     e.preventDefault();
     const meiner = ++lauf;
+    a.setAttribute("aria-busy", "true");
     try {
       const r = await fetch(a.dataset.blatt, { headers: { "HX-Request": "true" } });
       if (!r.ok || r.redirected || r.headers.has("HX-Redirect")) throw new Error(r.status);
@@ -146,11 +147,13 @@
       htmx.process(t);
     } catch {
       if (meiner === lauf) location.assign(a.href);
+    } finally {
+      a.removeAttribute("aria-busy");
     }
   });
 
   blatt.addEventListener("htmx:afterRequest", (e) => {
-    if (!e.detail.successful) return;
+    if (!e.detail.successful || e.detail.requestConfig.verb === "get") return;
     geaendert = true;
     const form = e.detail.elt.closest("form[data-leeren]");
     if (form && !blatt.querySelector("[role=alert]")) form.reset();

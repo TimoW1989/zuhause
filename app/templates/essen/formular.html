@@ -6,7 +6,7 @@
 {% block reiter %}{% endblock %}
 {% block seite %}
 <section class="karte"><form class="formular" method="post" action="/essen/rezepte/{{ r.id ~ '/bearbeiten' if r else 'neu' }}">
-  {{ m.fehlermeldung(fehler) }}
+  {{ m.fehlermeldung(fehler) }}{{ g.gibt_es(gleich) }}
   {% if x %}<input type="hidden" name="entwurf" value="{{ x.id }}">{% endif %}
   {{ f.text("name", "Name", werte.name or "", pflicht=true, laenge=120) }}
   {{ g.kategoriewahl(kategorien, werte) }}
@@ -19,7 +19,7 @@
   <label class="wahl"><input type="checkbox" name="vegetarisch" value="1"{% if werte.vegetarisch == "1" %} checked{% endif %}><span>Vegetarisch</span></label>
   {{ f.text("link", "Link zur Quelle", werte.link or "", art="url") }}
   {% if r and r.bild %}<label class="wahl"><input type="checkbox" name="ohne_bild" value="1"{% if werte.ohne_bild == "1" %} checked{% endif %}><span>Bild entfernen</span></label>{% endif %}
-  <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button><a class="knopf" href="{{ '/essen/rezepte/' ~ r.id if r else '/essen/rezepte' }}">Abbrechen</a></div>
+  <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit"{% if gleich %} name="trotzdem" value="1"{% endif %}>{{ "Trotzdem speichern" if gleich else "Speichern" }}</button><a class="knopf" href="{{ '/essen/rezepte/' ~ r.id if r else '/essen/rezepte' }}">Abbrechen</a></div>
 </form>
 {% if r %}{{ f.loeschen("/essen/rezepte/" ~ r.id ~ "/entfernen", "„" ~ r.name ~ "“ verschwindet auch aus dem Wochenplan.") }}{% endif %}</section>
 {% endblock %}
