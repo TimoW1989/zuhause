@@ -1,0 +1,12 @@
+{% extends "haushalt/rahmen.html" %}
+{% block titel %}{{ name }}{% endblock %}
+{% block ueberschrift %}{{ name }}{% endblock %}
+{% block seite %}
+<nav class="wochenwahl" aria-label="Woche wählen">
+  {% if zurueck %}<a class="knopf nur-symbol" href="/haushalt/woche?ab={{ zurueck }}" aria-label="Eine Woche zurück">←</a>{% endif %}
+  <p class="leise">{{ datum(von) }} bis {{ datum(bis) }}</p>
+  {% if vor %}<a class="knopf nur-symbol" href="/haushalt/woche?ab={{ vor }}" aria-label="Eine Woche weiter">→</a>{% endif %}
+  {% if (diese - von).days > 7 %}<a class="knopf" href="/haushalt/woche">Diese Woche</a>{% endif %}
+</nav>
+{% include "teile/haushalt_woche.html" %}
+{% endblock %}

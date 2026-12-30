@@ -34,6 +34,9 @@ SEITEN = [
     "/haushalt/neu",
     "/haushalt/aufgaben/1",
     "/haushalt/verlauf",
+    "/haushalt/woche",
+    "/haushalt/woche?ab=2000-01-03",  # die älteste
+    "/haushalt/woche?ab=2099-01-01",  # höchstens die nächste
     "/haushalt/einkauf",
     "/haushalt/einkauf?liste=todo.einkauf",
     "/haushalt/geraete",
@@ -233,6 +236,17 @@ def haushalt_fuellen(s):
     s.goto("/haushalt/aufgaben/1")
     s.get_by_role("button", name="Erledigt", exact=True).click()
     expect(s.get_by_role("button", name="Rückgängig")).to_be_visible()
+    # Wochenrückblick: Termine laden nach, abhaken und zurücknehmen geht auch dort
+    s.request.post(
+        "/haushalt/aufgaben/1/eintragen",
+        form={"tag": (heute() - timedelta(days=9)).isoformat(), "wer": "1"},
+    )
+    s.goto("/haushalt/woche")
+    expect(s.get_by_text("Elternabend")).to_be_visible()
+    s.get_by_role("button", name="Altglas wegbringen erledigt").click()
+    s.get_by_role("button", name="Rückgängig: Altglas wegbringen").click()
+    expect(s.get_by_role("button", name="Altglas wegbringen erledigt")).to_be_focused()
+    expect(s.get_by_text("Elternabend")).to_be_visible()
     # Bereiche: einen antippen, auf einmal füllen, im Bereich abhaken
     s.goto("/haushalt?ansicht=bereiche")
     s.get_by_role("button", name="Garten").click()
@@ -612,6 +626,8 @@ def test_passt_auf_den_bildschirm(browser, server, zustand, pfad, groesse, schem
             einzeln = [t for t in teile if not t.endswith("/anstehend")]
             assert len(einzeln) == 8, "jeder Teil wird genau einmal geladen"
             expect(seite.get_by_role("heading", name="Neue Post")).to_be_visible()
+        if pfad == "/haushalt/woche":
+            expect(seite.get_by_text("Elternabend")).to_be_visible()
         if pfad == "/lernen":
             expect(seite.get_by_text("wie voll die Platten sind")).to_be_visible()
         if pfad.startswith("/dokumente/neu") or pfad == "/dokumente":

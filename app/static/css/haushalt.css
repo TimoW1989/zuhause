@@ -98,3 +98,17 @@ fieldset legend { margin-bottom: 0.35rem; }
 .tagewahl input:focus-visible + span, .symbolwahl input:focus-visible + .zeichen { outline: var(--fokus-breite) solid var(--farbe-akzent); outline-offset: 2px; }
 .paar > .feld { align-content: start; }
 .umschalter { width: fit-content; max-width: 100%; }
+
+/* Wochenrückblick */
+.wochenwahl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.geschafft .text > span { display: block; }
+.leise + .geschafft { margin-top: 0.75rem; }
+.geschafft > li { align-items: flex-start; }
+.karte > form.verteilen { display: grid; justify-items: start; gap: 0.75rem; margin-top: 0.75rem; padding-top: 0.875rem; }
+#kommt h3 { margin-top: 1.25rem; font-size: 1.0625rem; font-weight: 600; }
+#kommt h2 + h3 { margin-top: 0.75rem; }
+#kommt h4 { margin: 0.875rem 0 0.25rem; color: var(--farbe-text-leise); font-size: 0.875rem; font-weight: 600; }
+.kommt { margin: 0; padding: 0; list-style: none; }
+.kommt li { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; padding: 0.25rem 0; }
+.kommt .text { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.kommt a { color: inherit; }

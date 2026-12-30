@@ -102,12 +102,15 @@ def budget(con, aktive: list[str]) -> dict | None:
 
 @router.get("/")
 def start(request: Request):
+    from app import woche as rueckblick  # braucht selbst die Termine von hier
+
     jetzt, state = datetime.now(TZ), request.app.state
     with request.app.state.db.lesen() as con:
         aktive = einstellungen.aktive_bereiche(con, request.app.state.bereiche)
         links = einstellungen.links(con)
         fehlt = einzurichten(con, aktive, state.settings.secret_key)
         topf = budget(con, aktive)
+        eure_woche = rueckblick.zeile(con, aktive, jetzt)
     darf = request.state.person.verwalter
     return render(
         request,
@@ -129,6 +132,7 @@ def start(request: Request):
         bausteine=[b for b in request.app.state.bausteine if b.kennung in aktive],
         links=links,
         topf=topf,
+        eure_woche=eure_woche,
         gruppen=finanzen.BUDGETGRUPPEN,
         pfad="/",
     )
@@ -190,7 +194,7 @@ def anstehend_teil(request: Request):
     """Wartet auf nichts: Die Müllabfuhr kommt dazu, sobald die Wochenleiste sie geladen hat."""
     tag, state = heute(), request.app.state
     v, kennungen, muell = _kalender(request)
-    termine = v and state.speicher.vorhanden(("termine", v.adresse, *kennungen, tag))
+    termine = v and state.speicher.vorhanden(_schluessel(v, kennungen, tag))
     ich = aktuelle_person(request)
     anstehend.PERSON.set(ich.id if ich else None)
     with state.db.lesen() as con:
@@ -200,8 +204,11 @@ def anstehend_teil(request: Request):
     return render(request, "teile/anstehend.html", punkte=punkte, heute=tag, zeigen=6)
 
 
-def termine_holen(state, tag) -> tuple[list[homeassistant.Termin], str]:
-    """Termine der Woche und der Kalender der Müllabfuhr. Ohne Kalender: nichts."""
+def termine_holen(
+    state, tag, tage: int = TAGE, warten: bool = True
+) -> tuple[list[homeassistant.Termin] | None, str]:
+    """Termine ab diesem Tag und der Kalender der Müllabfuhr. Ohne Kalender: nichts. Ohne
+    `warten` nur, was schon geladen ist, sonst `None`."""
     with state.db.lesen() as con:
         if "termine" not in einstellungen.aktive_bereiche(con, state.bereiche):
             return [], ""
@@ -210,14 +217,20 @@ def termine_holen(state, tag) -> tuple[list[homeassistant.Termin], str]:
         kennungen = sorted({*einstellungen.lesen(con, "kalender", []), muell} - {""})
     if v is None or not kennungen:
         return [], muell
-    return _termine(state, v, kennungen, tag), muell
+    if not warten:
+        return state.speicher.vorhanden(_schluessel(v, kennungen, tag, tage)), muell
+    return _termine(state, v, kennungen, tag, tage), muell
 
 
-def _termine(state, v, kennungen: list[str], tag) -> list[homeassistant.Termin]:
+def _schluessel(v, kennungen: list[str], tag, tage: int = TAGE) -> tuple:
+    return ("termine", v.adresse, *kennungen, tag, tage)
+
+
+def _termine(state, v, kennungen: list[str], tag, tage: int = TAGE) -> list[homeassistant.Termin]:
     return state.speicher.holen(
-        ("termine", v.adresse, *kennungen, tag),
+        _schluessel(v, kennungen, tag, tage),
         600,
-        lambda: homeassistant.termine(v, kennungen, tag, TAGE, state.transport),
+        lambda: homeassistant.termine(v, kennungen, tag, tage, state.transport),
     )
 
 

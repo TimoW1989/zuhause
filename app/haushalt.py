@@ -1439,6 +1439,7 @@ def vorschlaege_uebernehmen(
 # --- Nachricht am Morgen -----------------------------------------------------------------------
 
 UHR = "07:00"
+RUECKBLICK_UHR = "18:00"  # sonntags
 
 
 def nachricht_einstellung(con: sqlite3.Connection, pid: int) -> dict:
@@ -1453,28 +1454,44 @@ def nachricht_speichern(
     jetzt: datetime,
     lernen: bool = True,
     adresse: str = "",
+    *,
+    morgens: bool = True,
+    rueckblick: bool = False,
+    rueckblick_uhr: str = RUECKBLICK_UHR,
 ) -> None:
-    """`jetzt` in Ortszeit. Ist die Uhrzeit heute schon vorbei, beginnt es morgen.
+    """`jetzt` in Ortszeit. Ist die Uhrzeit heute schon vorbei, beginnt es morgen, der Rückblick
+    am nächsten Sonntag.
     `adresse` öffnet sich beim Antippen der Nachricht."""
     if handy and not re.fullmatch(r"mobile_app_[a-z0-9_]{1,80}", handy):
         raise EingabeFehler("Dieses Handy gibt es nicht.")
-    if not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", uhr):
+    if not all(re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", u) for u in (uhr, rueckblick_uhr)):
         raise EingabeFehler("Bitte eine Uhrzeit wie 07:00 eingeben.")
     einstellungen.setzen(
         con,
         f"haushalt_nachricht_{pid}",
-        {"handy": handy, "uhr": uhr, "lernen": lernen, "adresse": adresse},
+        {
+            "handy": handy,
+            "uhr": uhr,
+            "lernen": lernen,
+            "adresse": adresse,
+            "morgens": morgens,
+            "rueckblick": rueckblick,
+            "rueckblick_uhr": rueckblick_uhr,
+        },
     )
     if time.fromisoformat(uhr) <= jetzt.time():
         gemeldet_setzen(con, pid, jetzt.date())
+    if jetzt.weekday() == 6 and time.fromisoformat(rueckblick_uhr) <= jetzt.time():
+        gemeldet_setzen(con, pid, jetzt.date(), "rueckblick")
 
 
-def gemeldet(con: sqlite3.Connection, pid: int) -> str:
-    return einstellungen.lesen(con, f"haushalt_gemeldet_{pid}", "")
+def gemeldet(con: sqlite3.Connection, pid: int, was: str = "gemeldet") -> str:
+    """Wann zuletzt. `was` ist „gemeldet“ für die am Morgen oder „rueckblick“."""
+    return einstellungen.lesen(con, f"haushalt_{was}_{pid}", "")
 
 
-def gemeldet_setzen(con: sqlite3.Connection, pid: int, tag: date) -> None:
-    einstellungen.setzen(con, f"haushalt_gemeldet_{pid}", tag.isoformat())
+def gemeldet_setzen(con: sqlite3.Connection, pid: int, tag: date, was: str = "gemeldet") -> None:
+    einstellungen.setzen(con, f"haushalt_{was}_{pid}", tag.isoformat())
 
 
 def faelliges(con: sqlite3.Connection, pid: int, heute: date) -> list[str]:

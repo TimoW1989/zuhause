@@ -1,7 +1,7 @@
 {# Eine Aufgabe zum Abhaken. `ziel` ist die Liste, die htmx danach ersetzt; im Bereich mit Stand statt Bereichsname. #}
-{% macro zeile(z, ziel, bereich=none) %}
+{% macro zeile(z, ziel, bereich=none, zurueck="") %}
 {% set a = z.a %}{% set adresse = "/haushalt/aufgaben/" ~ a.id %}
-{% macro woher() %}{% if bereich is not none %}<input type="hidden" name="bereich" value="{{ bereich }}"><input type="hidden" name="zurueck" value="/haushalt/bereiche/{{ bereich }}">{% endif %}{% endmacro %}
+{% macro woher() %}{% if bereich is not none %}<input type="hidden" name="bereich" value="{{ bereich }}"><input type="hidden" name="zurueck" value="/haushalt/bereiche/{{ bereich }}">{% elif zurueck %}<input type="hidden" name="zurueck" value="{{ zurueck }}">{% endif %}{% endmacro %}
 {% if z.eintrag %}<li class="aufgabe aufgabe-fertig"><span class="abhaken">{{ symbol("haken") }}</span><span class="text"><a href="{{ adresse }}">{{ a.name }}</a><span class="leise klein">{{ "übersprungen" if z.uebersprungen else "erledigt" }}{% if a.faellig %}, wieder {{ wann(a.faellig) }}{% endif %}</span>
     {% if bereich is not none and a.offen %}{{ f.balken(a.frische(heute), zustand(a.frische(heute))) }}{% endif %}</span>
   <form method="post" action="/haushalt/verlauf/{{ z.eintrag }}/zurueck" hx-post="/haushalt/verlauf/{{ z.eintrag }}/zurueck" hx-target="{{ ziel }}" hx-swap="outerHTML">{{ woher() }}<button class="knopf" id="a{{ a.id }}" type="submit" aria-label="Rückgängig: {{ a.name }}">Rückgängig</button></form></li>
