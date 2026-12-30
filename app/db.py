@@ -391,6 +391,204 @@ MIGRATIONEN = (
         bild BLOB
     );
     """,
+    # Lernplattform: Stufen, geprüfte Quellen, Lernstand je Person, Karten mit FSRS, Kosten
+    """
+    ALTER TABLE lernen_thema ADD COLUMN gemeinsam INTEGER NOT NULL DEFAULT 0
+        CHECK (gemeinsam IN (0, 1));
+    ALTER TABLE lernen_thema ADD COLUMN stunden INTEGER NOT NULL DEFAULT 2;
+    ALTER TABLE lernen_thema ADD COLUMN test TEXT NOT NULL DEFAULT '';  -- JSON, Einstufung
+    CREATE TABLE lernen_stufe (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        thema INTEGER NOT NULL REFERENCES lernen_thema (id) ON DELETE CASCADE,
+        nr INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        koennen TEXT NOT NULL,
+        wochen INTEGER NOT NULL,
+        projekt TEXT NOT NULL,  -- JSON, leer ohne Projekt
+        pruefung TEXT NOT NULL  -- JSON
+    );
+    CREATE INDEX lernen_stufe_thema ON lernen_stufe (thema);
+    ALTER TABLE lernen_lektion ADD COLUMN stufe INTEGER REFERENCES lernen_stufe (id)
+        ON DELETE SET NULL;
+    ALTER TABLE lernen_lektion ADD COLUMN kern TEXT NOT NULL DEFAULT '';
+    ALTER TABLE lernen_lektion ADD COLUMN minuten INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE lernen_lektion ADD COLUMN uebung TEXT NOT NULL DEFAULT '';
+    CREATE TABLE lernen_quelle (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        thema INTEGER NOT NULL REFERENCES lernen_thema (id) ON DELETE CASCADE,
+        art TEXT NOT NULL CHECK (art IN ('web', 'video', 'buch')),
+        titel TEXT NOT NULL,
+        von TEXT NOT NULL,
+        url TEXT NOT NULL,
+        isbn TEXT NOT NULL,
+        jahr INTEGER,
+        sprache TEXT NOT NULL,
+        kosten TEXT NOT NULL,
+        warum TEXT NOT NULL,
+        niveau TEXT NOT NULL,
+        befund TEXT NOT NULL,  -- was genau geprüft wurde
+        geprueft TEXT NOT NULL,  -- Tag
+        raus INTEGER NOT NULL DEFAULT 0 CHECK (raus IN (0, 1))
+    );
+    CREATE INDEX lernen_quelle_thema ON lernen_quelle (thema);
+    CREATE TABLE lernen_lektion_quelle (
+        lektion INTEGER NOT NULL REFERENCES lernen_lektion (id) ON DELETE CASCADE,
+        quelle INTEGER NOT NULL REFERENCES lernen_quelle (id) ON DELETE CASCADE,
+        PRIMARY KEY (lektion, quelle)
+    );
+    CREATE INDEX lernen_lektion_quelle_quelle ON lernen_lektion_quelle (quelle);
+
+    CREATE TABLE lernen_weg (  -- je Person und Thema
+        person INTEGER NOT NULL REFERENCES person (id) ON DELETE CASCADE,
+        thema INTEGER NOT NULL REFERENCES lernen_thema (id) ON DELETE CASCADE,
+        ab INTEGER NOT NULL DEFAULT 1,  -- Einstieg bei dieser Stufe
+        eingestuft INTEGER NOT NULL DEFAULT 0 CHECK (eingestuft IN (0, 1)),
+        pause INTEGER NOT NULL DEFAULT 0 CHECK (pause IN (0, 1)),
+        PRIMARY KEY (person, thema)
+    );
+    CREATE INDEX lernen_weg_thema ON lernen_weg (thema);
+    INSERT INTO lernen_weg (person, thema, pause) SELECT person, id, pause FROM lernen_thema;
+    ALTER TABLE lernen_thema DROP COLUMN pause;
+
+    CREATE TABLE lernen_fortschritt (
+        person INTEGER NOT NULL REFERENCES person (id) ON DELETE CASCADE,
+        lektion INTEGER NOT NULL REFERENCES lernen_lektion (id) ON DELETE CASCADE,
+        gelernt TEXT,  -- Tag
+        urteil TEXT NOT NULL DEFAULT '',  -- sitzt, wackelt oder leer: gelesen vor dem Umbau
+        zuletzt TEXT NOT NULL DEFAULT '',  -- Tag des letzten Urteils
+        notiz TEXT NOT NULL DEFAULT '',  -- zur Übung
+        PRIMARY KEY (person, lektion)
+    );
+    CREATE INDEX lernen_fortschritt_lektion ON lernen_fortschritt (lektion);
+    INSERT INTO lernen_fortschritt (person, lektion, gelernt, zuletzt)
+        SELECT t.person, l.id, l.gelernt, l.gelernt FROM lernen_lektion l
+        JOIN lernen_thema t ON t.id = l.thema WHERE l.gelernt IS NOT NULL;
+    CREATE TABLE lernen_stufenstand (
+        person INTEGER NOT NULL REFERENCES person (id) ON DELETE CASCADE,
+        stufe INTEGER NOT NULL REFERENCES lernen_stufe (id) ON DELETE CASCADE,
+        haken TEXT NOT NULL DEFAULT '[]',  -- JSON, Nummern der erledigten Punkte
+        notiz TEXT NOT NULL DEFAULT '',
+        projekt TEXT,  -- Tag, an dem es fertig war
+        pruefung TEXT,  -- Tag, an dem sie bestanden war
+        PRIMARY KEY (person, stufe)
+    );
+    CREATE INDEX lernen_stufenstand_stufe ON lernen_stufenstand (stufe);
+
+    ALTER TABLE lernen_karte ADD COLUMN umkehr INTEGER NOT NULL DEFAULT 0
+        CHECK (umkehr IN (0, 1));
+    ALTER TABLE lernen_karte ADD COLUMN person INTEGER REFERENCES person (id)
+        ON DELETE CASCADE;  -- eigene Karte, leer: gehört zum Thema
+    CREATE INDEX lernen_karte_person ON lernen_karte (person);
+    CREATE TABLE lernen_stapel (  -- je Person und Abfrage; eine Karte kann mehrere haben
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        person INTEGER NOT NULL REFERENCES person (id) ON DELETE CASCADE,
+        karte INTEGER NOT NULL REFERENCES lernen_karte (id) ON DELETE CASCADE,
+        teil INTEGER NOT NULL,  -- 0: vorwärts, -1: umgekehrt, ab 1: Lücke c1, c2 …
+        stabil REAL,  -- Tage; leer: noch nie abgefragt
+        schwer REAL,
+        faellig TEXT,  -- Tag
+        zuletzt TEXT NOT NULL DEFAULT '',  -- Zeitpunkt
+        antworten INTEGER NOT NULL DEFAULT 0,
+        patzer INTEGER NOT NULL DEFAULT 0,
+        note INTEGER NOT NULL DEFAULT 0,  -- letzte Antwort, 1 bis 4
+        ruht_bis TEXT NOT NULL DEFAULT '',
+        aus INTEGER NOT NULL DEFAULT 0 CHECK (aus IN (0, 1)),
+        markiert INTEGER NOT NULL DEFAULT 0 CHECK (markiert IN (0, 1)),
+        weg INTEGER NOT NULL DEFAULT 0 CHECK (weg IN (0, 1)),  -- für diese Person gestrichen
+        UNIQUE (person, karte, teil)
+    );
+    CREATE INDEX lernen_stapel_faellig ON lernen_stapel (person, faellig);
+    CREATE INDEX lernen_stapel_karte ON lernen_stapel (karte);
+    -- Der bisherige Abstand ist der, nach dem man sie noch zu 90 % weiß: So rechnet auch FSRS
+    INSERT INTO lernen_stapel
+        (person, karte, teil, stabil, schwer, faellig, zuletzt, antworten, note)
+    SELECT t.person, k.id, 0,
+        CASE WHEN k.note = '' THEN NULL ELSE CASE k.stufe WHEN 0 THEN 0.4 WHEN 1 THEN 1
+            WHEN 2 THEN 3 WHEN 3 THEN 7 WHEN 4 THEN 16 WHEN 5 THEN 35 WHEN 6 THEN 90
+            ELSE 180 END END,
+        CASE k.note WHEN '' THEN NULL WHEN 'gewusst' THEN 5 WHEN 'ging' THEN 6.5 ELSE 8 END,
+        CASE WHEN k.note = '' THEN NULL ELSE k.faellig END,
+        CASE WHEN k.note = '' THEN '' WHEN k.zuletzt != '' THEN k.zuletzt ELSE k.faellig END,
+        k.note != '',
+        CASE k.note WHEN '' THEN 0 WHEN 'gewusst' THEN 3 WHEN 'ging' THEN 2 ELSE 1 END
+    FROM lernen_karte k JOIN lernen_thema t ON t.id = k.thema
+    LEFT JOIN lernen_lektion l ON l.id = k.lektion
+    WHERE k.faellig IS NOT NULL OR l.gelernt IS NOT NULL OR k.lektion IS NULL;
+    DROP INDEX lernen_karte_thema;
+    ALTER TABLE lernen_karte DROP COLUMN stufe;
+    ALTER TABLE lernen_karte DROP COLUMN note;
+    ALTER TABLE lernen_karte DROP COLUMN faellig;
+    ALTER TABLE lernen_karte DROP COLUMN zuletzt;
+    CREATE INDEX lernen_karte_thema ON lernen_karte (thema);
+    ALTER TABLE lernen_lektion DROP COLUMN gelernt;
+
+    CREATE TABLE lernen_antwort (  -- Protokoll
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        person INTEGER NOT NULL REFERENCES person (id) ON DELETE CASCADE,
+        stapel INTEGER REFERENCES lernen_stapel (id) ON DELETE SET NULL,
+        karte INTEGER REFERENCES lernen_karte (id) ON DELETE SET NULL,
+        tag TEXT NOT NULL,
+        zeit TEXT NOT NULL,
+        note INTEGER NOT NULL CHECK (note BETWEEN 1 AND 4),
+        art TEXT NOT NULL,  -- neu, wieder (nach Abstand) oder gleich (nochmal am selben Tag)
+        abstand INTEGER NOT NULL,  -- Tage seit der Antwort davor
+        vorher TEXT NOT NULL  -- JSON, zum Zurücknehmen
+    );
+    CREATE INDEX lernen_antwort_tag ON lernen_antwort (person, tag);
+    CREATE INDEX lernen_antwort_stapel ON lernen_antwort (stapel);
+    CREATE INDEX lernen_antwort_karte ON lernen_antwort (karte);
+    DROP TABLE lernen_tag;  -- das Protokoll zählt jetzt mit
+    ALTER TABLE lernen_person ADD COLUMN neu INTEGER NOT NULL DEFAULT 10;
+    ALTER TABLE lernen_person ADD COLUMN behalten INTEGER NOT NULL DEFAULT 90;  -- Prozent
+
+    ALTER TABLE lernen_auftrag ADD COLUMN lektion INTEGER;
+    CREATE TABLE lernen_recherche (  -- vom Auftrag bis zur Freigabe
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        person INTEGER NOT NULL REFERENCES person (id) ON DELETE CASCADE,
+        angaben TEXT NOT NULL,  -- JSON
+        phase TEXT NOT NULL,  -- sammeln, pruefen, planen, fertig
+        kennung TEXT NOT NULL,  -- des Fadens, der daran arbeitet, siehe app/hintergrund.py
+        fehler TEXT NOT NULL DEFAULT '',
+        sammlung TEXT NOT NULL DEFAULT '',  -- JSON, schon bezahlt
+        quellen TEXT NOT NULL DEFAULT '',  -- JSON, geprüft
+        plan TEXT NOT NULL DEFAULT '',  -- JSON
+        fertig TEXT NOT NULL DEFAULT ''  -- Tag
+    );
+    CREATE INDEX lernen_recherche_person ON lernen_recherche (person);
+    CREATE TABLE lernen_tutor (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        person INTEGER NOT NULL REFERENCES person (id) ON DELETE CASCADE,
+        lektion INTEGER REFERENCES lernen_lektion (id) ON DELETE CASCADE,
+        karte INTEGER REFERENCES lernen_karte (id) ON DELETE CASCADE,
+        art TEXT NOT NULL,
+        frage TEXT NOT NULL,
+        antwort TEXT NOT NULL DEFAULT '',
+        kennung TEXT NOT NULL,
+        fehler TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX lernen_tutor_lektion ON lernen_tutor (lektion);
+    CREATE INDEX lernen_tutor_karte ON lernen_tutor (karte);
+    CREATE INDEX lernen_tutor_person ON lernen_tutor (person);
+    CREATE TABLE ki_kosten (  -- auch für Rezepte
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        monat TEXT NOT NULL,
+        zeit TEXT NOT NULL,
+        zweck TEXT NOT NULL,
+        modell TEXT NOT NULL,
+        betrag REAL,  -- Dollar; leer: unbekannt
+        stand TEXT NOT NULL CHECK (stand IN ('offen', 'geschaetzt', 'gerechnet', 'genannt'))
+    );
+    CREATE INDEX ki_kosten_monat ON ki_kosten (monat);
+
+    -- Ein gemeinsames Thema überlebt, wenn die Person geht, die es angelegt hat
+    CREATE TRIGGER lernen_thema_weitergeben BEFORE DELETE ON person BEGIN
+        UPDATE lernen_thema SET person =
+            (SELECT w.person FROM lernen_weg w
+             WHERE w.thema = lernen_thema.id AND w.person != OLD.id ORDER BY w.person LIMIT 1)
+        WHERE person = OLD.id AND gemeinsam AND EXISTS
+            (SELECT 1 FROM lernen_weg w WHERE w.thema = lernen_thema.id AND w.person != OLD.id);
+    END;
+    """,
 )
 
 TAEGLICH, VOR_MIGRATION = 7, 3  # so viele Sicherungen bleiben
