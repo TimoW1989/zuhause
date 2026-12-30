@@ -1,20 +1,33 @@
 {% extends "base.html" %}
+{% import "finanzen/makros.html" as g %}
+{% block stil %}{% if topf %}<link rel="stylesheet" href="/static/css/finanzen.css">{% endif %}{% endblock %}
 {% block inhalt %}
 <div class="gruss"><div><h1>{{ gruss }}, {{ person.name[:1] | upper }}{{ person.name[1:] }}</h1><p class="leise">{{ datum }}</p></div><a class="knopf nur-symbol" href="/suche" aria-label="Suchen">{{ symbol("lupe") }}</a></div>
 {% if "termine" in aktive %}
 <div class="stapel" hx-get="/teile/woche" hx-trigger="load, every 15m"><section class="karte leise">Termine werden geladen …</section></div>
 {% endif %}
 {% macro kachel(b) %}<div class="stapel" hx-get="/teile/{{ b.kennung }}" hx-trigger="load, every {{ b.takt }}"><section class="karte leise">{{ b.name }}: wird geladen …</section></div>{% endmacro %}
+{% set oben_an = kacheln | selectattr("kachel", "eq", "oben") | list %}
 {% set links_an = kacheln | selectattr("kachel", "eq", "links") | list %}
 {% set rechts_an = kacheln | selectattr("kachel", "eq", "rechts") | list %}
-{% if "foto" in aktive or kacheln or steht_an %}
+{% if "foto" in aktive or kacheln or steht_an or topf %}
 <div class="zwei">
-  {% if "foto" in aktive or links_an or steht_an %}<div class="stapel">
+  {% if oben_an or links_an or steht_an or topf %}<div class="stapel">
     {% if steht_an %}<div class="stapel" hx-get="/teile/anstehend" hx-trigger="load, every 15m, anstehend from:body" hx-sync="this:queue last"><section class="karte leise">Wird geladen …</section></div>{% endif %}
-    {% if "foto" in aktive %}<section class="karte foto" aria-label="Foto des Tages" hx-get="/teile/foto" hx-trigger="load, every 60m"><p class="leise">Foto wird geladen …</p></section>{% endif %}
+    {% for b in oben_an %}{{ kachel(b) }}{% endfor %}
+    {% if topf %}<section class="karte" aria-labelledby="t-ausgabe">
+      <div class="kopfzeile"><h2 id="t-ausgabe">Ausgabe eintragen</h2><a href="/finanzen/budget">Öffnen</a></div>
+      <form method="post" action="/finanzen/budget/ausgabe" class="formular"><input type="hidden" name="von" value="start">
+        <p class="leise">{{ topf.rest | abs | euro_rund }} {{ "übrig" if topf.rest >= 0 else "zu viel" }} von {{ topf.gesamt | euro_rund }} im Monat</p>
+        {{ g.geld("betrag", "Betrag") }}
+        <fieldset><legend>Wofür? Ein Tipp speichert.</legend>
+          <div class="tasten">{% for k, name in gruppen.items() %}<button class="knopf" type="submit" name="gruppe" value="{{ k }}">{{ name }}</button>{% endfor %}</div></fieldset>
+      </form>
+    </section>{% endif %}
     {% for b in links_an %}{{ kachel(b) }}{% endfor %}
   </div>{% endif %}
-  {% if rechts_an or bausteine %}<div class="stapel">
+  {% if "foto" in aktive or rechts_an or bausteine %}<div class="stapel">
+    {% if "foto" in aktive %}<section class="karte foto" aria-label="Foto des Tages" hx-get="/teile/foto" hx-trigger="load, every 60m"><p class="leise">Foto wird geladen …</p></section>{% endif %}
     {% for b in rechts_an %}{{ kachel(b) }}{% endfor %}
     {% for b in bausteine %}<div class="stapel" hx-get="/teile/baustein/{{ b.kennung }}" hx-trigger="load, every 15m"><section class="karte leise">{{ b.name }}: wird geladen …</section></div>{% endfor %}
   </div>{% endif %}

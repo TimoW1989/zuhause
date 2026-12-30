@@ -36,7 +36,9 @@ class Bereich:
     text: str
     dienst: str | None = None  # nutzt diese Verbindung
     symbol: str = ""  # mit eigener Seite `/<kennung>` und Menüpunkt
-    kachel: str = ""  # „links“ oder „rechts“ auf der Startseite, lädt `/teile/<kennung>`
+    # „oben“ (gleich nach „Steht an“), „links“ oder „rechts“: Platz auf der Startseite,
+    # die Kachel lädt `/teile/<kennung>`
+    kachel: str = ""
     takt: str = "15m"  # so oft lädt die Kachel neu
 
 
@@ -49,7 +51,7 @@ BEREICHE = (
         "Putzen, Wartung, Auto, Geräte und die Einkaufsliste aus Home Assistant",
         "homeassistant",  # nur für Einkaufsliste und Nachricht, der Rest geht ohne
         symbol="besen",
-        kachel="rechts",
+        kachel="oben",
     ),
     Bereich("finanzen", "Finanzen", "was frei bleibt, Verträge, Budget und Kredit", symbol="euro"),
     Bereich(

@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 
-from app import anstehend, einstellungen, energie
+from app import anstehend, einstellungen, energie, finanzen, schutz
 from app.config import TZ
 from app.dienste import homeassistant, immich
 from app.dienste.abruf import DienstFehler
@@ -89,6 +89,17 @@ def _gruss(stunde: int) -> str:
     return "Guten Tag" if 11 <= stunde < 18 else "Guten Abend"
 
 
+def budget(con, aktive: list[str]) -> dict | None:
+    """Für die Kachel zum Eintragen. Nur wer ein Budget hat und die Finanzen offen lässt."""
+    if "finanzen" not in aktive or schutz.nachfrage(con):
+        return None
+    stand = finanzen.budgetstand(con, heute())
+    gesamt = sum(g["budget"] for g in stand)
+    if not gesamt:
+        return None
+    return {"gesamt": gesamt, "rest": gesamt - sum(g["aus"] for g in stand)}
+
+
 @router.get("/")
 def start(request: Request):
     jetzt, state = datetime.now(TZ), request.app.state
@@ -96,6 +107,7 @@ def start(request: Request):
         aktive = einstellungen.aktive_bereiche(con, request.app.state.bereiche)
         links = einstellungen.links(con)
         fehlt = einzurichten(con, aktive, state.settings.secret_key)
+        topf = budget(con, aktive)
     darf = request.state.person.verwalter
     return render(
         request,
@@ -116,6 +128,8 @@ def start(request: Request):
         ],
         bausteine=[b for b in request.app.state.bausteine if b.kennung in aktive],
         links=links,
+        topf=topf,
+        gruppen=finanzen.BUDGETGRUPPEN,
         pfad="/",
     )
 

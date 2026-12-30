@@ -799,6 +799,23 @@ def test_nachfrage_abschalten_und_wieder_an(f, pause):
     assert f.get("/finanzen").status_code == 303
 
 
+def test_ausgabe_von_der_startseite(f):
+    f.post("/finanzen/budget/festlegen", data={"lebensmittel": "400"})
+    assert "Ausgabe eintragen" not in f.get("/").text  # mit Passwortabfrage bleibt es verborgen
+    f.post("/einstellungen/finanzen-nachfrage", data={"passwort": PASSWORT})
+    assert "400\u00a0€ übrig von 400\u00a0€" in f.get("/").text
+    daten = {"betrag": "50", "gruppe": "lebensmittel", "von": "start"}
+    antwort = f.post("/finanzen/budget/ausgabe", data=daten)
+    assert antwort.status_code == 303 and antwort.headers["location"] == "/"
+    seite = f.get("/").text
+    assert "350\u00a0€ übrig von 400\u00a0€" in seite and "bei Lebensmittel eingetragen" in seite
+
+
+def test_startseite_ohne_budget_bleibt_schlank(f):
+    f.post("/einstellungen/finanzen-nachfrage", data={"passwort": PASSWORT})
+    assert "Ausgabe eintragen" not in f.get("/").text
+
+
 def test_aktivitaet_verlaengert(f, monkeypatch):
     start = time.time()
     for minuten in (10, 20, 30):

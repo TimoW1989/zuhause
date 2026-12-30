@@ -210,6 +210,8 @@ def ausgabe_eintragen(request: Request, f: dict = Formular):
             else f" Das Budget ist um {geld.euro(-rest)} überschritten."
         )
     hinweis(request, text, "ok" if g["rest"] >= 0 or not g["budget"] else "warnung")
+    if f.get("von") == "start":
+        return RedirectResponse("/", status_code=303)
     eigener = "" if a["tag"] >= geld.monatsanfang(tag) else f"?monat={a['tag']:%Y-%m}"
     return _zurueck(f"budget{eigener}")
 

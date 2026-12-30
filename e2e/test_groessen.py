@@ -626,6 +626,31 @@ def test_finanzen_unterwegs(browser, server, zustand, groesse, schema, tmp_path)
         kontext.close()
 
 
+@pytest.mark.parametrize(("groesse", "schema"), [("handy", "light"), ("pc", "dark")])
+def test_ausgabe_von_der_startseite(browser, server, zustand, groesse, schema):
+    breite, hoehe = GROESSEN[groesse]
+    kontext = browser.new_context(
+        base_url=server[0],
+        viewport={"width": breite, "height": hoehe},
+        color_scheme=schema,
+        storage_state=zustand,
+    )
+    seite, frage = kontext.new_page(), "/einstellungen/finanzen-nachfrage"
+    try:
+        assert seite.request.post(frage, form={"passwort": PASSWORT}).ok
+        seite.goto("/")
+        expect(seite.get_by_role("heading", name="Ausgabe eintragen")).to_be_visible()
+        expect(seite.locator("#einkauf")).to_be_visible()
+        pruefen(seite, groesse, schema, "start-ausgabe")
+        seite.get_by_label("Betrag").fill("3,20")
+        seite.get_by_role("button", name="Freizeit").click()
+        expect(seite.get_by_role("status")).to_contain_text("3,20\u00a0€ bei Freizeit eingetragen")
+        assert seite.url.rstrip("/") == server[0].rstrip("/")
+    finally:
+        seite.request.post(frage, form={"an": "true"})
+        kontext.close()
+
+
 @pytest.mark.parametrize("groesse", ["handy", "ipad-quer"])
 def test_oberer_rand_ist_fest_und_einfarbig(browser, server, zustand, groesse):
     """Sonst zeichnet iOS bei Apps vom Home-Bildschirm den oberen Rand weich."""
