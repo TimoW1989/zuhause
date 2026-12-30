@@ -37,7 +37,8 @@ def betrag(
     if not roh.strip() and leer is not None:
         return leer
     wert = cent(roh)
-    if wert is None:
+    # „12,345“ ist im Formular ein Tippfehler und keine zwölftausend
+    if wert is None or re.fullmatch(r"\D*\d{1,3}(,\d{3})+\D*", roh):
         raise EingabeFehler(f"{name}: Bitte einen Betrag wie 12,50 eingeben.")
     if abs(wert) > BETRAG_MAX:
         raise EingabeFehler(f"{name}: Der Betrag ist zu groß.")

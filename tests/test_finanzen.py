@@ -63,10 +63,16 @@ def test_anzeige():
     assert geld.prozent_text(4000) == "4"
 
 
-@pytest.mark.parametrize("text", ["", "x", "0", "-5", "99999999999"])
+@pytest.mark.parametrize("text", ["", "x", "0", "-5", "99999999999", "12,345", "1,234 €"])
 def test_unbrauchbare_betraege(text):
+    """Drei Stellen nach dem Komma sind im Formular ein Tippfehler, keine Tausender."""
     with pytest.raises(EingabeFehler):
         geld.betrag(text)
+
+
+def test_tausender_bleiben_lesbar():
+    assert geld.betrag("1.234") == 123400 and geld.betrag("1,234.50") == 123450
+    assert geld.cent("1,234") == 123400, "im Kontoauszug weiter erlaubt"
 
 
 def test_ruecklage_wird_aufgerundet():

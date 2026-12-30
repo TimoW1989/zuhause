@@ -12,7 +12,7 @@ from app.einstellungen import Verbindung
 from app.routes.start import _gruss
 from app.web import heute
 from tests.attrappen import FOTO, HA, IMMICH, PNG, TOKEN, Attrappen
-from tests.conftest import SCHLUESSEL
+from tests.conftest import SCHLUESSEL, anmelden, verbinden
 
 
 def test_startseite_zeigt_nur_gewaehlte_bereiche(c):
@@ -20,8 +20,49 @@ def test_startseite_zeigt_nur_gewaehlte_bereiche(c):
     assert "Alex</h1>" in seite and "Link anlegen" in seite
     assert "/teile/" not in seite
     c.post("/einstellungen/bereiche", data={"bereich": "termine"})
+    assert "/teile/woche" not in c.get("/").text, "ohne Kalender gibt es nichts zu laden"
+    verbinden(c)
+    c.post("/einstellungen/bereiche", data={"bereich": "termine"})
     seite = c.get("/").text
     assert "/teile/woche" in seite and "/teile/foto" not in seite
+
+
+def test_was_fehlt_steht_in_einer_karte(c):
+    """Statt vier Kacheln mit „noch nicht verbunden“: eine Liste, und nur für die, die es kann."""
+    alle = ["termine", "haushalt", "dokumente", "astro", "energie", "foto", "lernen"]
+    c.post("/einstellungen/bereiche", data={"bereich": alle})
+    seite = c.get("/").text
+    assert seite.count("Noch einzurichten") == 1
+    for text in ("Kalender für", "Paperless für", "Standort für", "Sensoren für", "Immich für"):
+        assert text in seite
+    assert "Einkaufslisten" not in seite, "erst wenn Home Assistant verbunden ist"
+    for teil in ("woche", "foto", "astro", "energie", "dokumente"):
+        assert f'"/teile/{teil}"' not in seite
+    assert '"/teile/lernen"' in seite
+    verbinden(c)
+    c.post("/einstellungen/bereiche", data={"bereich": alle})
+    seite = c.get("/").text
+    assert '"/teile/woche"' in seite and '"/teile/foto"' in seite
+    assert "Kalender für" not in seite and "Immich für" not in seite
+    assert 'href="/haushalt/einkauf">Einkaufslisten auswählen' in seite
+    anmelden(c, "Kim")
+    seite = c.get("/").text
+    assert "Einkaufslisten auswählen" in seite and "Paperless für" not in seite
+    assert '"/teile/astro"' not in seite
+
+
+def test_begruessung_mit_grossem_anfang(c):
+    with c.app.state.db.schreiben() as con:
+        con.execute("UPDATE person SET name = 'alex' WHERE name = 'Alex'")
+    assert ", Alex</h1>" in c.get("/").text
+
+
+def test_nicht_gefunden_ist_eine_seite(c):
+    r = c.get("/gibt/es/nicht")
+    assert r.status_code == 404 and "<h1>Nicht gefunden</h1>" in r.text and 'href="/"' in r.text
+    r = c.get("/gibt/es/nicht", headers={"HX-Request": "true"})
+    assert r.status_code == 404 and "<html" not in r.text
+    assert "<html" not in c.post("/gibt/es/nicht").text
 
 
 def test_gruss():

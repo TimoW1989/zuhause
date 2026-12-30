@@ -35,7 +35,7 @@ def satz(m: dict[str, float | None]) -> str:
 def zahl(kw: float | None) -> str:
     if kw is None:
         return "–"
-    return f"{0.0 if abs(kw) < RUHE else kw:.1f}".replace(".", ",") + " kW"
+    return f"{0.0 if abs(kw) < RUHE else kw:.1f}".replace(".", ",") + "\u00a0kW"
 
 
 def kacheln(m: dict[str, float | None]) -> list[tuple[str, str]]:

@@ -35,7 +35,7 @@ class Abruf:
         self._http = httpx.Client(
             base_url=v.adresse,
             headers=kopf,
-            timeout=httpx.Timeout(zeit, connect=8.0),
+            timeout=httpx.Timeout(zeit, connect=min(zeit, 8.0)),
             transport=transport,
             trust_env=False,
         )

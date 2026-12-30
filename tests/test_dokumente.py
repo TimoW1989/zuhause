@@ -588,3 +588,13 @@ def test_token_bleibt_auf_dem_server(post):
         assert einstellungen.verbindung(con, "paperless", "x" * 40) is None
     for pfad in ("/dokumente", "/teile/dokumente/neu", "/dokumente/1"):
         assert TOKEN not in post.get(pfad).text
+
+
+def test_ohne_paperless_keine_sackgassen(an):
+    seite = an.get("/dokumente").text
+    assert "/dokumente/hochladen" not in seite and 'role="search"' not in seite
+    assert "In allen Dokumenten suchen" not in an.get("/suche?q=brief").text
+    assert _verbinden(an).status_code == 303
+    seite = an.get("/dokumente").text
+    assert "/dokumente/hochladen" in seite and 'role="search"' in seite
+    assert "In allen Dokumenten suchen" in an.get("/suche?q=brief").text

@@ -8,7 +8,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
-from app import dokumente, einstellungen, personen
+from app import dokumente, einstellungen, personen, suche
 from app import haushalt as h
 from app.config import TZ
 from app.dienste import homeassistant
@@ -20,6 +20,7 @@ from app.web import angemeldet, heute, hinweis, render, sicheres_ziel
 ARTIKEL_MAX = 100
 ARTIKEL_KACHEL = 6
 ZULETZT = 12
+SUCHE_WARTET_S = 2.0  # so lange wartet die Suche höchstens auf die Einkaufslisten
 # Tage → Beschriftung, wenn es heute fällig ist, und wenn es erst noch kommt
 SPAETER = {
     1: ("Morgen", "Einen Tag später"),
@@ -440,14 +441,37 @@ def _listen(request: Request) -> tuple[list[dict], str]:
     return wert.get("listen") or ([wert] if wert.get("kennung") else []), zuletzt
 
 
-def _stand(request: Request, v, kennungen: list[str]) -> dict[str, list[homeassistant.Artikel]]:
+def _stand(
+    request: Request, v, kennungen: list[str], zeit: float = 8.0
+) -> dict[str, list[homeassistant.Artikel]]:
     """Alle Listen aus einer Abfrage, kurz gemerkt."""
     state = request.app.state
     return state.speicher.holen(
         ("einkauf", v.adresse, *kennungen),
         15,
-        lambda: homeassistant.artikel(v, kennungen, state.transport),
+        lambda: homeassistant.artikel(v, kennungen, state.transport, zeit),
     )
+
+
+def einkauf_suche(request: Request, text: str) -> list[suche.Treffer]:
+    """Die Artikel liegen in Home Assistant. Antwortet es nicht gleich, sucht der Rest ohne sie."""
+    v, listen = _verbindung(request), _listen(request)[0]
+    if v is None or not listen:
+        return []
+    try:
+        stand = _stand(request, v, [x["kennung"] for x in listen], SUCHE_WARTET_S)
+    except DienstFehler:
+        return []
+    out, klein = [], text.casefold()
+    for x in listen:
+        alle = stand.get(x["kennung"], [])
+        ziel = "/haushalt/einkauf" + (f"?liste={quote(x['kennung'])}" if len(listen) > 1 else "")
+        # erst was fehlt, dann das zuletzt Abgehakte, so wie auf der Seite
+        for a in [a for a in alle if a.offen] + [a for a in alle if not a.offen][:ZULETZT]:
+            if klein in f"{a.name}\n{a.zusatz}".casefold():
+                wo = "steht auf der Liste" if a.offen else "zuletzt abgehakt, Liste"
+                out.append(suche.Treffer(a.name, f"{wo} {x['name']}", ziel, "Einkauf"))
+    return out
 
 
 def _einkauf(
