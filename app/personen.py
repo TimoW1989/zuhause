@@ -175,6 +175,11 @@ def passwort_setzen(con: sqlite3.Connection, p: Person, passwort: str, wiederhol
     return holen(con, p.id)
 
 
+def ueberall_abmelden(con: sqlite3.Connection, p: Person) -> Person:
+    con.execute("UPDATE person SET sitzung = ? WHERE id = ?", (secrets.token_hex(16), p.id))
+    return holen(con, p.id)
+
+
 def entfernen(con: sqlite3.Connection, p: Person, von: Person) -> None:
     if p.id == von.id:
         raise PersonenFehler("Der eigene Zugang lässt sich nicht entfernen.")

@@ -1,10 +1,18 @@
 {% extends "base.html" %}
 {% import "teile/makros.html" as m %}
 {% block titel %}Anmelden{% endblock %}
+{% block stil %}{% if ohne_passwort %}<script src="/static/passkey.js" defer></script>{% endif %}{% endblock %}
 {% block inhalt %}
 <div class="anmeldung">
   <div><h1>Zuhause</h1><p class="leise">Nur mit eigenem Zugang</p></div>
   {{ m.fehlermeldung(fehler) }}
+  {% if ohne_passwort %}<div class="stapel" data-nur-passkey hidden>
+    <form class="formular" data-passkey="login" data-anfang="/login/passkey/anfang" data-ziel="/login/passkey" data-weiter="{{ weiter }}">
+      <div class="meldung meldung-fehler" role="alert" hidden></div>
+      <button class="knopf knopf-haupt" type="submit">Mit Face ID oder Fingerabdruck anmelden</button>
+    </form>
+    <p class="leise">Oder mit Passwort:</p>
+  </div>{% endif %}
   <form method="post" action="/login" class="formular">
     <input type="hidden" name="weiter" value="{{ weiter }}">
     {{ m.feld("name", "Name", name, auto="username") }}

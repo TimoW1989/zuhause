@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import bausteine, melder, personen, schutz
+from app import bausteine, melder, passkey, personen, schutz
 from app.config import Settings, laden
 from app.db import Datenbank
 from app.dienste.abruf import Speicher
@@ -67,6 +67,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
     app.state.bausteine = bausteine.laden(settings, db)
     app.state.bereiche = alle_bereiche(app.state.bausteine)
     app.state.bremse = personen.Bremse()
+    app.state.passkeys = passkey.Aufgaben()
     app.state.speicher = Speicher()
     app.state.einmalcode = secrets.token_hex(5)
     app.state.transport = transport  # nur in Tests: Attrappen statt echter Systeme

@@ -6,12 +6,12 @@ import re
 from contextlib import suppress
 from dataclasses import replace
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi import APIRouter, Body, Depends, Form, HTTPException, Request
+from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.background import BackgroundTasks
 from starlette.concurrency import run_in_threadpool
 
-from app import dokumente, lernauftrag, personen, schutz
+from app import dokumente, lernauftrag, passkey, personen, schutz
 from app import einstellungen as e
 from app.astro import TELESKOPE, Ort
 from app.bausteine import Baustein
@@ -240,9 +240,73 @@ def leser_entfernen(request: Request, bereich: str, nr: int):
 # --- Mein Zugang --------------------------------------------------------------------------------
 
 
-@router.get("/zugang", dependencies=[Depends(angemeldet)])
-def zugang_seite(request: Request):
-    return _seite(request, "zugang", fehler=None)
+@router.get("/zugang")
+def zugang_seite(request: Request, ich: Person = Depends(angemeldet)):
+    return _zugang(request, ich)
+
+
+def _zugang(request: Request, ich: Person, status: int = 200, fehler: str | None = None):
+    with request.app.state.db.lesen() as con:
+        geraete = passkey.alle(con, ich.id)
+    name = passkey.geraetename(request.headers.get("user-agent", ""))
+    return _seite(request, "zugang", status, fehler=fehler, geraete=geraete, geraetename=name)
+
+
+def _passwort_nochmal(request: Request, con, ich: Person, passwort: str) -> None:
+    """Schützt, wenn jemand ein angemeldetes Gerät in die Hand bekommt."""
+    bremse: personen.Bremse = request.app.state.bremse
+    if bremse.gesperrt(ich.name):
+        raise PersonenFehler("Zu viele Fehlversuche. Bitte in einer Minute noch einmal.")
+    if personen.pruefen(con, ich.name, passwort) is None:
+        bremse.fehlversuch(ich.name)
+        raise PersonenFehler("Das Passwort ist falsch.")
+    bremse.erfolg(ich.name)
+
+
+@router.post("/zugang/passkey/anfang")
+def passkey_anfang(
+    request: Request, passwort: str = Body("", embed=True), ich: Person = Depends(angemeldet)
+):
+    state = request.app.state
+    kennung, aufgabe = state.passkeys.neu(f"neu-{ich.id}")
+    try:
+        with state.db.lesen() as con:
+            _passwort_nochmal(request, con, ich, passwort)
+            wahl = passkey.einrichten_anfang(
+                con, ich, passkey.wo(request)[0], aufgabe, state.settings.secret_key
+            )
+    except PersonenFehler as f:
+        return JSONResponse({"fehler": str(f)}, 422)
+    request.session["passkey"] = kennung
+    return wahl
+
+
+@router.post("/zugang/passkey")
+def passkey_einrichten(
+    request: Request, antwort: dict = Body(embed=True), ich: Person = Depends(angemeldet)
+):
+    state = request.app.state
+    aufgabe = state.passkeys.einloesen(request.session.pop("passkey", ""), f"neu-{ich.id}")
+    name = passkey.geraetename(request.headers.get("user-agent", ""))
+    try:
+        with state.db.schreiben() as con:
+            passkey.einrichten(con, ich, antwort, aufgabe, passkey.wo(request), name, heute())
+    except PersonenFehler as f:
+        return JSONResponse({"fehler": str(f)}, 422)
+    hinweis(request, "Eingerichtet. Beim nächsten Mal geht das Anmelden ohne Passwort.")
+    return {"ziel": "/einstellungen/zugang"}
+
+
+@router.post("/zugang/passkey/{nr}/entfernen")
+def passkey_entfernen(request: Request, nr: int, ich: Person = Depends(angemeldet)):
+    """Etwa nach einem verlorenen Handy: Dort endet auch die laufende Anmeldung."""
+    with request.app.state.db.schreiben() as con:
+        if not passkey.entfernen(con, ich.id, nr):
+            raise HTTPException(404)
+        neu = personen.ueberall_abmelden(con, ich)
+    sitzung_beginnen(request, neu)
+    hinweis(request, "Entfernt. Alle anderen Geräte sind abgemeldet.")
+    return _zur("zugang")
 
 
 @router.post("/zugang/name")
@@ -265,19 +329,12 @@ def passwort_setzen(
     wiederholung: str = Form(""),
     ich: Person = Depends(angemeldet),
 ):
-    bremse: personen.Bremse = request.app.state.bremse
     try:
-        # schützt, wenn jemand ein angemeldetes Gerät in die Hand bekommt
-        if bremse.gesperrt(ich.name):
-            raise PersonenFehler("Zu viele Fehlversuche. Bitte in einer Minute noch einmal.")
         with request.app.state.db.schreiben() as con:
-            if personen.pruefen(con, ich.name, bisher) is None:
-                bremse.fehlversuch(ich.name)
-                raise PersonenFehler("Das bisherige Passwort ist falsch.")
-            bremse.erfolg(ich.name)
+            _passwort_nochmal(request, con, ich, bisher)
             neu = personen.passwort_setzen(con, ich, passwort, wiederholung)
     except PersonenFehler as f:
-        return _seite(request, "zugang", 422, fehler=str(f))
+        return _zugang(request, ich, 422, str(f))
     sitzung_beginnen(request, neu)
     hinweis(request, "Neues Passwort gespeichert. Andere Geräte sind abgemeldet.")
     return _zur("zugang")

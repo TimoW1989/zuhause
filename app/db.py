@@ -297,6 +297,20 @@ MIGRATIONEN = (
     ALTER TABLE haushalt_verlauf ADD COLUMN abgehakt TEXT NOT NULL DEFAULT '';  -- Stand davor
     CREATE INDEX haushalt_aufgabe_bereich ON haushalt_aufgabe (bereich_id);
     """,
+    # Anmelden ohne Passwort: je Gerät der öffentliche Schlüssel
+    """
+    CREATE TABLE passkey (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        person_id INTEGER NOT NULL REFERENCES person (id) ON DELETE CASCADE,
+        kennung TEXT NOT NULL UNIQUE,
+        schluessel TEXT NOT NULL,
+        zaehler INTEGER NOT NULL,
+        host TEXT NOT NULL,
+        name TEXT NOT NULL,
+        angelegt TEXT NOT NULL,
+        zuletzt TEXT NOT NULL DEFAULT ''
+    );
+    """,
 )
 
 TAEGLICH, VOR_MIGRATION = 7, 3  # so viele Sicherungen bleiben

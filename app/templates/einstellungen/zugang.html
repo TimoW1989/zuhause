@@ -1,5 +1,6 @@
 {% extends "einstellungen/rahmen.html" %}
 {% import "teile/makros.html" as m %}
+{% block stil %}{{ super() }}<script src="/static/passkey.js" defer></script>{% endblock %}
 {% block seite %}
 <section class="karte" aria-labelledby="t-name">
   <h2 id="t-name">Name</h2>
@@ -7,6 +8,20 @@
     {{ m.feld("name", "Schreibweise in der Begrüßung", person.name) }}
     <div><button class="knopf" type="submit">Name speichern</button></div>
   </form>
+</section>
+<section class="karte" aria-labelledby="t-pk"{% if not geraete %} data-nur-passkey hidden{% endif %}>
+  <h2 id="t-pk">Anmelden ohne Passwort</h2>
+  <p class="leise">Mit Face ID, Fingerabdruck oder Windows Hello. Das Passwort gilt weiter.</p>
+  {% if geraete %}<ul class="punkte">{% for g in geraete %}<li class="umbruch"><span class="text"><span>{{ g.name }}</span><span class="leise klein">eingerichtet am {{ g.angelegt.strftime("%d.%m.%Y") }}, {{ "zuletzt benutzt am " ~ g.zuletzt.strftime("%d.%m.%Y") if g.zuletzt else "noch nicht benutzt" }}</span></span>
+    <details><summary>Entfernen<span class="nur-sr"> ({{ g.name }})</span></summary><p class="leise">Damit geht das Anmelden mit diesem Gerät nur noch mit Passwort. Alle anderen Geräte werden abgemeldet.</p>
+      <form class="abstand" method="post" action="/einstellungen/zugang/passkey/{{ g.id }}/entfernen"><button class="knopf" type="submit">Jetzt entfernen</button></form></details></li>{% endfor %}</ul>{% endif %}
+  <div{% if geraete %} data-nur-passkey hidden{% endif %}><details class="abstand"><summary>{{ "Weiteres Gerät einrichten" if geraete else "Dieses Gerät einrichten" }}</summary>
+  <form class="formular" data-passkey="neu" data-anfang="/einstellungen/zugang/passkey/anfang" data-ziel="/einstellungen/zugang/passkey">
+    <div class="meldung meldung-fehler" role="alert" hidden></div>
+    <input type="text" name="wer" value="{{ person.name }}" autocomplete="username" hidden>
+    {{ m.feld("passwort", "Dein Passwort zur Sicherheit", art="password", auto="current-password", kennung="pk-passwort") }}
+    <div><button class="knopf knopf-haupt" type="submit">{{ geraetename }} einrichten</button></div>
+  </form></details></div>
 </section>
 <section class="karte" aria-labelledby="t-pw">
   <h2 id="t-pw">Passwort ändern</h2>

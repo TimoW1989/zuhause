@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import hmac
 
-from fastapi import APIRouter, Form, Request
-from fastapi.responses import RedirectResponse
+from fastapi import APIRouter, Body, Form, Request
+from fastapi.responses import JSONResponse, RedirectResponse
 
-from app import einstellungen, personen
+from app import einstellungen, passkey, personen
 from app.personen import Bremse
 from app.web import (
     aktuelle_person,
+    heute,
+    hinweis,
     pruefe_herkunft,
     render,
     sicheres_ziel,
@@ -18,6 +20,10 @@ from app.web import (
 )
 
 router = APIRouter()
+TIPP = (
+    "Beim nächsten Mal geht es ohne Passwort: Unter Einstellungen, Mein Zugang lassen sich "
+    "Face ID, Fingerabdruck oder Windows Hello einrichten."
+)
 ZU_OFT = "Zu viele Fehlversuche. Bitte in einer Minute noch einmal versuchen."
 
 
@@ -62,13 +68,19 @@ def einrichten(
     return RedirectResponse("/einstellungen/personen", status_code=303)
 
 
+def _login(request: Request, status: int = 200, **werte):
+    with request.app.state.db.lesen() as con:
+        ohne_passwort = passkey.gibt_es(con, passkey.wo(request)[0])
+    return render(request, "login.html", status, ohne_passwort=ohne_passwort, **werte)
+
+
 @router.get("/login")
 def login_seite(request: Request, weiter: str = "/"):
     if _noch_keine(request):
         return RedirectResponse("/einrichten", status_code=303)
     if aktuelle_person(request):
         return RedirectResponse(sicheres_ziel(weiter), status_code=303)
-    return render(request, "login.html", weiter=sicheres_ziel(weiter), name="", fehler=None)
+    return _login(request, weiter=sicheres_ziel(weiter), name="", fehler=None)
 
 
 @router.post("/login")
@@ -86,13 +98,39 @@ def login(
     else:
         with request.app.state.db.lesen() as con:
             p = personen.pruefen(con, name, passwort)
+            host = passkey.wo(request)[0]
+            ohne = p and not passkey.gibt_es(con, host, p.id)
         if p:
             bremse.erfolg(name)
             sitzung_beginnen(request, p)
+            if ohne and request.app.state.settings.https:
+                hinweis(request, TIPP)
             return RedirectResponse(weiter, status_code=303)
         bremse.fehlversuch(name)
         fehler = "Name oder Passwort ist falsch."
-    return render(request, "login.html", 422, weiter=weiter, name=name[:60], fehler=fehler)
+    return _login(request, 422, weiter=weiter, name=name[:60], fehler=fehler)
+
+
+@router.post("/login/passkey/anfang")
+def passkey_anfang(request: Request):
+    pruefe_herkunft(request)
+    kennung, aufgabe = request.app.state.passkeys.neu("login")
+    request.session["passkey"] = kennung
+    return passkey.anmelden_anfang(passkey.wo(request)[0], aufgabe)
+
+
+@router.post("/login/passkey")
+def passkey_anmelden(request: Request, antwort: dict = Body(), weiter: str = Body("/")):
+    pruefe_herkunft(request)
+    aufgabe = request.app.state.passkeys.einloesen(request.session.pop("passkey", ""), "login")
+    with request.app.state.db.schreiben() as con:
+        pid = passkey.pruefen(con, antwort, aufgabe, passkey.wo(request), heute())
+        p = personen.holen(con, pid) if pid else None
+    if p is None:
+        text = "Das hat nicht geklappt. Bitte noch einmal oder mit dem Passwort anmelden."
+        return JSONResponse({"fehler": text}, 422)
+    sitzung_beginnen(request, p)
+    return {"ziel": sicheres_ziel(weiter)}
 
 
 @router.post("/abmelden")
