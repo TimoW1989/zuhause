@@ -20,7 +20,14 @@ from app.config import Settings, laden
 from app.db import Datenbank
 from app.dienste.abruf import Speicher
 from app.einstellungen import alle_bereiche
-from app.web import EinrichtungNoetig, FremdeHerkunft, NichtAngemeldet, NurVerwalter, render
+from app.web import (
+    SITZUNG,
+    EinrichtungNoetig,
+    FremdeHerkunft,
+    NichtAngemeldet,
+    NurVerwalter,
+    render,
+)
 
 HIER = Path(__file__).parent
 ANGEMELDET_BLEIBEN_S = 180 * 24 * 3600
@@ -78,7 +85,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
     app.add_middleware(
         SessionMiddleware,
         secret_key=settings.secret_key,
-        session_cookie="zuhause_sitzung",
+        session_cookie=SITZUNG,
         max_age=ANGEMELDET_BLEIBEN_S,
         same_site="lax",
         https_only=settings.https,

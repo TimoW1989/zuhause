@@ -741,6 +741,24 @@ MIGRATIONEN = (
     );
     CREATE INDEX projekte_foto_eintrag ON projekte_foto (eintrag_id);
     """,
+    # Abmelden beendet die Sitzung am Server, Gescheitertes am Sprachmodell, Wartung nach Messwert
+    """
+    CREATE TABLE abgemeldet (  -- Kennungen beendeter Sitzungen, ihr Cookie gilt nicht mehr
+        kennung TEXT PRIMARY KEY,
+        person_id INTEGER NOT NULL REFERENCES person (id) ON DELETE CASCADE
+    );
+    CREATE INDEX abgemeldet_person ON abgemeldet (person_id);
+    -- Abgelehnt oder nie angekommen: kostet nichts und zählt nicht als Anfrage
+    ALTER TABLE ki_kosten ADD COLUMN gescheitert INTEGER NOT NULL DEFAULT 0
+        CHECK (gescheitert IN (0, 1));
+    CREATE TABLE haus_messwert (  -- Wartung, sobald ein Wert aus Home Assistant es anzeigt
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        kennung TEXT NOT NULL,  -- in Home Assistant
+        richtung TEXT NOT NULL CHECK (richtung IN ('unter', 'ueber')),
+        schwelle REAL NOT NULL
+    );
+    """,
 )
 
 TAEGLICH, VOR_MIGRATION = 7, 3  # so viele Sicherungen bleiben

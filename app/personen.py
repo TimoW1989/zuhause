@@ -182,6 +182,19 @@ def ueberall_abmelden(con: sqlite3.Connection, p: Person) -> Person:
     return holen(con, p.id)
 
 
+def sitzung_beendet(con: sqlite3.Connection, kennung: str) -> bool:
+    z = con.execute("SELECT 1 FROM abgemeldet WHERE kennung = ?", (kennung,))
+    return z.fetchone() is not None
+
+
+def sitzung_beenden(con: sqlite3.Connection, p: Person, kennung: str) -> None:
+    """Nur diese eine Anmeldung, andere Geräte der Person bleiben angemeldet.
+
+    Der Eintrag bleibt stehen: Ein kopiertes Cookie ließe sich sonst später wieder benutzen.
+    """
+    con.execute("INSERT OR IGNORE INTO abgemeldet VALUES (?, ?)", (kennung, p.id))
+
+
 def entfernen(con: sqlite3.Connection, p: Person, von: Person) -> None:
     if p.id == von.id:
         raise PersonenFehler("Der eigene Zugang lässt sich nicht entfernen.")

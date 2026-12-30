@@ -1,15 +1,18 @@
 """Einrichtung, Anmeldung, Rechte und Grundschutz."""
 
+import json
 import sqlite3
 import sys
+from base64 import b64encode
 
 import pytest
 from fastapi.testclient import TestClient
+from itsdangerous import TimestampSigner
 
 from app import personen
 from app.config import KonfigurationsFehler, Settings, laden
 from app.db import MIGRATIONEN, Datenbank
-from app.web import sicheres_ziel
+from app.web import SITZUNG, sicheres_ziel
 from tests.conftest import PASSWORT, SCHLUESSEL, anlegen, anmelden
 
 
@@ -160,6 +163,50 @@ def test_formular_von_fremder_seite(c):
 def test_abmelden(c):
     assert c.post("/abmelden").headers["location"] == "/login"
     assert c.get("/").status_code == 303
+
+
+def _mit(c, keks: str, pfad: str = "/"):
+    """Ein anderes Gerät, das nur dieses Cookie hat."""
+    c.cookies.clear()
+    return c.get(pfad, headers={"Cookie": f"{SITZUNG}={keks}"})
+
+
+def _altes_cookie(c) -> str:
+    """So sah eine Anmeldung aus, bevor es Kennungen je Gerät gab."""
+    with c.app.state.db.lesen() as con:
+        werte = {"person": 1, "sitzung": personen.holen(con, 1).sitzung, "finanzen": 1}
+    inhalt = b64encode(json.dumps(werte).encode())
+    return TimestampSigner(SCHLUESSEL).sign(inhalt).decode()
+
+
+def test_abmelden_beendet_auch_kopien_aber_kein_anderes_geraet(c):
+    c.post("/einstellungen/bereiche", data={"bereich": ["beispiel"]})
+    kopie = c.cookies[SITZUNG]
+    c.cookies.clear()
+    anderes = anmelden(c, "Alex").cookies[SITZUNG]
+    assert _mit(c, kopie).status_code == _mit(c, anderes).status_code == 200
+    c.cookies.clear()
+    c.post("/abmelden", headers={"Cookie": f"{SITZUNG}={kopie}"})
+    assert _mit(c, kopie).status_code == 303
+    assert _mit(c, kopie, "/beispiel/umgebung").json()["wer"] is None, "auch im Baustein"
+    assert _mit(c, anderes).status_code == 200
+    assert _mit(c, anderes, "/beispiel/umgebung").json()["wer"]["name"] == "Alex"
+
+
+def test_bestehende_anmeldung_ueberlebt_das_update(c):
+    alt = _altes_cookie(c)
+    r = _mit(c, alt)
+    assert r.status_code == 200
+    neu = r.cookies[SITZUNG]
+    c.cookies.clear()
+    c.post("/abmelden", headers={"Cookie": f"{SITZUNG}={neu}"})
+    assert _mit(c, neu).status_code == 303
+    assert _mit(c, alt).status_code == 303, "auch das Cookie von vor dem Update"
+
+
+def test_abmelden_ohne_anmeldung(leer):
+    anlegen(leer, "Alex", True)
+    assert leer.post("/abmelden").status_code == 303
 
 
 # --- Personen ----------------------------------------------------------------------------------

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import hmac
+import secrets
 import time
 from datetime import date, datetime
 from pathlib import Path
@@ -15,6 +17,8 @@ from app import einstellungen, personen
 from app.config import TZ
 from app.personen import Person
 from app.symbole import symbol
+
+SITZUNG = "zuhause_sitzung"  # Name des Cookies
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 templates.env.globals["symbol"] = symbol
@@ -70,14 +74,34 @@ def aktuelle_person(request: Request) -> Person | None:
         return None
     with request.app.state.db.lesen() as con:
         p = personen.holen(con, pid)
-    return p if p and hmac.compare_digest(p.sitzung.encode(), sitzung.encode()) else None
+        if p is None or not hmac.compare_digest(p.sitzung.encode(), sitzung.encode()):
+            return None
+        kennung = request.session.get("kennung")
+        alt = not isinstance(kennung, str)
+        if alt:  # Angemeldet, bevor es Kennungen gab: Aus demselben Cookie wird immer dieselbe
+            cookie = request.cookies.get(SITZUNG, "")
+            kennung = hashlib.sha256(cookie.encode()).hexdigest()[:32]
+        if personen.sitzung_beendet(con, kennung):
+            return None
+    if alt:
+        request.session["kennung"] = kennung
+    return p
 
 
 def sitzung_beginnen(request: Request, p: Person) -> None:
     request.session.clear()
     request.session["person"] = p.id
     request.session["sitzung"] = p.sitzung
+    request.session["kennung"] = secrets.token_hex(16)  # je Gerät, siehe `sitzung_beenden`
     request.session["finanzen"] = int(time.time())  # Passwort gerade eingegeben, app/schutz.py
+
+
+def sitzung_beenden(request: Request) -> None:
+    """Abmelden auf diesem Gerät. Auch eine Kopie des Cookies gilt danach nicht mehr."""
+    if p := aktuelle_person(request):
+        with request.app.state.db.schreiben() as con:
+            personen.sitzung_beenden(con, p, request.session["kennung"])
+    request.session.clear()
 
 
 def angemeldet(request: Request) -> Person:

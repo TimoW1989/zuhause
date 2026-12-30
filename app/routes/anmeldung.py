@@ -16,6 +16,7 @@ from app.web import (
     pruefe_herkunft,
     render,
     sicheres_ziel,
+    sitzung_beenden,
     sitzung_beginnen,
 )
 
@@ -136,5 +137,5 @@ def passkey_anmelden(request: Request, antwort: dict = Body({}), weiter: str = B
 @router.post("/abmelden")
 def abmelden(request: Request):
     pruefe_herkunft(request)
-    request.session.clear()
+    sitzung_beenden(request)
     return RedirectResponse("/login", status_code=303)
