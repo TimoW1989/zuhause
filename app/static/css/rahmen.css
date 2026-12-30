@@ -57,6 +57,11 @@
 
 .zuhause-punkte .nur-klein { display: none; }
 
+/* Alle Bereiche samt „Nebenkosten“ passen erst ab 1400 px mit vollem Abstand */
+@media screen and (min-width: 1024px) and (max-width: 1399px) {
+  .zuhause-punkte a { padding-inline: 0.5rem; }
+}
+
 @media screen and (max-width: 1279px) {
   .zuhause-punkte .nur-klein { display: list-item; }
   .zuhause-punkte .nur-gross { display: none; }
