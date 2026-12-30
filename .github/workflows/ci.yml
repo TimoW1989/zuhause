@@ -41,9 +41,16 @@ jobs:
       - run: pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
 
   browser:
-    name: Browser (Handy, iPad, PC)
+    name: Browser (${{ matrix.teil }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      matrix:
+        include:  # zusammen alle Tests
+          - teil: Handy, iPad, PC
+            auswahl: not grosse_schrift
+          - teil: große Schrift
+            auswahl: grosse_schrift
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -53,7 +60,7 @@ jobs:
           cache-dependency-path: requirements*.txt
       - run: pip install -r requirements-dev.txt
       - run: playwright install --with-deps --only-shell chromium
-      - run: pytest -n 2 e2e
+      - run: pytest -n 2 e2e -k "${{ matrix.auswahl }}"
 
   container:
     name: Container (Bau und Start)
