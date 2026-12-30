@@ -8,7 +8,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
-from app import dokumente, einstellungen, personen, suche
+from app import dokumente, einstellungen, morgen, personen, suche
 from app import haushalt as h
 from app.config import TZ
 from app.dienste import homeassistant
@@ -645,7 +645,8 @@ def _nachricht_seite(request: Request, ich: Person, werte=None, fehler=None):
     v, handys, ha_fehler = _verbindung(request), [], ""
     with request.app.state.db.lesen() as con:
         werte = werte or h.nachricht_einstellung(con, ich.id)
-        beispiel = h.nachricht(con, ich.id, heute())
+        lernen = "lernen" in einstellungen.aktive_bereiche(con, request.app.state.bereiche)
+    beispiel = morgen.text(request.app.state, ich.id, heute())
     if v:
         try:
             handys = homeassistant.handys(v, request.app.state.transport)
@@ -663,6 +664,7 @@ def _nachricht_seite(request: Request, ich: Person, werte=None, fehler=None):
         werte=werte,
         fehler=fehler or ha_fehler,
         beispiel=beispiel,
+        mit_lernen=lernen,
     )
 
 
@@ -677,17 +679,23 @@ def nachricht_speichern(
 ):
     """Jede Person stellt nur ihre eigene Nachricht ein."""
     handy, uhr, v = w.get("handy", ""), w.get("uhr", ""), _verbindung(request)
+    lernen = w.get("lernen") == "1"
+    schema = "https" if request.app.state.settings.https else request.url.scheme
+    ziel = f"{schema}://{request.headers['host']}/"
     try:
         with request.app.state.db.schreiben() as con:
-            h.nachricht_speichern(con, ich.id, handy, uhr, datetime.now(TZ))
+            h.nachricht_speichern(con, ich.id, handy, uhr, datetime.now(TZ), lernen, ziel)
         if "probe" in w:
             if not (handy and v):
                 raise EingabeFehler("Bitte zuerst ein Handy auswählen.")
-            text = f"Die Nachricht kommt ab jetzt um {uhr} Uhr, wenn etwas fällig ist."
+            text = morgen.text(request.app.state, ich.id, heute())
+            text = text or f"Die Nachricht kommt ab jetzt um {uhr} Uhr, wenn etwas ansteht."
             homeassistant.benachrichtigen(
-                v, handy, "Heute zu Hause", text, request.app.state.transport
+                v, handy, "Heute zu Hause", text, request.app.state.transport, ziel
             )
     except (EingabeFehler, DienstFehler) as f:
-        return _nachricht_seite(request, ich, {"handy": handy, "uhr": uhr}, str(f))
+        return _nachricht_seite(
+            request, ich, {"handy": handy, "uhr": uhr, "lernen": lernen}, str(f)
+        )
     hinweis(request, "Gespeichert und Probe verschickt." if "probe" in w else "Gespeichert.")
     return _zu("/haushalt/nachricht")

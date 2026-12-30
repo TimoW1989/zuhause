@@ -689,19 +689,30 @@ def vorschlaege_uebernehmen(
 UHR = "07:00"
 
 
-def nachricht_einstellung(con: sqlite3.Connection, pid: int) -> dict[str, str]:
+def nachricht_einstellung(con: sqlite3.Connection, pid: int) -> dict:
     return einstellungen.lesen(con, f"haushalt_nachricht_{pid}", {"handy": "", "uhr": UHR})
 
 
 def nachricht_speichern(
-    con: sqlite3.Connection, pid: int, handy: str, uhr: str, jetzt: datetime
+    con: sqlite3.Connection,
+    pid: int,
+    handy: str,
+    uhr: str,
+    jetzt: datetime,
+    lernen: bool = True,
+    adresse: str = "",
 ) -> None:
-    """`jetzt` in Ortszeit. Ist die Uhrzeit heute schon vorbei, beginnt es morgen."""
+    """`jetzt` in Ortszeit. Ist die Uhrzeit heute schon vorbei, beginnt es morgen.
+    `adresse` öffnet sich beim Antippen der Nachricht."""
     if handy and not re.fullmatch(r"mobile_app_[a-z0-9_]{1,80}", handy):
         raise EingabeFehler("Dieses Handy gibt es nicht.")
     if not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", uhr):
         raise EingabeFehler("Bitte eine Uhrzeit wie 07:00 eingeben.")
-    einstellungen.setzen(con, f"haushalt_nachricht_{pid}", {"handy": handy, "uhr": uhr})
+    einstellungen.setzen(
+        con,
+        f"haushalt_nachricht_{pid}",
+        {"handy": handy, "uhr": uhr, "lernen": lernen, "adresse": adresse},
+    )
     if time.fromisoformat(uhr) <= jetzt.time():
         gemeldet_setzen(con, pid, jetzt.date())
 
@@ -714,8 +725,8 @@ def gemeldet_setzen(con: sqlite3.Connection, pid: int, tag: date) -> None:
     einstellungen.setzen(con, f"haushalt_gemeldet_{pid}", tag.isoformat())
 
 
-def nachricht(con: sqlite3.Connection, pid: int, heute: date) -> str:
-    """Was für diese Person fällig ist; Vorwarnungen nur an ihrem ersten Tag. Leer: nichts."""
+def faelliges(con: sqlite3.Connection, pid: int, heute: date) -> list[str]:
+    """Was für diese Person fällig ist; Vorwarnungen nur an ihrem ersten Tag."""
     out = []
     for a in aufgaben(con):
         if a.faellig is None or (a.wer and a.person_id != pid):
@@ -724,14 +735,11 @@ def nachricht(con: sqlite3.Connection, pid: int, heute: date) -> str:
             zusatz = [a.geraet, wann(a.faellig, heute) if a.faellig != heute else ""]
             zusatz = ", ".join(filter(None, zusatz))
             out.append(f"{a.name} ({zusatz})" if zusatz else a.name)
-    out += [
+    return out + [
         f"Garantie endet {wann(g.garantie, heute)}: {g.name}"
         for g in _garantien(con, heute)
         if g.garantie in (heute, heute + GARANTIE_VORLAUF)
     ]
-    if len(out) > 7:
-        out = [*out[:6], f"und {len(out) - 6} weitere"]
-    return "\n".join(out)
 
 
 # --- Startseite und Suche ----------------------------------------------------------------------

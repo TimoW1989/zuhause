@@ -327,7 +327,7 @@ def test_person_entfernen_laesst_gemeinsames_stehen(voll):
         assert len(finanzen.posten(con)) == 1
         wechsel = next(a for a in haushalt.aufgaben(con) if a.name == "wechsel")
         # niemand zugeordnet heißt: Alle verbliebenen werden daran erinnert
-        assert "person" in haushalt.nachricht(con, 1, heute())
+        assert "person" in haushalt.faelliges(con, 1, heute())
     assert voll.post(f"/haushalt/aufgaben/{wechsel.id}/erledigt").status_code == 303
     with voll.app.state.db.lesen() as con:
         danach = haushalt.aufgabe(con, wechsel.id)

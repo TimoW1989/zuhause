@@ -198,6 +198,27 @@ def anstehend_teil(request: Request):
     return render(request, "teile/anstehend.html", punkte=punkte, heute=tag, zeigen=6)
 
 
+def termine_holen(state, tag) -> tuple[list[homeassistant.Termin], str]:
+    """Termine der Woche und der Kalender der Müllabfuhr. Ohne Kalender: nichts."""
+    with state.db.lesen() as con:
+        if "termine" not in einstellungen.aktive_bereiche(con, state.bereiche):
+            return [], ""
+        v = einstellungen.verbindung(con, "homeassistant", state.settings.secret_key)
+        muell = einstellungen.lesen(con, "kalender_muell", "")
+        kennungen = sorted({*einstellungen.lesen(con, "kalender", []), muell} - {""})
+    if v is None or not kennungen:
+        return [], muell
+    return _termine(state, v, kennungen, tag), muell
+
+
+def _termine(state, v, kennungen: list[str], tag) -> list[homeassistant.Termin]:
+    return state.speicher.holen(
+        ("termine", v.adresse, *kennungen, tag),
+        600,
+        lambda: homeassistant.termine(v, kennungen, tag, TAGE, state.transport),
+    )
+
+
 @router.get("/teile/woche")
 def woche(request: Request):
     (v, kennungen, muell), tag = _kalender(request), heute()
@@ -206,11 +227,7 @@ def woche(request: Request):
         fehler = "Noch kein Kalender ausgewählt."
     else:
         try:
-            termine = request.app.state.speicher.holen(
-                ("termine", v.adresse, *kennungen, tag),
-                600,
-                lambda: homeassistant.termine(v, kennungen, tag, TAGE, request.app.state.transport),
-            )
+            termine = _termine(request.app.state, v, kennungen, tag)
         except DienstFehler as e:
             fehler = str(e)
     tage = [tag + timedelta(days=i) for i in range(TAGE)]

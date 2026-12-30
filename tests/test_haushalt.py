@@ -188,7 +188,7 @@ def test_entfernter_zugang_macht_die_aufgabe_fuer_alle(con):
     kim, alex = personen.holen(con, KIM), personen.holen(con, ALEX)
     personen.entfernen(con, kim, alex)
     assert haushalt.aufgabe(con, aid).wer == ""
-    assert "Bad putzen" in haushalt.nachricht(con, ALEX, HEUTE)
+    assert "Bad putzen" in haushalt.faelliges(con, ALEX, HEUTE)
 
 
 def test_migration_auf_bestehende_datenbank(con):
@@ -663,9 +663,9 @@ def test_vorwarnung_nur_am_ersten_tag(con):
     haushalt.geraet_speichern(
         con, None, {"name": "Herd", "art": "geraet", "garantie": "2027-04-09"}
     )
-    text = "TÜV (am 9. April)\nGarantie endet am 9. April: Herd"
-    assert haushalt.nachricht(con, ALEX, HEUTE) == text
-    assert haushalt.nachricht(con, ALEX, HEUTE + timedelta(days=1)) == ""
+    text = ["TÜV (am 9. April)", "Garantie endet am 9. April: Herd"]
+    assert haushalt.faelliges(con, ALEX, HEUTE) == text
+    assert haushalt.faelliges(con, ALEX, HEUTE + timedelta(days=1)) == []
 
 
 def test_fehler_einer_nachricht_haelt_die_andere_nicht_auf(ha, attrappen, monkeypatch):
@@ -717,6 +717,7 @@ def test_nachricht_einstellen(ha, attrappen):
     daten = {"handy": "mobile_app_handy", "uhr": "06:30"}
     assert ha.post("/haushalt/nachricht", data={**daten, "probe": "1"}).status_code == 303
     assert "06:30" in _nachrichten(attrappen)[0]
+    daten |= {"lernen": False, "adresse": "http://testserver/"}
     with ha.app.state.db.lesen() as con:
         assert haushalt.nachricht_einstellung(con, ALEX) == daten
         assert haushalt.nachricht_einstellung(con, KIM)["handy"] == ""

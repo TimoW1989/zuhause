@@ -91,9 +91,15 @@ def handys(v: Verbindung, transport=None) -> list[str]:
     return sorted(d for d in dienste if d.startswith("mobile_app_"))
 
 
-def benachrichtigen(v: Verbindung, handy: str, titel: str, text: str, transport=None) -> None:
+def benachrichtigen(
+    v: Verbindung, handy: str, titel: str, text: str, transport=None, ziel: str = ""
+) -> None:
+    """`ziel` öffnet sich beim Antippen, `url` am iPhone, `clickAction` unter Android."""
+    daten = {"title": titel, "message": text}
+    if ziel:
+        daten["data"] = {"url": ziel, "clickAction": ziel}
     with _abruf(v, transport) as a:
-        a.antwort("POST", f"/api/services/notify/{handy}", json={"title": titel, "message": text})
+        a.antwort("POST", f"/api/services/notify/{handy}", json=daten)
 
 
 # --- Einkaufsliste -----------------------------------------------------------------------------

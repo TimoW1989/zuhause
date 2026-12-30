@@ -6,7 +6,7 @@ import asyncio
 import logging
 from datetime import datetime, time, timedelta
 
-from app import einstellungen, haushalt, personen
+from app import einstellungen, haushalt, morgen, personen
 from app.config import TZ
 from app.db import TAEGLICH
 from app.dienste import homeassistant
@@ -58,12 +58,14 @@ def haushalt_melden(state, jetzt: datetime) -> int:
             ab = datetime.combine(tag, time.fromisoformat(w["uhr"]), TZ)
             schon = haushalt.gemeldet(con, p.id) == tag.isoformat()
             if w["handy"] and not schon and ab <= lokal < ab + MORGEN:
-                offen.append((p.id, w["handy"], haushalt.nachricht(con, p.id, tag)))
+                offen.append((p.id, w["handy"], w.get("adresse", "")))
     verschickt = 0
-    for pid, handy, text in offen:
+    for pid, handy, ziel in offen:
         try:
-            if text:
-                homeassistant.benachrichtigen(v, handy, "Heute zu Hause", text, state.transport)
+            if text := morgen.text(state, pid, tag):
+                homeassistant.benachrichtigen(
+                    v, handy, "Heute zu Hause", text, state.transport, ziel
+                )
                 verschickt += 1
         except KeineAntwort:
             log.warning("Haushalt-Nachricht ohne Bestätigung, sie wird nicht wiederholt")
