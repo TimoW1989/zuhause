@@ -779,9 +779,9 @@ def test_alte_datenbank_laeuft_unveraendert_weiter(tmp_path):
     """Stand vor Bereichen und Pause: Aufgaben, Verlauf und Geräte bleiben, wie sie waren."""
     pfad = tmp_path / "alt.db"
     alt = sqlite3.connect(pfad)
-    for skript in MIGRATIONEN[:-1]:
+    for skript in MIGRATIONEN[:7]:
         alt.executescript(skript)
-    alt.execute(f"PRAGMA user_version = {len(MIGRATIONEN) - 1}")
+    alt.execute("PRAGMA user_version = 7")
     alt.executescript(
         """
         INSERT INTO haushalt_geraet VALUES (1, 'Kombi', 'auto', NULL, NULL, 0, '', '');
