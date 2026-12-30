@@ -24,11 +24,11 @@
 </section>{% endif %}
 {% if p.lage in ("idee", "geplant", "laeuft") %}<section class="karte" aria-labelledby="t-plan">
   <div class="kopfzeile"><h2 id="t-plan">Im Investitionsplan</h2><a class="alle-listen" href="/projekte/plan">Zum Plan</a></div>
-  <dl class="angaben-reihe"><div><dt>Dringlichkeit</dt><dd>{{ dringend[p.dringend] }}</dd></div><div><dt>Jahr</dt><dd>{{ p.jahr or "noch offen" }}</dd></div>
+  <dl class="angaben-reihe"><div><dt>Dringlichkeit</dt><dd>{{ dringend[p.dringend] }}</dd></div><div><dt>Jahr</dt><dd>{{ "nach Zahlungsplan" if p.lage == "laeuft" else p.jahr or "noch offen" }}</dd></div>
     <div><dt>Kosten insgesamt</dt><dd>{% if v.unbekannt and not v.verplant %}fehlen noch{% else %}{{ spanne(v.gesamt) }}{% endif %}</dd></div>
     <div><dt>davon noch zu zahlen</dt><dd>{{ spanne(v.noch(heute)) }}</dd></div>
     {% if v.fin %}<div><dt>finanziert</dt><dd>{{ euro_rund(v.fin.betrag) }}</dd></div>{% endif %}</dl>
-  {% if v.unbekannt or not p.jahr %}<p class="leise">Mit einer groben Schätzung und einem Jahr zeigt der Plan, ob das Geld reicht.</p>{% endif %}
+  {% if v.unbekannt or (not p.jahr and p.lage != "laeuft") %}<p class="leise">Mit einer groben Schätzung{{ " und einem Jahr" if p.lage != "laeuft" }} zeigt der Plan, ob das Geld reicht.</p>{% endif %}
   {% if v.vergeben %}<p class="leise klein">Alle Gewerke sind vergeben, deshalb gelten die Angebote statt der Schätzung.</p>{% endif %}
   {% if v.fin %}<p class="leise klein">{{ euro(v.fin.rate) }} im Monat über {{ v.fin.jahre }} {{ "Jahr" if v.fin.jahre == 1 else "Jahre" }}, Zinsen zusammen {{ euro_rund(v.fin.zinsen) }}.{% if v.fin.kredit %} Der Kredit ist in Finanzen eingetragen, dort zählt die Rate.{% endif %}</p>{% endif %}
   <p class="abstand"><a class="knopf" href="/projekte/{{ p.id }}/bearbeiten#planen">Jahr und Kosten ändern</a></p></section>{% endif %}
@@ -72,7 +72,7 @@
   {% elif kosten.offen %}<p class="leise klein abstand-klein">{{ euro_rund(kosten.offen) }} noch zu bezahlen</p>{% endif %}
   {% else %}<p class="leise">Noch nichts ausgegeben. Ein Budget lässt sich unter „Ändern“ eintragen.</p>{% endif %}
   {% if rechnungen %}<ul class="punkte abstand">{% for r in rechnungen %}<li class="beleg"><span class="text"><a href="/projekte/rechnungen/{{ r.id }}">{{ r.titel }}</a><span class="leise klein">{% if r.was %}{{ r.firma }} · {% endif %}{% if r.geplant %}geplant{% if not r.faellig %}, noch ohne Termin{% endif %}{% else %}{{ datum(r.datum) }}{% endif %}{% if r.lohn %} · davon Lohn {{ euro(r.lohn) }}{% endif %}</span>
-      {% if r.faellig and not r.bezahlt %}<span class="klein {{ 'ueberfaellig' if r.faellig < heute else 'leise' }}">{{ "überfällig seit" if r.faellig < heute else "zu zahlen bis" }} {{ datum(r.faellig) }}</span>{% endif %}</span>
+      {% if r.faellig and not r.bezahlt %}<br><span class="klein {{ 'ueberfaellig' if r.faellig < heute else 'leise' }}">{{ "überfällig seit" if r.faellig < heute else "zu zahlen bis" }} {{ datum(r.faellig) }}</span>{% endif %}</span>
     <span class="summe">{{ euro(r.betrag) }}{% if r.bezahlt %}<span class="leise klein">bezahlt</span>{% endif %}</span>
     {% if not r.bezahlt %}<form method="post" action="/projekte/rechnungen/{{ r.id }}/bezahlt"><button class="knopf" type="submit" aria-label="{{ [r.was, r.firma] | select | join(', ') }} bezahlt">Bezahlt</button></form>{% endif %}</li>{% endfor %}</ul>{% endif %}
   <p class="abstand"><a class="knopf" href="/projekte/{{ p.id }}/rechnungen/neu">{{ symbol("plus") }}Rechnung oder Beleg</a></p>

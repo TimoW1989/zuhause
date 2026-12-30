@@ -54,8 +54,13 @@ SEITEN = [
     "/finanzen/kredit",
     "/finanzen/kredit/1",
     "/finanzen/vermoegen",
+    "/finanzen/vorhaben",
+    "/finanzen/ziele/3",
     "/finanzen/import",
     "/projekte",
+    "/projekte/plan",
+    "/projekte/plan?teil=jahre",
+    "/projekte/plan/vorschlag",
     "/projekte/steuer",
     "/projekte/1",
     "/projekte/1/bearbeiten",
@@ -63,6 +68,9 @@ SEITEN = [
     "/projekte/1/angebote/neu",
     "/projekte/angebote/1",
     "/projekte/rechnungen/1",
+    "/projekte/rechnungen/4",
+    "/projekte/1/rechnungen/neu?geplant=1",
+    "/projekte/4",
     "/projekte/1/rechnungen/neu?dokument=1",
     "/haushalt/geraete/neu?dokument=1",
     "/projekte/2",
@@ -375,6 +383,56 @@ def finanzen_fuellen(s):
     expect(s.get_by_role("status")).to_contain_text("12,50\u00a0€ bei Lebensmittel eingetragen")
 
 
+def plan_fuellen(s):
+    """Vom leeren Plan bis zu sechs Jahren, die nicht alle reichen."""
+    jahr = heute().year
+
+    def senden(pfad, **felder):
+        r = s.request.post(pfad, form=felder, max_redirects=0)
+        assert r.status == 303, r.text()
+
+    gehalt = {"art": "einnahme", "rhythmus": "monatlich", "naechste": in_tagen(2)}
+    senden("/finanzen/vertraege/neu", name="Gehalt Kim", betrag="1.900", **gehalt)
+    s.goto("/finanzen/vorhaben")
+    pruefen(s, "handy", "light", "finanzen-vorhaben-anfang")
+    s.get_by_label("Tagesgeld").check()
+    s.get_by_label("Notgroschen").fill("3.000")
+    s.get_by_role("button", name="Speichern").click()
+    expect(s.get_by_role("status")).to_contain_text("Investitionsplan rechnet jetzt damit")
+    s.goto("/projekte/plan")
+    pruefen(s, "handy", "light", "plan-anfang")
+    s.get_by_label("Neues Vorhaben").fill("Heizung erneuern")
+    s.get_by_role("button", name="Vorhaben", exact=True).click()
+    s.get_by_label("Wie dringend?").select_option("Muss")
+    s.get_by_label("In welchem Jahr?").select_option(str(jahr + 1))
+    s.get_by_label("Kosten von").fill("22.000")
+    s.get_by_label("Kosten bis").fill("26.000")
+    s.get_by_text("Förderung und Finanzierung").click()
+    s.get_by_label("Förderung", exact=True).fill("7.000")
+    s.get_by_label("Auszahlung erwartet").fill(f"{jahr + 2}-03-15")
+    pruefen(s, "handy", "light", "plan-vorhaben")
+    s.get_by_role("button", name="Speichern").click()
+    expect(s).to_have_url(re.compile("/projekte/plan#v-"))
+    for name, dringend, wann, von, bis in (
+        ("Fenster nach Süden", "soll", jahr + 3, "9.000", "14.000"),
+        ("Einfahrt pflastern", "kann", jahr + 5, "6.000", "9.000"),
+        ("Dachboden ausbauen", "kann", "", "25.000", "40.000"),
+    ):
+        r = s.request.post("/projekte/plan/neu", form={"name": name}, max_redirects=0)
+        pfad = r.headers["location"].split("?")[0]
+        werte = {"name": name, "stand": "idee", "dringend": dringend, "jahr": str(wann)}
+        senden(pfad, **werte, kosten_von=von, kosten_bis=bis)
+    s.goto("/projekte/1")
+    s.get_by_role("link", name="Zahlung planen").click()
+    s.get_by_label("Wofür?").fill("Schlussrechnung")
+    s.get_by_label("An wen?").fill("Badwerk Beispiel")
+    s.get_by_label("Betrag").fill("3.700")
+    s.get_by_label("Wann?").fill(in_tagen(45))
+    s.get_by_role("button", name="Speichern").click()
+    expect(s.get_by_role("status")).to_contain_text("Zahlung gespeichert")
+    senden("/finanzen/ziele/neu", name="Warm durch den Winter", projekt="6")
+
+
 def entsperren(seite):
     seite.get_by_label("Passwort").fill(PASSWORT)
     seite.get_by_role("button", name="Weiter").click()
@@ -389,6 +447,10 @@ def projekte_fuellen(s):
 
     s.goto("/projekte")
     pruefen(s, "handy", "light", "projekte-anfang")
+    for teil in ("liste", "jahre"):
+        s.goto(f"/projekte/plan?teil={teil}")
+        pruefen(s, "handy", "light", f"plan-leer-{teil}")
+    s.goto("/projekte")
     s.get_by_role("button", name="Bad renovieren").click()
     expect(s.get_by_role("status")).to_contain_text("Schritten zum Anpassen")
     s.get_by_role("button", name="Los geht es").click()
@@ -583,6 +645,7 @@ def zustand(browser, server):
     haushalt_fuellen(s)
     finanzen_fuellen(s)
     projekte_fuellen(s)
+    plan_fuellen(s)
     dokumente(s)
     stand = kontext.storage_state()
     kontext.close()
@@ -761,6 +824,61 @@ def test_doppelter_tipp_am_handy_traegt_nur_einmal_ein(browser, server, zustand)
         name.press("Enter")
         expect(seite.get_by_text("Rankgitter bauen")).to_be_visible()
         expect(seite.get_by_role("link", name="Regentonne kaufen")).to_have_count(1)
+    finally:
+        kontext.close()
+
+
+def test_plan_verschieben_am_pc(browser, server, zustand):
+    """Mit Knopf, Auswahl und Ziehen, ohne Neuladen. Jahre und Kredit stehen am Ende wie zuvor."""
+    kontext = browser.new_context(  # hoch genug, dass beim Ziehen nichts rollt
+        base_url=server[0], viewport={"width": 1440, "height": 3600}, storage_state=zustand
+    )
+    s, fehler, jahr = kontext.new_page(), [], heute().year
+    s.on("pageerror", lambda e: fehler.append(str(e)))
+    s.on("console", lambda m: fehler.append(m.text) if m.type == "error" else None)
+    try:
+        s.goto("/projekte/plan?teil=jahre")
+        if "/entsperren" in s.url:
+            entsperren(s)
+        if s.get_by_role("link", name="Finanzen aufschließen").count():
+            s.get_by_role("link", name="Finanzen aufschließen").click()
+            entsperren(s)
+            expect(s).to_have_url(re.compile("/projekte/plan"))
+        s.evaluate("window.geblieben = true")
+        namen = s.locator(".rang .text > a:first-child")
+        vorher = namen.all_text_contents()
+        hoch = s.get_by_role("button", name="Einfahrt pflastern nach oben")
+        hoch.click()
+        platz = vorher.index("Einfahrt pflastern")
+        expect(namen.nth(platz - 1)).to_have_text("Einfahrt pflastern")
+        expect(hoch).to_be_focused()
+        s.get_by_role("button", name="Einfahrt pflastern nach unten").click()
+        expect(namen).to_have_text(vorher)
+        # Ziehen: auf eine Zeile und auf ein Jahr
+        zeile = s.locator("[data-zieh]").filter(has_text="Einfahrt pflastern")
+        zeile.drag_to(s.locator("[data-zieh]").first, source_position={"x": 12, "y": 12})
+        expect(namen.first).to_have_text("Einfahrt pflastern")
+        zeile.drag_to(s.locator(f"#j-{jahr + 4}"), source_position={"x": 12, "y": 12})
+        meldung = s.locator(".plan-jahre [role=status]")
+        expect(meldung).to_contain_text(f"„Einfahrt pflastern“ steht jetzt in {jahr + 4}")
+        s.get_by_role("button", name="Rückgängig").click()
+        expect(meldung).to_contain_text("Zurückgenommen")
+        wahl = s.get_by_label("Jahr: Einfahrt pflastern", exact=True)
+        expect(wahl).to_have_value(str(jahr + 5))
+        wahl.select_option(str(jahr + 3))
+        expect(s.locator(f"#j-{jahr + 3}")).to_contain_text("Einfahrt pflastern")
+        s.get_by_role("button", name="Einfahrt pflastern ein Jahr später").click()
+        expect(meldung).to_contain_text(f"steht jetzt in {jahr + 4}")
+        s.get_by_label("Jahr: Einfahrt pflastern", exact=True).select_option(str(jahr + 5))
+        expect(s.locator(f"#j-{jahr + 5}")).to_contain_text("Einfahrt pflastern")
+        s.get_by_role("button", name=re.compile("finanzieren$")).first.click()
+        expect(meldung).to_contain_text("finanziert: jetzt")
+        assert not fehler
+        if BILDER:  # das Bild selbst setzt einen Stil in die Seite, den die Sperre meldet
+            s.screenshot(path=f"{BILDER}/plan-finanziert-pc-light.png", full_page=True)
+        s.get_by_role("button", name="Rückgängig").click()
+        expect(meldung).to_contain_text("Zurückgenommen")
+        assert s.evaluate("window.geblieben")
     finally:
         kontext.close()
 

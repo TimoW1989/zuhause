@@ -26,7 +26,7 @@
   <p class="leise">Gerechnet im teuren Fall. Was fehlt, geht als Minus ins nächste Jahr mit.</p>
   <table class="zahlen"><thead><tr><th scope="col">Jahr</th><th scope="col">Dazu</th><th scope="col">Vorhaben</th><th scope="col">Bleibt</th></tr></thead>
     <tbody>{% for j in la.jahre %}<tr><th scope="row">{{ j.jahr }}</th><td>{{ (j.verfuegbar[1] - j.uebertrag[1]) | euro_rund }}</td><td>{{ -j.summe[1] | euro_rund }}</td><td{% if j.saldo[1] < 0 %} class="minus"{% endif %}>{{ j.saldo[1] | euro_rund }}</td></tr>{% endfor %}</tbody></table>
-  <p class="leise klein abstand-klein">„Dazu“ ist die Rücklage des Jahres nach Raten und einmaligen Ausgaben, dazu Förderung und Kredit im Jahr der Auszahlung. {{ la.jahre[0].jahr }} zählen nur noch {{ la.jahre[0].monate }} volle Monate.</p></section>
+  <p class="leise klein abstand-klein">„Dazu“ ist die Rücklage des Jahres nach Raten und einmaligen Ausgaben, dazu Förderung und Kredit im Jahr der Auszahlung. {{ la.jahre[0].jahr }} {{ {0: "bringt keinen vollen Monat mehr", 1: "zählt nur noch ein voller Monat"}.get(la.jahre[0].monate, "zählen nur noch " ~ la.jahre[0].monate ~ " volle Monate") }}.</p></section>
 <section class="karte" aria-labelledby="t-monate"><h2 id="t-monate">Die nächsten 12 Monate mit Projektzahlungen</h2>
   <p class="leise">Rechts steht, was am Monatsende für Vorhaben frei ist. Bezahltes zählt nicht mehr.</p>
   <ul class="punkte">{% for x in monate %}<li><span class="text"><span>{{ x.beginn | monat }}</span>

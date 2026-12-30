@@ -54,14 +54,17 @@ def _balken(j: Jahr) -> dict | None:
 
 def _karte(j: Jahr, vorjahr: Jahr | None, la: inv.Lage, tag: date) -> dict:
     zeilen, summe = [], 0
+    schon_eng = False
     for v, k in j.kosten:
         summe += k[1]
+        eng = bool(k[1] and j.stand != "ok" and summe > j.verfuegbar[1] and not schon_eng)
+        schon_eng |= eng
         zeilen.append(
             {
                 "v": v,
                 "k": k,
                 # „Ab hier reicht es nicht“, in der Reihenfolge des Plans
-                "eng": bool(k[1] and j.stand != "ok" and summe > j.verfuegbar[1]),
+                "eng": eng,
                 "beweglich": v.beweglich and v.planjahr(tag) == j.jahr,
                 "vorbei": v.jahr if v.beweglich and v.jahr and v.jahr < j.jahr else None,
                 "spaeter": _foerderung_spaeter(v, j.jahr, tag),

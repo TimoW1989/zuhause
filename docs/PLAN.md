@@ -27,7 +27,7 @@ Eine Startseite für den Haushalt, nutzbar auf Handy, iPad und PC, auch als Star
 4. **Lernen (gebaut):** zehn Minuten am Tag, Themen frei wählbar, zwei Startpläne, auf Wunsch Inhalte vom Sprachmodell
 5. **Dokumente (gebaut):** neue Post aus Paperless einordnen, Regeln, Fristen und Beträge bestätigen, Unterlagen je Bereich, Steuermappe
 6. **Finanzen (gebaut):** was im Monat frei bleibt, Vorschau mit Rücklage, Budget, Verträge und Fristen, Sparziele, Kredit, Vermögen, Vorschläge aus dem Kontoauszug
-7. **Hausprojekte (gebaut):** Ideen, Schritte mit Vorlagen, Angebote, Kosten, Lohnanteil für die Steuer, Gewährleistung
+7. **Hausprojekte (gebaut):** Ideen, Schritte mit Vorlagen, Angebote, Kosten, Lohnanteil für die Steuer, Gewährleistung, Investitionsplan über sechs Jahre
 8. **Suche (gebaut)** über alle Bereiche, dazu eine gemeinsame Liste „Steht an“ auf der Startseite
 
 Jede Stufe ist für sich nutzbar. Die nächste beginnt, wenn die vorige im Alltag benutzt wird.
@@ -55,6 +55,18 @@ Alles bleibt in Paperless, „Zuhause“ merkt sich nur Nummer, Titel, Absender,
 Was noch nicht eingerichtet ist (Kalender, Sensoren, Standort, Paperless, Immich, Einkaufslisten), steht in einer Karte „Noch einzurichten“ statt als Hinweis in jeder Kachel. Verbindungen sieht dort nur, wer verwaltet.
 
 Die Suche nimmt die Artikel der Einkaufslisten aus Home Assistant dazu: aus dem kurzen Speicher, sonst mit zwei Sekunden Geduld. Antwortet Home Assistant nicht, sucht der Rest ohne sie.
+
+## Investitionsplan
+
+Jeder Betrag hat genau eine Heimat: Das Projekt besitzt Kosten, Förderung und Zahlungstermine, die Finanzen lesen sie nur. Gerechnet wird in `app/investition_rechnen.py` (rein, ohne Datenbank), verbunden in `app/investition.py`.
+
+- **Heute frei** = Konten mit „zählt für Vorhaben“ − Notgroschen − Vorhandenes der übrigen Sparziele. Was seit dem letzten Kontostand bezahlt wurde oder angekommen ist, wird abgeglichen, bis ein neuer Stand eingetragen ist.
+- **Sechs Jahre** ab heute. Dazu kommt die Rücklage der vollen Monate (der laufende bringt nichts mehr), Förderung erst im Jahr der Auszahlung. Ein Minus geht ins nächste Jahr mit.
+- **Kosten:** bezahlte und geplante Zahlungen stecken in der Schätzung und zählen nicht dazu. Sind alle Gewerke vergeben, gelten die Angebote. Fertige und verworfene Vorhaben zählen nur noch mit offenen Rechnungen.
+- **Finanzierung:** Der Kreditbetrag kommt im Jahr des Vorhabens, die Rate senkt die Rücklage ab dem Folgejahr. Ein eingetragener Kredit zum Vorhaben ersetzt sie.
+- Die Reihenfolge bestimmen die Menschen, es gibt keine Punktzahl. Kosten sind ohne zweites Schloss sichtbar, alles aus den Finanzen erst danach.
+
+Später: Angebotsvergleich, Dokumente am Vorhaben, Nachträge, Tagebuch, Folgekosten und Ersparnisse, unregelmäßige Einnahmen, Kredit direkt aus der Finanzierung anlegen.
 
 ## Zwischen den Bereichen
 

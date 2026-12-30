@@ -10,7 +10,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from app import anstehend, finanzen, schutz
+from app import anstehend, einstellungen, finanzen, schutz
 from app import db as modul
 from app import finanzen_rechnen as fr
 from app import investition as inv
@@ -102,14 +102,12 @@ def test_beispiel_von_hand_gerechnet():
 
 def test_vorschlag_nach_reihenfolge():
     tag, folge, liste = _beispiel()
-    # Wärmepumpe: 2029 fehlen mit 26.000 netto noch 890, 2030 bleiben 11.710. Danach ist für die
-    # Fenster (12.000 netto) erst 2031 genug da und die beiden letzten passen gar nicht mehr.
+    # Teurer Fall ohne 3 bis 6: 2028 14.010, 2029 25.110, 2030 37.710, 2031 51.510.
+    # 3 kostet nach Förderung 26.000: 2029 fehlen 890, 2030 bleiben 11.710 und 2031 25.510.
+    # 4 kostet 12.000: Schon 2029 bezahlt, fehlten 2030 noch 290, also 2031.
+    # 5 passt 2030 (2.710 bleiben), für 6 sind 2031 nur 4.510 übrig statt 9.000.
     ergebnis = [(x.id, von, nach) for x, von, nach in ir.vorschlag(liste, 18000_00, folge, tag)]
-    assert ergebnis == [(3, 2028, 2030), (4, 2029, 2031), (6, 2031, None)] or ergebnis[0] == (
-        3,
-        2028,
-        2030,
-    )
+    assert ergebnis == [(3, 2028, 2030), (4, 2029, 2031), (6, 2031, None)]
     neu = {x.id: nach for x, _, nach in ir.vorschlag(liste, 18000_00, folge, tag) if nach}
     fertig = [ir.verschoben(x, neu[x.id], tag) if x.id in neu else x for x in liste]
     offen = [x.id for x, _, nach in ir.vorschlag(liste, 18000_00, folge, tag) if not nach]
@@ -516,8 +514,6 @@ def test_aeltester_stand_gilt(con):
 
 def test_notgroschen_und_andere_ziele_bleiben_liegen(con):
     tag = heute()
-    from app import einstellungen
-
     einstellungen.setzen(con, inv.NOTGROSCHEN, 3000_00)
     assert inv.geld(con).frei == 0  # ohne Konto ist nichts bekannt
     finanzen.konto_anlegen(con, "A", 10000_00, tag, True)
@@ -645,7 +641,7 @@ def _p(c, pid=1):
 def test_leerer_plan_fuehrt_zum_naechsten_schritt(an):
     seite = an.get("/projekte/plan").text
     assert "Was habt ihr am Haus vor?" in seite and 'href="/finanzen/vermoegen"' in seite
-    assert "Tragt Einnahmen" in seite and "passt" not in seite.lower().split("sobald")[0]
+    assert "Tragt Einnahmen" in seite and "marke-" not in seite
     leer = an.get("/finanzen/vorhaben").text
     assert "Erstes Vorhaben eintragen" in leer and "Noch gibt es kein Konto" in leer
     an.post("/finanzen/vermoegen/konto", data={"name": "Giro", "betrag": "100"})
@@ -689,7 +685,6 @@ def test_plan_mit_vorschlag_finanzieren_und_rueckgaengig(an):
 def test_verschieben_ohne_ziehen(an):
     am = date(heute().year + 1, 6, 1)
     tag = _plan(an, foerderung="1000", foerderung_am=am.isoformat())
-    an.post("/projekte/1/zahlungen", data={})
     geplant = {"geplant": "1", "was": "Anzahlung", "firma": "Dach AG", "betrag": "5000"}
     r = an.post("/projekte/1/rechnungen/neu", data={**geplant, "faellig": am.isoformat()})
     assert r.status_code == 303
