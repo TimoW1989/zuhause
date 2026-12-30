@@ -1,10 +1,12 @@
-{% set was = "Der Lernplan" if auftrag.art == "plan" else "Die nächste Lektion" %}
+{% set was = "Die nächsten Etappen" if auftrag.art == "plan" else "Die Lektion" %}
 {% if auftrag.laeuft %}<section class="karte wartet" role="status" hx-get="/teile/lernen/auftrag/{{ auftrag.thema }}" hx-trigger="every 3s" hx-swap="outerHTML">
-  <h2>{{ was }} entsteht gerade</h2>
-  <p class="leise">Das dauert meist unter einer Minute. Du kannst die Seite verlassen, es läuft weiter.</p>
+  <h2>{{ was }} {{ "entstehen" if auftrag.art == "plan" else "entsteht" }} gerade</h2>
+  <p class="leise">Das dauert meist unter zwei Minuten. Du kannst die Seite verlassen, es läuft weiter.</p>
+  <form class="abstand" method="post" action="/lernen/themen/{{ auftrag.thema }}/abbrechen"><button class="knopf" type="submit">Abbrechen</button></form>
 </section>
 {% else %}<section class="karte">
-  <h2>{{ was }} fehlt noch</h2>
+  <h2>{{ was }} {{ "fehlen" if auftrag.art == "plan" else "fehlt" }} noch</h2>
   <p>{{ auftrag.fehler }}</p>
-  <form class="abstand" method="post" action="/lernen/themen/{{ auftrag.thema }}/erzeugen"><input type="hidden" name="art" value="{{ auftrag.art }}"><input type="hidden" name="zurueck" value="{{ pfad_zurueck or '' }}"><button class="knopf" type="submit">Noch einmal versuchen</button></form>
+  <div class="knopfleiste abstand"><form method="post" action="/lernen/themen/{{ auftrag.thema }}/erzeugen"><input type="hidden" name="art" value="{{ auftrag.art }}">{% if auftrag.lektion %}<input type="hidden" name="lektion" value="{{ auftrag.lektion }}">{% endif %}<input type="hidden" name="zurueck" value="{{ pfad_zurueck or '' }}"><button class="knopf" type="submit">Noch einmal versuchen</button></form>
+  <form method="post" action="/lernen/themen/{{ auftrag.thema }}/abbrechen"><input type="hidden" name="zurueck" value="{{ pfad_zurueck or '' }}"><button class="knopf" type="submit">Schon gut</button></form></div>
 </section>{% endif %}

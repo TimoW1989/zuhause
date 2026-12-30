@@ -1,0 +1,841 @@
+{
+ "name": "Astrofotografie",
+ "text": "Fünf Stufen vom Smart-Teleskop bis zur eigenen Ausrüstung, mit Praxisprojekten und geprüften Quellen.",
+ "ziel": "Eigene Deep-Sky-Bilder bewusst planen, aufnehmen und selbst bearbeiten, langfristig mit eigener Ausrüstung.",
+ "vorwissen": "grundlagen",
+ "stunden": 2,
+ "stand": "2026-12-30",
+ "test": [
+  {
+   "frage": "Dein Smart-Teleskop steht waagerecht und verfolgt zwei Stunden lang dasselbe Objekt. Was passiert mit den äußeren Bildbereichen?",
+   "antworten": [
+    "Sie bleiben gleich, weil das Gerät nachführt.",
+    "Sie drehen sich um die Mitte, der gemeinsame Bereich wird kleiner.",
+    "Sie werden heller als die Mitte."
+   ],
+   "richtig": 1,
+   "warum": "Eine Nachführung über Seite und Höhe hält nur die Mitte fest. Das Feld dreht sich, deshalb überlappen sich die Ränder immer weniger.",
+   "stufe": 1
+  },
+  {
+   "frage": "Du hast eine Stunde Daten und willst das Rauschen im Verhältnis zum Signal halbieren. Wie viel Gesamtzeit brauchst du?",
+   "antworten": [
+    "Vier Stunden",
+    "Zwei Stunden",
+    "Anderthalb Stunden"
+   ],
+   "richtig": 0,
+   "warum": "Das Signal-Rausch-Verhältnis wächst mit der Wurzel aus der Zeit. Für den Faktor zwei brauchst du die vierfache Zeit.",
+   "stufe": 2
+  },
+  {
+   "frage": "Wann kalibrierst du die Farben an Sternkatalogen?",
+   "antworten": [
+    "Ganz am Schluss nach dem Schärfen",
+    "Direkt nach dem Strecken",
+    "Vor dem Strecken am linearen Bild"
+   ],
+   "richtig": 2,
+   "warum": "Die Messung setzt voraus, dass Pixelwert und Lichtmenge noch in festem Verhältnis stehen. Strecken hebt das auf.",
+   "stufe": 3
+  },
+  {
+   "frage": "Wozu versetzt man das Teleskop zwischen zwei Aufnahmen um wenige Pixel?",
+   "antworten": [
+    "Damit die Kamera abkühlen kann",
+    "Damit feste Sensorfehler auf wechselnde Himmelsstellen fallen und beim Stapeln verschwinden",
+    "Damit der Autoguider einen helleren Stern findet"
+   ],
+   "richtig": 1,
+   "warum": "Beim Ausrichten an den Sternen wandern heiße Pixel und Muster von Bild zu Bild. So erkennt das Stapelverfahren sie als Ausreißer.",
+   "stufe": 4
+  },
+  {
+   "frage": "Dein Himmel ist sehr dunkel und du nutzt einen Schmalbandfilter. Was gilt für die Einzelbelichtung?",
+   "antworten": [
+    "Sie sollte eher länger sein, weil der Hintergrund wenig Licht liefert.",
+    "Sie sollte kürzer sein, weil weniger Licht ankommt.",
+    "Sie spielt nie eine Rolle, nur die Gesamtzeit zählt."
+   ],
+   "richtig": 0,
+   "warum": "Bei schwachem Hintergrund macht sich das Ausleserauschen stärker bemerkbar. Längere und damit weniger Einzelbilder verringern seinen Anteil.",
+   "stufe": 5
+  }
+ ],
+ "stufen": [
+  {
+   "nr": 1,
+   "name": "Das eigene Gerät verstehen",
+   "koennen": "Danach kannst du erklären, was dein Smart-Teleskop selbst erledigt, wo seine Grenzen liegen, und eine Nacht so festhalten, dass du daraus lernst.",
+   "wochen": 4,
+   "lektionen": [
+    {
+     "titel": "Was zwischen Antippen und fertigem Bild passiert",
+     "min": 20,
+     "kern": "Das Gerät nimmt viele kurze Bilder auf, richtet sie an den Sternen aus und mittelt sie. Wer diese Kette kennt, weiß, an welcher Stelle er später selbst eingreifen kann.",
+     "quellen": [
+      "q1",
+      "q7"
+     ]
+    },
+    {
+     "titel": "Warum sich das Bildfeld dreht",
+     "min": 15,
+     "kern": "Ein Gerät, das nur seitlich und in der Höhe schwenkt, hält zwar das Ziel in der Mitte, doch das Feld dreht sich darum. Der gemeinsame Bereich aller Bilder schrumpft, und zum Rand hin werden Sterne bei langen Einzelbildern zu kurzen Bögen.",
+     "quellen": [
+      "q2",
+      "q1"
+     ]
+    },
+    {
+     "titel": "Einzelbilder, Stapel und Dateiformate",
+     "min": 25,
+     "kern": "Prüfe im Handbuch deines Modells vier Dinge: längste Einzelbelichtung, EQ-Modus, Speichern der Einzelbilder als FITS und Umgang mit Dunkelbildern. Hier unterscheiden sich die Geräte deutlich, und die Einzelbilder musst du oft erst einschalten.",
+     "quellen": [
+      "q3",
+      "q1"
+     ]
+    },
+    {
+     "titel": "Wolken, Mond und Höhe lesen",
+     "min": 20,
+     "kern": "Für Deep-Sky zählen klare Luft in allen Wolkenschichten, wenig Mond und ein Ziel, das möglichst höher als 30 Grad steht. Ruhige Luft hilft zusätzlich, ist bei kurzer Brennweite aber selten der Engpass.",
+     "quellen": [
+      "q4",
+      "q12"
+     ]
+    },
+    {
+     "titel": "Tagsüber üben: die Sonne, nur mit Objektivfilter",
+     "min": 15,
+     "kern": "Sonnenflecken sind ein gutes Ziel für den Tag. Ein geeigneter, unbeschädigter Sonnenfilter muss fest vor dem Objektiv sitzen, bevor du das Gerät zur Sonne drehst; das gilt auch für jede weitere Optik wie den Sucher.",
+     "quellen": [
+      "q13"
+     ]
+    }
+   ],
+   "projekt": {
+    "titel": "Ein Objekt, zwei Belichtungszeiten",
+    "auftrag": "Schalte das Speichern der Einzelbilder ein, sofern dein Modell es anbietet. Nimm ein helles Objekt der Jahreszeit auf, im Winter etwa den Orionnebel, im Sommer den Hantelnebel. Sichere das Ergebnis nach 15 Minuten und nach 60 Minuten und vergleiche beide. Bei Wolken: Beantworte die vier Handbuchfragen aus Lektion 3 und lege die Protokollvorlage an.",
+    "fertig_wenn": [
+     "Beide Ergebnisse liegen nebeneinander in gleicher Vergrößerung auf dem Rechner.",
+     "Das Protokoll nennt Datum, Ort, Objekthöhe, Mond, Einzelbelichtung, Zahl der verwendeten Bilder und Filter.",
+     "Du hast mindestens zwei sichtbare Unterschiede zwischen beiden Bildern aufgeschrieben.",
+     "Du weißt für dein Modell, ob und wo die Einzelbilder als FITS liegen."
+    ]
+   },
+   "pruefung": [
+    {
+     "frage": "Warum bleibt das Ziel in der Bildmitte scharf, obwohl die Sterne am Rand schon Bögen zeigen?",
+     "antwort": "Weil sich das Feld um den nachgeführten Punkt dreht. In der Mitte ist der Weg fast null, zum Rand hin wächst er mit dem Abstand."
+    },
+    {
+     "frage": "Welche vier Angaben suchst du im Handbuch, bevor du eine Anleitung aus dem Netz auf dein Gerät überträgst?",
+     "antwort": "Längste Einzelbelichtung, EQ-Modus, Zugriff auf Einzelbilder als FITS und den Umgang mit Dunkelbildern."
+    },
+    {
+     "frage": "Wo gehört ein Sonnenfilter hin und wann prüfst du ihn?",
+     "antwort": "Fest vor das Objektiv, also vor die gesamte Optik, und zwar bevor das Gerät zur Sonne zeigt. Geprüft wird er vor jedem Einsatz auf Kratzer, Löcher und festen Sitz."
+    }
+   ]
+  },
+  {
+   "nr": 2,
+   "name": "Bewusst planen und aufnehmen",
+   "koennen": "Danach kannst du Objekt, Ausschnitt und Belichtungszeit passend zu Jahreszeit, Himmel und Gerät festlegen und Daten über mehrere Nächte sammeln.",
+   "wochen": 6,
+   "lektionen": [
+    {
+     "titel": "Eine Objektliste für das ganze Jahr",
+     "min": 25,
+     "kern": "Lege je Jahreszeit drei Ziele fest: im Winter Nebel um Orion, im Frühling Galaxien, im Sommer Nebel der Milchstraße, im Herbst Andromeda und ihre Umgebung. In den hellen Nächten um die Sommersonnenwende eignen sich helle Sternhaufen besser als schwache Nebel.",
+     "quellen": [
+      "q6",
+      "q5"
+     ]
+    },
+    {
+     "titel": "Den Bildausschnitt vorher festlegen",
+     "min": 20,
+     "kern": "Trage Brennweite und Sensorgröße deines Geräts in ein Planungswerkzeug ein. So siehst du vor der Nacht, ob ein Objekt das Feld füllt, verloren wirkt oder ein Mosaik braucht.",
+     "quellen": [
+      "q5"
+     ]
+    },
+    {
+     "titel": "Einzelbild und Gesamtzeit",
+     "min": 12,
+     "kern": "Die Gesamtzeit bestimmt, wie glatt dein Bild wird; die Einzelbelichtung muss nur lang genug sein, damit das Ausleserauschen keine Rolle mehr spielt.",
+     "quellen": [
+      "q10",
+      "q11"
+     ]
+    },
+    {
+     "titel": "Heller Himmel und dicke Luft",
+     "min": 25,
+     "kern": "Lichtverschmutzung lässt sich als Helligkeit abziehen, ihr Rauschen bleibt aber im Bild. Bei 30 Grad Höhe schaust du durch etwa doppelt so viel Luft wie im Zenit; hoch stehende Ziele lohnen deshalb doppelt.",
+     "quellen": [
+      "q12"
+     ]
+    },
+    {
+     "titel": "Der EQ-Modus am Smart-Teleskop",
+     "min": 20,
+     "kern": "Wird das Gerät passend zur geografischen Breite geneigt und zum Himmelspol ausgerichtet, entfällt die Bilddrehung weitgehend. Das erlaubt längere Einzelbilder, verlangt aber ein standfestes Stativ und ein Modell, das den Modus unterstützt.",
+     "quellen": [
+      "q2",
+      "q3"
+     ]
+    },
+    {
+     "titel": "Ein Objekt über mehrere Nächte",
+     "min": 15,
+     "kern": "Gleicher Ausschnitt, gleiche Einzelbelichtung und gleicher Filter machen Nächte leicht kombinierbar. Lege die Dateien von Anfang an nach Objekt, Datum und Filter ab.",
+     "quellen": [
+      "q1",
+      "q7"
+     ]
+    }
+   ],
+   "projekt": {
+    "titel": "Vier Stunden auf ein Ziel",
+    "auftrag": "Plane ein Objekt, das in den nächsten sechs Wochen abends mindestens zwei Stunden über 30 Grad steht. Sammle in mindestens zwei Nächten zusammen vier Stunden verwendbare Belichtung und speichere alle Einzelbilder. Bei Wolken: Pflege die Jahresliste und bereite die nächsten zwei Ziele mit Ausschnitt vor.",
+    "fertig_wenn": [
+     "Vor der ersten Nacht liegt ein Plan mit Ausschnitt, Zeitfenster, Mondstand und Einzelbelichtung vor.",
+     "Mindestens 240 Minuten verwendbare Einzelbilder aus zwei oder mehr Nächten sind gesichert.",
+     "Für jede Nacht ist die Ausschussquote notiert, also verworfene geteilt durch aufgenommene Bilder.",
+     "Die Jahresliste enthält je Jahreszeit mindestens drei Ziele."
+    ]
+   },
+   "pruefung": [
+    {
+     "frage": "Du hast eine Stunde belichtet und willst das Signal-Rausch-Verhältnis verdoppeln. Wie lange musst du insgesamt belichten?",
+     "antwort": "Vier Stunden, denn bei gleichen Bedingungen wächst es mit der Wurzel aus der Gesamtzeit."
+    },
+    {
+     "frage": "Warum verschwindet Lichtverschmutzung nicht vollständig, wenn man den Hintergrund abzieht?",
+     "antwort": "Abgezogen wird nur der mittlere Helligkeitswert. Das zufällige Rauschen des Himmelslichts ist schon im Bild und bleibt."
+    },
+    {
+     "frage": "Wann lohnt sich der Aufwand des EQ-Modus besonders?",
+     "antwort": "Wenn du lange auf ein Ziel hältst, den Bildrand brauchst oder längere Einzelbilder machen willst, etwa mit Schmalbandfilter oder unter dunklem Himmel."
+    }
+   ]
+  },
+  {
+   "nr": 3,
+   "name": "Selbst stapeln und bearbeiten",
+   "koennen": "Danach kannst du aus den Einzelbildern am Rechner ein sauberes, natürlich wirkendes Bild machen und jeden Schritt begründen.",
+   "wochen": 6,
+   "lektionen": [
+    {
+     "titel": "Siril einrichten und den ersten Stapel rechnen",
+     "min": 30,
+     "kern": "Lege die Einzelbilder in einen Unterordner „lights“ und wähle den Ordner darüber als Arbeitsverzeichnis. Das passende Skript richtet aus und stapelt; für andere Geräte brauchst du ein anderes Skript.",
+     "quellen": [
+      "q8"
+     ]
+    },
+    {
+     "titel": "Schlechte Bilder erkennen und Ausreißer entfernen",
+     "min": 20,
+     "kern": "Sortiere Bilder mit Wolken, Wackeln oder unscharfen Sternen aus. Einzelne Satellitenspuren darfst du behalten, denn ein Stapelverfahren mit Ausreißerprüfung rechnet sie heraus, wenn genug Bilder da sind.",
+     "quellen": [
+      "q10"
+     ]
+    },
+    {
+     "titel": "Beschneiden, Gradient, Farbe",
+     "min": 30,
+     "kern": "Arbeite in dieser Reihenfolge und noch am ungestreckten Bild: Ränder weg, Helligkeitsverlauf entfernen, Sterne erkennen lassen, Farben an Sternkatalogen eichen.",
+     "quellen": [
+      "q8",
+      "q9"
+     ]
+    },
+    {
+     "titel": "Strecken, ohne das Bild zu zerstören",
+     "min": 25,
+     "kern": "Erst das Strecken macht die schwachen Bereiche sichtbar. Geh in kleinen Schritten vor und achte darauf, dass der Hintergrund dunkelgrau bleibt und Sterne ihre Farbe behalten.",
+     "quellen": [
+      "q9"
+     ]
+    },
+    {
+     "titel": "Kalibrierbilder verstehen",
+     "min": 45,
+     "kern": "Dunkelbilder entfernen Wärmesignal und heiße Pixel, Hellbilder gleichen Randabschattung und Staub aus. Manche Smart-Teleskope rechnen Dunkelbilder schon intern ab; dann ziehst du sie nicht noch einmal ab.",
+     "quellen": [
+      "q14",
+      "q3",
+      "q1"
+     ]
+    },
+    {
+     "titel": "Entrauschen mit Augenmaß",
+     "min": 15,
+     "kern": "Entrauschen ersetzt keine Belichtungszeit. Vergleiche immer mit dem unbearbeiteten Stapel: Strukturen, die dort nicht angedeutet sind, gehören nicht ins Ergebnis.",
+     "quellen": [
+      "q9"
+     ]
+    }
+   ],
+   "projekt": {
+    "titel": "Dein Stapel gegen den des Geräts",
+    "auftrag": "Stapele und bearbeite die vier Stunden aus Stufe 2 selbst und stelle das Ergebnis neben das automatische Bild des Teleskops. Bearbeite denselben Stapel eine Woche später noch einmal, ohne in den ersten Versuch zu schauen. Das Projekt läuft ganz am Rechner und passt damit in jede Schlechtwetterphase.",
+    "fertig_wenn": [
+     "Das eigene Bild und das Gerätebild liegen im gleichen Ausschnitt nebeneinander.",
+     "Ein Arbeitsprotokoll nennt jeden Schritt in Reihenfolge mit den wichtigsten Einstellungen.",
+     "Die Farbkalibrierung lief vor dem Strecken und ohne Fehlermeldung durch.",
+     "Du kannst drei Unterschiede zwischen erster und zweiter Fassung benennen und begründen, welche besser ist."
+    ]
+   },
+   "pruefung": [
+    {
+     "frage": "Warum muss die Farbkalibrierung vor dem Strecken laufen?",
+     "antwort": "Sie misst Sternhelligkeiten und vergleicht sie mit Katalogwerten. Das klappt nur, solange die Pixelwerte noch im gleichen Verhältnis zum Licht stehen."
+    },
+    {
+     "frage": "Welches Kalibrierbild hilft gegen dunkle Ecken und Staubringe?",
+     "antwort": "Das Hellbild, auch Flat genannt. Ein Dunkelbild ändert daran nichts."
+    },
+    {
+     "frage": "Im fertigen Bild ist der Hintergrund rein schwarz. Was ist vermutlich schiefgelaufen?",
+     "antwort": "Der Schwarzpunkt wurde zu weit hochgezogen. Damit sind die schwächsten Bereiche des Objekts abgeschnitten."
+    }
+   ]
+  },
+  {
+   "nr": 4,
+   "name": "Mit eigener Ausrüstung arbeiten",
+   "koennen": "Danach kannst du eine passende Kombination aus Montierung, Optik und Kamera begründen, einnorden, nachführen und eine Nacht weitgehend automatisch laufen lassen.",
+   "wochen": 12,
+   "lektionen": [
+    {
+     "titel": "Zuerst die Montierung",
+     "min": 25,
+     "kern": "Die Montierung entscheidet über runde Sterne und damit über den Erfolg. Plane sie vor Teleskop und Kamera, mit Reserve bei der Tragkraft, und probiere wenn möglich erst geliehenes oder gemietetes Gerät.",
+     "quellen": [
+      "q15",
+      "q7"
+     ]
+    },
+    {
+     "titel": "Brennweite, Pixel und Bildfeld aufeinander abstimmen",
+     "min": 25,
+     "kern": "Der Abbildungsmaßstab in Bogensekunden je Pixel ist 206 mal Pixelgröße in Mikrometern geteilt durch Brennweite in Millimetern. Kurze Brennweiten verzeihen Fehler und sind für den Anfang die bessere Wahl.",
+     "quellen": [
+      "q23",
+      "q15"
+     ]
+    },
+    {
+     "titel": "Einnorden und nachprüfen",
+     "min": 25,
+     "kern": "Der Polsucher bringt dich schnell in die Nähe des Himmelspols. Mit Software misst du den Restfehler und entscheidest, ob er für deine Belichtungszeit klein genug ist.",
+     "quellen": [
+      "q17",
+      "q19"
+     ]
+    },
+    {
+     "titel": "Fokus und eigene Kalibrierbilder",
+     "min": 30,
+     "kern": "Stelle mit Maske oder Messwert scharf und prüfe nach, wenn es deutlich abkühlt. Hellbilder nimmst du mit unverändertem Aufbau auf, Dunkelbilder mit gleicher Belichtung, Verstärkung und Temperatur wie die Himmelsbilder.",
+     "quellen": [
+      "q16",
+      "q14"
+     ]
+    },
+    {
+     "titel": "Autoguiding und Dithering",
+     "min": 30,
+     "kern": "Eine zweite Kamera misst die Abweichung eines Sterns und korrigiert die Montierung. Kleine gewollte Versätze zwischen den Bildern sorgen dafür, dass feste Sensormuster beim Stapeln verschwinden.",
+     "quellen": [
+      "q18",
+      "q19"
+     ]
+    },
+    {
+     "titel": "Die Nacht als Ablaufplan",
+     "min": 45,
+     "kern": "Anfahren, Scharfstellen, Belichten, Versetzen und Beenden lassen sich als Sequenz hinterlegen. Baue sie erst am Tag klein auf und erweitere sie, wenn jeder Schritt sicher läuft.",
+     "quellen": [
+      "q20"
+     ]
+    }
+   ],
+   "projekt": {
+    "titel": "Vom Trockenlauf zum ersten eigenen Bild",
+    "auftrag": "Rechne zwei Ausrüstungen mit Gewicht, Abbildungsmaßstab, Bildfeld und Gesamtkosten durch. Leihe, miete oder kaufe dann eine davon. Baue sie zuerst im Hellen vollständig auf und lass eine Sequenz mit abgedecktem Teleskop laufen. Nimm danach ein helles Objekt mit mindestens zwei Stunden Gesamtzeit auf. Richte das Teleskop bei Tag nie ohne geeigneten Objektivfilter in die Nähe der Sonne. Bei Wolken: Übe den Aufbau im Dunkeln und erstelle Dunkelbilder.",
+    "fertig_wenn": [
+     "Der Vergleich der zwei Ausrüstungen liegt mit nachvollziehbaren Zahlen vor.",
+     "Der Trockenlauf lief ohne Eingriff durch, alle Dateien liegen im richtigen Ordner.",
+     "Bei mindestens 80 Prozent der Einzelbilder sind die Sterne auch in den Ecken rund genug zum Stapeln.",
+     "Das Ergebnis wurde mit eigenen Hell- und Dunkelbildern kalibriert."
+    ]
+   },
+   "pruefung": [
+    {
+     "frage": "Eine Kamera hat 3,76 Mikrometer große Pixel, das Teleskop 400 Millimeter Brennweite. Wie groß ist der Abbildungsmaßstab?",
+     "antwort": "206,3 mal 3,76 geteilt durch 400 ergibt rund 1,94 Bogensekunden je Pixel."
+    },
+    {
+     "frage": "Der Leitstern zittert schnell hin und her, und stärkere Korrekturen machen es schlimmer. Was ist die wahrscheinliche Ursache?",
+     "antwort": "Luftunruhe. Sie ist zu schnell zum Ausregeln; besser ist es, kleine Abweichungen zu ignorieren, also die Mindestbewegung höher einzustellen."
+    },
+    {
+     "frage": "Warum darfst du die Kamera zwischen Himmelsaufnahme und Hellbildern nicht drehen?",
+     "antwort": "Staubschatten und Randabschattung lägen dann an anderer Stelle. Die Korrektur würde neue Fehler ins Bild rechnen."
+    }
+   ]
+  },
+  {
+   "nr": 5,
+   "name": "Eigene Handschrift",
+   "koennen": "Danach kannst du ein anspruchsvolles Bildprojekt über viele Nächte führen, Fehler gezielt eingrenzen und deine Bildentscheidungen vor Fachleuten vertreten.",
+   "wochen": 16,
+   "lektionen": [
+    {
+     "titel": "Schmalband und Zweibandfilter",
+     "min": 20,
+     "kern": "Emissionsnebel leuchten in wenigen Farben, die ein Schmalbandfilter vom Stadtlicht trennt. Galaxien und Sternhaufen leuchten über das ganze Spektrum und gewinnen damit wenig.",
+     "quellen": [
+      "q21",
+      "q23"
+     ]
+    },
+    {
+     "titel": "Die Einzelbelichtung für deinen Himmel berechnen",
+     "min": 45,
+     "kern": "Miss an einem eigenen Bild, wie viele Elektronen der Himmel je Sekunde liefert. Eine gängige Faustregel verlangt je Einzelbild etwa das Zehnfache des quadrierten Ausleserauschens; dann steigt das Hintergrundrauschen nur noch um rund fünf Prozent.",
+     "quellen": [
+      "q11"
+     ]
+    },
+    {
+     "titel": "Sterne und Nebel getrennt bearbeiten",
+     "min": 45,
+     "kern": "Trennst du die Sterne ab, kannst du schwache Nebel stärker strecken, ohne die Sterne aufzublähen. Beim Zusammenfügen entscheidet Zurückhaltung über den natürlichen Eindruck.",
+     "quellen": [
+      "q22"
+     ]
+    },
+    {
+     "titel": "Fehler systematisch eingrenzen",
+     "min": 30,
+     "kern": "Ändere immer nur eine Sache und halte das Ergebnis fest. Längliche Sterne nur in den Ecken deuten auf Optik oder Abstand, im ganzen Bild gleich gerichtete eher auf Nachführung, Wind oder Durchbiegung im Aufbau.",
+     "quellen": [
+      "q19",
+      "q23"
+     ]
+    },
+    {
+     "titel": "Große Projekte und ehrliche Rückmeldung",
+     "min": 20,
+     "kern": "Mosaike und lange Belichtungsreihen brauchen eine Planung über Wochen. Zeige Zwischenstände Leuten, die fachlich antworten, und schreibe Aufnahmedaten sowie Farbzuordnung dazu.",
+     "quellen": [
+      "q23",
+      "q24"
+     ]
+    }
+   ],
+   "projekt": {
+    "titel": "Ein Bild, das deinen Namen trägt",
+    "auftrag": "Wähle ein Ziel, das nicht jeder zeigt, oder einen ungewohnten Ausschnitt eines bekannten Objekts. Sammle mindestens zehn Stunden Belichtung, bearbeite sie in zwei Fassungen und hole zu beiden Rückmeldung ein. Bei Wolken oder in kurzen Sommernächten: Bearbeite alte Daten mit deinem heutigen Können neu.",
+    "fertig_wenn": [
+     "Mindestens zehn Stunden verwendbare Belichtung sind mit Datum, Filter und Einzelbelichtung dokumentiert.",
+     "Die gewählte Einzelbelichtung ist mit einer eigenen Rechnung begründet.",
+     "Mindestens zwei erfahrene Personen haben das Bild kommentiert, und mindestens ein Hinweis ist eingearbeitet.",
+     "Das fertige Bild ist mit Aufnahmedaten, Bearbeitungsschritten und Farbzuordnung veröffentlicht oder gedruckt."
+    ]
+   },
+   "pruefung": [
+    {
+     "frage": "Ausleserauschen 1,5 Elektronen, Himmel 0,5 Elektronen je Sekunde und Pixel: Wie lang sollte ein Einzelbild nach der Zehnfach-Regel sein?",
+     "antwort": "1,5 zum Quadrat ist 2,25, mal zehn ergibt 22,5 Elektronen. Geteilt durch 0,5 je Sekunde sind das 45 Sekunden."
+    },
+    {
+     "frage": "Warum bringt ein Zweibandfilter bei einer Galaxie wenig?",
+     "antwort": "Ihr Licht stammt überwiegend von Sternen und verteilt sich über das ganze Spektrum. Der Filter sperrt also auch den größten Teil des Nutzsignals aus."
+    },
+    {
+     "frage": "Woran erkennst du, dass eine Struktur echt ist und nicht aus der Bearbeitung stammt?",
+     "antwort": "Sie ist schon im unbearbeiteten Stapel angedeutet, taucht in zwei unabhängigen Hälften der Daten auf und passt zu Vergleichsaufnahmen."
+    }
+   ]
+  }
+ ],
+ "beispiel": {
+  "stufe": 2,
+  "lektion": 2,
+  "text": [
+   "Zwei Fragen werden oft vermischt: Wie lange belichtest du insgesamt, und wie lang ist jedes einzelne Bild? Die erste entscheidet, wie viel du siehst. Die zweite musst du nur gut genug lösen.",
+   "Licht kommt in zufälligen Portionen an. Sammelt ein Pixel im Mittel 100 Elektronen, schwankt der Wert um die Wurzel daraus, also um etwa 10. Bei vierfacher Zeit hast du das vierfache Signal, aber nur das doppelte Rauschen. Das Verhältnis von Signal zu Rauschen, kurz SNR, verdoppelt sich also.",
+   "Zum Rauschen tragen drei Dinge bei: das Objekt, der aufgehellte Himmel und das Auslesen der Kamera. Der dritte Anteil fällt bei jedem Bild einmal an, egal wie kurz es ist. Unabhängige Rauschanteile werden quadriert, addiert und dann unter die Wurzel gesetzt. Kleine Anteile verschwinden dadurch fast.",
+   "Rechnen wir mit angenommenen Werten für einen schwachen Nebel über einer Vorstadt: Objekt 0,1 und Himmel 2 Elektronen je Sekunde und Pixel, Ausleserauschen 1,5 Elektronen. Den Dunkelstrom lassen wir weg. Eine Stunde aus 360 Bildern zu 10 Sekunden liefert 360 Elektronen vom Objekt und 7.200 vom Himmel. Das Auslesen steuert 360 × 1,5² = 810 bei. Das Rauschen ist √(360 + 7.200 + 810) ≈ 91,5, das SNR also 360 ÷ 91,5 ≈ 3,9.",
+   "Mit 120 Bildern zu 30 Sekunden sinkt der Ausleseanteil auf 270. Das SNR steigt auf rund 4,1, ein kaum sichtbarer Gewinn von gut drei Prozent. Bleibst du bei 10 Sekunden und belichtest vier Stunden, erreichst du dagegen rund 7,9.",
+   "Unter dunklem Himmel verschiebt sich das Bild. Liefert der Hintergrund nur 0,2 Elektronen je Sekunde, bringt eine Stunde mit 10-Sekunden-Bildern ein SNR von 8,3, mit 30-Sekunden-Bildern 9,8. Das sind rund 18 Prozent mehr. Ähnlich wirkt ein Schmalbandfilter, weil auch er den Hintergrund abdunkelt.",
+   "Für dein Smart-Teleskop heißt das: Unter hellem Himmel sind kurze Einzelbilder kein Nachteil, der dich aufhält. Investiere zuerst in Gesamtzeit. Längere Einzelbilder lohnen sich, wenn der Himmel dunkel ist oder ein Filter davor sitzt, und nur, solange die Sterne rund bleiben."
+  ],
+  "uebung": "Rechne das Vorstadt-Beispiel für zwei Stunden mit 20-Sekunden-Bildern durch. Wie viele Bilder sind es, wie groß ist der Ausleseanteil und welches SNR kommt heraus? Lösung: 360 Bilder, Ausleseanteil 810, Signal 720, Himmel 14.400, Rauschen √15.930 ≈ 126,2, SNR ≈ 5,7. Vergleiche danach in deinem Protokoll aus Stufe 1 die Ergebnisse nach 15 und 60 Minuten: Bei gleichen Bedingungen sollte sich das SNR etwa verdoppelt haben.",
+  "karten": [
+   {
+    "frage": "Wie wächst das Signal-Rausch-Verhältnis mit der Gesamtzeit?",
+    "antwort": "Mit der Wurzel: vierfache Zeit, doppeltes Verhältnis."
+   },
+   {
+    "frage": "Welcher Rauschanteil hängt von der Zahl der Einzelbilder ab?",
+    "antwort": "Das Ausleserauschen. Es fällt bei jedem Bild einmal an."
+   },
+   {
+    "frage": "Wie addierst du unabhängige Rauschanteile?",
+    "antwort": "Quadrieren, zusammenzählen, Wurzel ziehen."
+   },
+   {
+    "frage": "Wann lohnen sich längere Einzelbilder am meisten?",
+    "antwort": "Bei dunklem Hintergrund, also unter Landhimmel oder mit Schmalbandfilter."
+   }
+  ],
+  "quellen": [
+   "q10",
+   "q11"
+  ]
+ },
+ "quellen": [
+  {
+   "id": "q1",
+   "art": "web",
+   "titel": "Die Smartscopes Seestar S 50 und S 30",
+   "von": "Markus Pössel, Spektrum der Wissenschaft",
+   "url": "https://www.spektrum.de/news/die-smartscopes-seestar-s-50-und-s-30/2298273",
+   "jahr": 2025,
+   "sprache": "de",
+   "kosten": "frei",
+   "warum": "Unabhängiger Praxisbericht: was das Gerät selbst stapelt, wo die Bilddrehung den Rand kostet und wie man an die Einzelbilder kommt.",
+   "niveau": "Einstieg",
+   "geprueft": "2026-12-30",
+   "befund": "Bei der Recherche für diesen Plan geprüft, automatische Abrufe lehnt die Seite ab"
+  },
+  {
+   "id": "q2",
+   "art": "web",
+   "titel": "EQ-Modus vs. AZ-Modus – Wie man für die Astrofotografie mit Seestar wählt",
+   "von": "ZWO Seestar",
+   "url": "https://www.seestar.com/de/blogs/tutorial/eq-mode-vs-az-mode-how-to-choose-for-astrophotography-with-seestar",
+   "sprache": "de",
+   "kosten": "frei",
+   "warum": "Herstellererklärung zu azimutaler und äquatorialer Nachführung und dazu, warum nur die zweite die Bildfelddrehung vermeidet.",
+   "niveau": "Einstieg",
+   "geprueft": "2026-12-30",
+   "befund": "Seite erreichbar"
+  },
+  {
+   "id": "q3",
+   "art": "web",
+   "titel": "DWARF mini User Manual",
+   "von": "DWARFLAB",
+   "url": "https://help.dwarflab.com/docs/DWARF-mini-Smart-Telescope-User-Manual",
+   "jahr": 2026,
+   "sprache": "en",
+   "kosten": "frei",
+   "warum": "Gegenbeispiel eines zweiten Herstellers: Belichtungsgrenzen, eigene Dunkelbilder, EQ-Modus und Dateiformate im Detail.",
+   "niveau": "Einstieg",
+   "geprueft": "2026-12-30",
+   "befund": "Seite erreichbar"
+  },
+  {
+   "id": "q4",
+   "art": "web",
+   "titel": "Astronomy Seeing",
+   "von": "meteoblue",
+   "url": "https://content.meteoblue.com/en/private-customers/website-help/outdoor-and-sports/astronomy-seeing",
+   "sprache": "en",
+   "kosten": "frei",
+   "warum": "Erklärt, wie die Astronomie-Vorhersage mit drei Wolkenschichten, Seeing-Werten und Jetstream zu lesen ist.",
+   "niveau": "Einstieg",
+   "geprueft": "2026-12-30",
+   "befund": "Seite erreichbar"
+  },
+  {
+   "id": "q5",
+   "art": "video",
+   "titel": "Objekte und Equipment planen mit Stellarium Web und astronomy.tools [Astronomie/Astrofotografie]",
+   "von": "Astrofotografie aus Norddeutschland",
+   "url": "https://www.youtube.com/watch?v=UPWSWBz4Byg",
+   "jahr": 2022,
+   "sprache": "de",
+   "kosten": "frei",
+   "warum": "Zeigt Objektwahl und Bildausschnitt mit zwei kostenlosen Webdiensten, ideal für bewölkte Abende.",
+   "niveau": "Einstieg",
+   "geprueft": "2026-12-30",
+   "befund": "Titel und Kanal bei YouTube bestätigt, Inhalt nicht angesehen"
+  },
+  {
+   "id": "q6",
+   "art": "buch",
+   "titel": "Atlas für Himmelsbeobachter: der Sternatlas zum Himmelsjahr: die 500 schönsten Deep-Sky-Objekte mit Karten und Fotos",
+   "von": "Erich Karkoschka",
+   "url": "https://d-nb.info/1378489098",
+   "isbn": "978-3-440-18356-4",
+   "jahr": 2026,
+   "sprache": "de",
+   "kosten": "kauf",
+   "warum": "Nachschlagewerk mit 500 Deep-Sky-Objekten samt Karten und Fotos für die eigene Objektliste über das Jahr.",
+   "niveau": "Einstieg",
+   "geprueft": "2026-12-30",
+   "befund": "Bei der Deutschen Nationalbibliothek über die ISBN gefunden"
+  },
+  {
+   "id": "q7",
+   "art": "buch",
+   "titel": "Astrofotografie für Einsteiger: der Leitfaden von den ersten Milchstraßen-Bildern zur Deep-Sky-Fotografie",
+   "von": "Alexander Kerste",
+   "url": "https://d-nb.info/1300118350",
+   "isbn": "978-3-86490-991-7",
+   "jahr": 2024,
+   "sprache": "de",
+   "kosten": "kauf",
+   "warum": "Hat Kapitel zu Komplettsystemen mit Live-Stacking, zur Kamera am Teleskop und zum Kauf oder Mieten von Ausrüstung.",
+   "niveau": "Mitte",
+   "geprueft": "2026-12-30",
+   "befund": "Bei der Deutschen Nationalbibliothek über die ISBN gefunden"
+  },
+  {
+   "id": "q8",
+   "art": "web",
+   "titel": "Processing ZWO Seestar images",
+   "von": "Siril",
+   "url": "https://siril.org/tutorials/seestar/",
+   "sprache": "en",
+   "kosten": "frei",
+   "warum": "Offizielle Anleitung des Programms: vom Ordner mit Einzelbildern über das Skript bis zum fertigen Farbbild.",
+   "niveau": "Mitte",
+   "geprueft": "2026-12-30",
+   "befund": "Seite erreichbar"
+  },
+  {
+   "id": "q9",
+   "art": "video",
+   "titel": "Wie hole ich mit Bildbearbeitung mehr aus Smartteleskop- und EAA-Aufnahmen heraus? Anfänger Tutorial",
+   "von": "astrophotocologne",
+   "url": "https://www.youtube.com/watch?v=3DFVTUIVp7Q",
+   "jahr": 2026,
+   "sprache": "de",
+   "kosten": "frei",
+   "warum": "Führt ein Smart-Teleskop-Bild in Siril durch Beschnitt, Gradient, Farbkalibrierung, Entrauschen und Strecken.",
+   "niveau": "Mitte",
+   "geprueft": "2026-12-30",
+   "befund": "Titel und Kanal bei YouTube bestätigt, Inhalt nicht angesehen"
+  },
+  {
+   "id": "q10",
+   "art": "web",
+   "titel": "Stacking",
+   "von": "Siril (Programmdokumentation)",
+   "url": "https://siril.readthedocs.io/en/stable/preprocessing/stacking.html",
+   "sprache": "en",
+   "kosten": "frei",
+   "warum": "Primärquelle für das Wurzelgesetz beim Stapeln und für die Verfahren, die Satellitenspuren und Ausreißer entfernen.",
+   "niveau": "Mitte",
+   "geprueft": "2026-12-30",
+   "befund": "Seite erreichbar"
+  },
+  {
+   "id": "q11",
+   "art": "video",
+   "titel": "Was ist Hintergrundlimitierung und wie berechnet man die optimale Belichtungszeit für DeepSky Fotos?",
+   "von": "astrophotocologne",
+   "url": "https://www.youtube.com/watch?v=xUzk9V2NZBY",
+   "jahr": 2021,
+   "sprache": "de",
+   "kosten": "frei",
+   "warum": "Leitet Signal, Rauschen und die sinnvolle Einzelbelichtung anschaulich und mit Formeln her.",
+   "niveau": "Profi",
+   "geprueft": "2026-12-30",
+   "befund": "Titel und Kanal bei YouTube bestätigt, Inhalt nicht angesehen"
+  },
+  {
+   "id": "q12",
+   "art": "video",
+   "titel": "Lichtverschmutzung ist der Nummer eins Rauschverursacher in der Astrofotografie! // Was ist Airmass?",
+   "von": "astrophotocologne",
+   "url": "https://www.youtube.com/watch?v=wq6tp9AVSdk",
+   "jahr": 2023,
+   "sprache": "de",
+   "kosten": "frei",
+   "warum": "Zeigt am Beispielbild, warum heller Himmel rauscht und wie tief ein Objekt noch stehen darf.",
+   "niveau": "Mitte",
+   "geprueft": "2026-12-30",
+   "befund": "Titel und Kanal bei YouTube bestätigt, Inhalt nicht angesehen"
+  },
+  {
+   "id": "q13",
+   "art": "web",
+   "titel": "Bedienungsanleitung: Baader Solar Filter (BSF)",
+   "von": "Baader Planetarium",
+   "url": "https://www.baader-planetarium.com/de/downloads/dl/file/id/1577/product/0/bedienungsanleitung_baader_solar_filter_ver_01_2024.pdf",
+   "jahr": 2024,
+   "sprache": "de",
+   "kosten": "frei",
+   "warum": "Sicherheitsregeln eines Filterherstellers: Filter vor die Optik, vor jedem Einsatz prüfen, gegen Abfallen sichern (PDF).",
+   "niveau": "Einstieg",
+   "geprueft": "2026-12-30",
+   "befund": "Seite erreichbar"
+  },
+  {
+   "id": "q14",
+   "art": "video",
+   "titel": "Darks, Flats, Biases, Darkflats - Teil 1 / Was bringen die Kalibrierbilder wirklich?",
+   "von": "Astrofotografie aus Norddeutschland",
+   "url": "https://www.youtube.com/watch?v=uIZtNCd5Ehs",
+   "jahr": 2024,
+   "sprache": "de",
+   "kosten": "frei",
+   "warum": "Erklärt, welcher Bildfehler von welchem Kalibrierbild behoben wird, und zeigt typische Fehlkorrekturen.",
+   "niveau": "Mitte",
+   "geprueft": "2026-12-30",
+   "befund": "Titel und Kanal bei YouTube bestätigt, Inhalt nicht angesehen"
+  },
+  {
+   "id": "q15",
+   "art": "web",
+   "titel": "Welche Kamera und welches Teleskop benötige ich für Astrofotos?",
+   "von": "Frank Sackenheim, Spektrum der Wissenschaft",
+   "url": "https://www.spektrum.de/news/welche-kamera-und-welches-teleskop-benoetige-ich-fuer-astrofotos/2199231",
+   "jahr": 2024,
+   "sprache": "de",
+   "kosten": "frei",
+   "warum": "Ordnet Teleskop, Kamera, Montierung und Autoguider ein, ohne ein Produkt verkaufen zu wollen.",
+   "niveau": "Mitte",
+   "geprueft": "2026-12-30",
+   "befund": "Bei der Recherche für diesen Plan geprüft, automatische Abrufe lehnt die Seite ab"
+  },
+  {
+   "id": "q16",
+   "art": "web",
+   "titel": "Astrofotografie: Die richtige Aufnahmetechnik für Galaxien und Nebel",
+   "von": "Frank Sackenheim, Spektrum der Wissenschaft",
+   "url": "https://www.spektrum.de/news/astrofotografie-die-richtige-aufnahmetechnik-fuer-galaxien-und-nebel/2199973",
+   "jahr": 2024,
+   "sprache": "de",
+   "kosten": "frei",
+   "warum": "Beschreibt den Ablauf einer Fotonacht mit eigener Ausrüstung samt Fokus, Belichtung, Flats und Darks.",
+   "niveau": "Mitte",
+   "geprueft": "2026-12-30",
+   "befund": "Bei der Recherche für diesen Plan geprüft, automatische Abrufe lehnt die Seite ab"
+  },
+  {
+   "id": "q17",
+   "art": "video",
+   "titel": "Das Einnorden einer Teleskop Montierung für Astronomie Einsteiger erklärt.",
+   "von": "Deep Cosmos",
+   "url": "https://www.youtube.com/watch?v=r3QcXGwD-rw",
+   "jahr": 2023,
+   "sprache": "de",
+   "kosten": "frei",
+   "warum": "Zeigt das Ausrichten einer Montierung mit dem eingebauten Polsucher Schritt für Schritt.",
+   "niveau": "Mitte",
+   "geprueft": "2026-12-30",
+   "befund": "Titel und Kanal bei YouTube bestätigt, Inhalt nicht angesehen"
+  },
+  {
+   "id": "q18",
+   "art": "video",
+   "titel": "Autoguiding Tutorial deutsch | Voraussetzungen, Tipps, Dithering [ASIair 2.0+ oder PHD2]",
+   "von": "Astrofotografie aus Norddeutschland",
+   "url": "https://www.youtube.com/watch?v=yVH84XMF-z8",
+   "jahr": 2022,
+   "sprache": "de",
+   "kosten": "frei",
+   "warum": "Behandelt Voraussetzungen, Kalibrierung, Verbesserung und das Versetzen zwischen den Bildern in einem Zug.",
+   "niveau": "Mitte",
+   "geprueft": "2026-12-30",
+   "befund": "Titel und Kanal bei YouTube bestätigt, Inhalt nicht angesehen"
+  },
+  {
+   "id": "q19",
+   "art": "web",
+   "titel": "Tools and Utilities",
+   "von": "PHD2 (Programmhandbuch)",
+   "url": "https://openphdguiding.org/man-dev/Tools.htm",
+   "sprache": "en",
+   "kosten": "frei",
+   "warum": "Handbuch zu drei Verfahren der Polausrichtung und zum Assistenten, der Seeing von Montierungsfehlern trennt.",
+   "niveau": "Profi",
+   "geprueft": "2026-12-30",
+   "befund": "Seite erreichbar"
+  },
+  {
+   "id": "q20",
+   "art": "video",
+   "titel": "N.I.N.A Advanced Sequencer - Deutsche Anleitung - Ganz einfach ohne Vorkenntnisse",
+   "von": "astrophotocologne",
+   "url": "https://www.youtube.com/watch?v=4UNB2BCZ2kQ",
+   "jahr": 2023,
+   "sprache": "de",
+   "kosten": "frei",
+   "warum": "Baut eine automatische Aufnahmenacht von der einfachen Sequenz bis zur Erweiterung auf.",
+   "niveau": "Profi",
+   "geprueft": "2026-12-30",
+   "befund": "Titel und Kanal bei YouTube bestätigt, Inhalt nicht angesehen"
+  },
+  {
+   "id": "q21",
+   "art": "video",
+   "titel": "Wie funktionieren Schmalbandfilter in der Astrofotografie? Was ist die Hubble Palette?",
+   "von": "astrophotocologne",
+   "url": "https://www.youtube.com/watch?v=p4klHxPpe1M",
+   "jahr": 2020,
+   "sprache": "de",
+   "kosten": "frei",
+   "warum": "Überblick zu Linienfiltern und dazu, wie aus einzelnen Emissionslinien ein Farbbild wird.",
+   "niveau": "Mitte",
+   "geprueft": "2026-12-30",
+   "befund": "Titel und Kanal bei YouTube bestätigt, Inhalt nicht angesehen"
+  },
+  {
+   "id": "q22",
+   "art": "video",
+   "titel": "Siril 1.4 + GIMP Workflow für Fortgeschrittene [Tutorial 2026] | Deep Sky Astrofotografie",
+   "von": "Astrofotografie aus Norddeutschland",
+   "url": "https://www.youtube.com/watch?v=IrIpLJais_k",
+   "jahr": 2026,
+   "sprache": "de",
+   "kosten": "frei",
+   "warum": "Ausführlicher Ablauf mit sternlosem Bild, gezieltem Strecken, Masken und verkleinerten Sternen.",
+   "niveau": "Profi",
+   "geprueft": "2026-12-30",
+   "befund": "Titel und Kanal bei YouTube bestätigt, Inhalt nicht angesehen"
+  },
+  {
+   "id": "q23",
+   "art": "buch",
+   "titel": "Astrofotografie: von der richtigen Ausrüstung bis zum perfekten Foto",
+   "von": "Thierry Legault",
+   "url": "https://d-nb.info/1293686883",
+   "isbn": "978-3-86490-990-0",
+   "jahr": 2024,
+   "sprache": "de",
+   "kosten": "kauf",
+   "warum": "Vertieft Rauschen, Abbildungsmaßstab, Nachführfehler, Dithering und Mosaike; das Buch zum Nachschlagen ab eigener Ausrüstung.",
+   "niveau": "Profi",
+   "geprueft": "2026-12-30",
+   "befund": "Bei der Deutschen Nationalbibliothek über die ISBN gefunden"
+  },
+  {
+   "id": "q24",
+   "art": "web",
+   "titel": "Astrofotografie",
+   "von": "Vereinigung der Sternfreunde, Fachgruppe Astrofotografie",
+   "url": "https://sternfreunde.de/astronomie-als-hobby/die-vds-fachgruppen/astrofotografie/",
+   "sprache": "de",
+   "kosten": "frei",
+   "warum": "Anlaufstelle im deutschsprachigen Raum für fachlichen Austausch und Rückmeldung zu eigenen Bildern.",
+   "niveau": "Profi",
+   "geprueft": "2026-12-30",
+   "befund": "Seite erreichbar"
+  }
+ ]
+}

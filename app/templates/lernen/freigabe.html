@@ -1,0 +1,22 @@
+{% extends "lernen/rahmen.html" %}
+{% block titel %}Plan prüfen und freigeben{% endblock %}
+{% block zurueck %}<a class="zurueck" href="/lernen/themen">Themen</a>{% endblock %}
+{% block ueberschrift %}Plan prüfen und freigeben{% endblock %}
+{% block seite %}
+{{ m.fehlermeldung(fehler) }}
+<section class="karte"><h2>{{ r.angaben.name }}</h2><p>{{ r.angaben.ziel }}</p>
+<p class="leise">{{ r.plan.stufen | length }} Stufen, {{ r.plan.stufen | map(attribute="lektionen") | map("length") | sum }} Lektionen, {{ r.quellen | length if r.quellen else "keine" }} Quellen. Nimm den Haken weg, wo etwas nicht passt. Ein Sprachmodell hat den Plan geschrieben, es kann sich irren.</p></section>
+<form class="stapel" method="post" action="/lernen/recherche/{{ r.id }}/freigeben">
+{% for s in r.plan.stufen %}{% set si = loop.index0 %}<section class="karte" aria-labelledby="t-s{{ s.nr }}">
+  <div class="kopfzeile"><h2 id="t-s{{ s.nr }}">Stufe {{ s.nr }}: {{ s.name }}</h2>{% if s.wochen %}<span class="leise klein">etwa {{ s.wochen }} {{ "Woche" if s.wochen == 1 else "Wochen" }}</span>{% endif %}</div>
+  <p>{{ s.koennen }}</p>
+  {% for x in s.lektionen %}<label class="wahl"><input type="checkbox" name="lektion" value="{{ si }}.{{ loop.index0 }}" checked><span>{{ x.titel }}<br><span class="leise klein">{{ x.min }} Minuten{% if x.quellen %}, {{ x.quellen | length }} {{ "Quelle" if x.quellen | length == 1 else "Quellen" }}{% endif %}. {{ x.kern }}</span></span></label>{% endfor %}
+  {% if s.projekt %}<p class="abstand"><strong>Praxisprojekt: {{ s.projekt.titel }}</strong><br><span class="leise">{{ s.projekt.auftrag }}</span></p>{% endif %}
+</section>{% endfor %}
+{% if r.quellen %}<section class="karte" aria-labelledby="t-q"><h2 id="t-q">Quellen</h2>
+  {% for q in r.quellen %}<div class="wahl"><input type="checkbox" name="quelle" value="{{ q.id }}" id="{{ q.id }}" checked><span><label for="{{ q.id }}">{{ q.titel }}</label><br><span class="leise klein">{{ [arten[q.art], q.von, q.jahr, sprachen[q.sprache], "zum Kaufen" if q.kosten == "kauf" else q.kosten] | select | join(", ") }}. {{ q.warum }}</span><br><span class="leise klein">{{ q.befund }}{% if q.url.startswith("https://") %}. <a class="tippen" href="{{ q.url }}" target="_blank" rel="noreferrer noopener" aria-label="Ansehen: {{ q.titel }}">Ansehen</a>{% endif %}</span></span></div>{% endfor %}
+</section>{% endif %}
+<div><button class="knopf knopf-haupt" type="submit">Plan übernehmen</button>{{ l.von_selbst("Danach und nach jeder gelernten Lektion") }}</div>
+</form>
+<section class="karte">{{ l.loeschen("/lernen/recherche/" ~ r.id ~ "/verwerfen", "Der Plan und die Quellen sind dann weg.", "Endgültig verwerfen", "Plan verwerfen") }}</section>
+{% endblock %}

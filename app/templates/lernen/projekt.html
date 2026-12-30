@@ -1,0 +1,15 @@
+{% extends "lernen/rahmen.html" %}
+{% block titel %}{{ s.projekt.titel }}{% endblock %}
+{% block zurueck %}<a class="zurueck" href="/lernen/themen/{{ s.thema }}#s-projekt-{{ s.id }}">{{ s.thema_name }}</a>{% endblock %}
+{% block ueberschrift %}{{ s.projekt.titel }}{% endblock %}
+{% block seite %}
+<p class="leise">Praxisprojekt, Stufe {{ s.nr }}: {{ s.name }}</p>
+<section class="karte"><h2>Auftrag</h2><p class="kern">{{ s.projekt.auftrag }}</p></section>
+<form class="karte" method="post"><h2>Fertig, wenn</h2>
+  {% if s.fertig %}<p class="meldung">Abgeschlossen am {{ s.fertig[8:10] | int }}.{{ s.fertig[5:7] | int }}.{{ s.fertig[:4] }}.</p>{% endif %}
+  <fieldset><legend class="nur-sr">Fertig, wenn</legend>{% for p in s.projekt.fertig_wenn %}<label class="wahl"><input type="checkbox" name="haken" value="{{ loop.index0 }}"{% if loop.index0 in s.haken %} checked{% endif %}><span>{{ p }}</span></label>{% endfor %}</fieldset>
+  <div class="formular abstand">{{ l.textfeld("notiz", "Notiz", s.notiz, 5, "Nur für dich. Was ging gut, was machst du beim nächsten Mal anders?", pflicht=false, hoechstens=2000) }}
+  <div class="knopfleiste">{% if s.fertig %}<button class="knopf knopf-haupt" type="submit" name="was" value="speichern">Speichern</button><button class="knopf" type="submit" name="was" value="offen">Wieder öffnen</button>{% else %}<button class="knopf knopf-haupt" type="submit" name="was" value="fertig">Projekt abschließen</button><button class="knopf" type="submit" name="was" value="speichern">Zwischenstand speichern</button>{% endif %}</div>
+  {% if not s.fertig %}<p class="leise klein">Abschließen geht, sobald alle Punkte abgehakt sind.</p>{% endif %}</div>
+</form>
+{% endblock %}

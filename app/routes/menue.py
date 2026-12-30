@@ -47,7 +47,8 @@ UNTERSEITEN = {
     ),
     "lernen": (
         ("Heute", "/lernen", "buch"),
-        ("Neues Thema", "/lernen/themen/neu", "plus"),
+        ("Karten", "/lernen/karten", "tabelle"),
+        ("Themen", "/lernen/themen", "stern"),
         ("Lernen einstellen", "/lernen/einstellungen", "regler"),
     ),
 }
@@ -56,6 +57,7 @@ KNOPF = {
     "haushalt": ("Neue Aufgabe", "/haushalt/neu"),
     "essen": ("Rezept holen", "/essen/holen"),
     "finanzen": ("Ausgabe eintragen", "/finanzen/budget"),
+    "lernen": ("Neues Thema", "/lernen/themen/neu"),
     "dokumente": ("Hochladen", "/dokumente/hochladen"),
 }
 SYMBOLE = {

@@ -17,7 +17,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 
-from app import bilder, lernauftrag, rezeptseite
+from app import bilder, ki, lernauftrag, rezeptseite
 from app import zutaten as zt
 from app.dienste import fremdseite
 from app.dienste.abruf import DienstFehler
@@ -158,16 +158,6 @@ def von_seite(state, roh: str) -> int:
 
 # --- Mit Sprachmodell ----------------------------------------------------------------------------
 
-_MAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-_FON = re.compile(r"(?<![\d/])(?:\+\d{2}|0)[\d /()-]{8,}\d")
-
-
-def ohne_persoenliches(text: str, namen: list[str]) -> str:
-    text = _FON.sub("…", _MAIL.sub("…", text))
-    for name in sorted((n for n in namen if len(n) > 1), key=len, reverse=True):
-        text = re.sub(rf"(?<!\w){re.escape(name)}s?(?!\w)", "…", text, flags=re.IGNORECASE)
-    return text
-
 
 def _fund_lesen(antwort: str) -> Fund | None:
     daten = lernauftrag.antwort_json(antwort)
@@ -207,8 +197,9 @@ def _nachrichten(text: str, foto: tuple[str, bytes] | None) -> list[dict]:
 
 def moeglich(con: sqlite3.Connection, secret_key: str) -> tuple[bool, int]:
     """Ist ein Sprachmodell eingerichtet, und wie viele Anfragen gehen in diesem Monat noch?"""
-    anzahl, grenze = lernauftrag.verbrauch(con)
-    return lernauftrag.zugang(con, secret_key) is not None, max(0, grenze - anzahl)
+    s = ki.stand(con)
+    frei = 0 if s.voll else s.grenze - s.anfragen
+    return ki.zugang(con, secret_key) is not None, frei
 
 
 def _darf(con: sqlite3.Connection, state) -> None:
@@ -217,7 +208,7 @@ def _darf(con: sqlite3.Connection, state) -> None:
         raise EingabeFehler("Es ist kein Sprachmodell verbunden.")
     if not uebrig:
         raise EingabeFehler(
-            "Die Obergrenze an Anfragen für diesen Monat ist erreicht. Von Hand geht es weiter."
+            "Die Obergrenze für diesen Monat ist erreicht. Von Hand geht es weiter."
         )
 
 
@@ -282,9 +273,10 @@ def _fragen(state, x: Import, foto) -> Fund:
     namen = []
     if x.art == "text":  # auf einer öffentlichen Seite steht niemand von uns
         with state.db.lesen() as con:
-            namen = [z["name"] for z in con.execute("SELECT name FROM person")]
+            namen = ki.namen(con)
     try:
-        antwort = lernauftrag.anfrage(state, _nachrichten(ohne_persoenliches(x.text, namen), foto))
+        text = ki.ohne_persoenliches(x.text, namen)
+        antwort = ki.anfrage(state, _nachrichten(text, foto))[0].text
     except DienstFehler as e:
         if foto and e.status in (400, 404, 415, 422):
             raise DienstFehler(

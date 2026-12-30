@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% import "teile/makros.html" as m %}
+{% import "lernen/makros.html" as l with context %}
+{% block titel %}Lernen{% endblock %}
+{% block stil %}<link rel="stylesheet" href="/static/css/haushalt.css"><link rel="stylesheet" href="/static/css/lernen.css">{% endblock %}
+{% block inhalt %}
+{% block zurueck %}{% endblock %}
+<div class="kopfzeile lernkopf"><h1>{% block ueberschrift %}Lernen{% endblock %}</h1>{% block neben %}{% endblock %}</div>
+{% if reiter %}<nav class="reiter unterseiten" aria-label="Lernen"><ul>
+  {% for k, n, ziel in (("heute", "Heute", ""), ("karten", "Karten", "/karten"), ("themen", "Themen", "/themen")) %}<li><a href="/lernen{{ ziel }}"{% if k == reiter %} aria-current="page"{% endif %}>{{ n }}</a></li>
+  {% endfor %}
+</ul></nav>{% endif %}
+{% block seite %}{% endblock %}
+{% endblock %}

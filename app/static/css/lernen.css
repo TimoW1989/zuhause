@@ -27,8 +27,14 @@ h1, .lernkarte h2, .gross { overflow-wrap: anywhere; }
 .antwort > summary::-webkit-details-marker { display: none; }
 .antwort[open] > summary { display: none; }
 .loesung { max-width: var(--lesebreite); padding-top: 1rem; border-top: 1px solid var(--farbe-rahmen); font-size: 1.125rem; white-space: pre-line; overflow-wrap: anywhere; }
-.antwort form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; max-width: 34rem; margin: 1.5rem 0 0.5rem; }
-.antwort form .knopf { min-height: 3.125rem; padding: 0 0.25rem; }
+.antwort form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; max-width: 34rem; margin: 1.5rem 0 0.5rem; }
+.antwort form .knopf { flex-direction: column; gap: 0; min-height: 3.5rem; padding: 0.25rem 0.1rem; font-size: 0.9375rem; }
+.antwort form .klein { font-size: 0.8125rem; font-weight: 400; }
+.loesung strong { color: var(--farbe-ok); }
+.vorderseite { white-space: pre-line; }
+.luecke { padding: 0 0.3em; border-bottom: 2px solid var(--farbe-akzent); }
+.kartenleiste form { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+@media (pointer: coarse) { .nur-tastatur { display: none; } }
 
 .lesetext { display: grid; gap: 0.875rem; max-width: var(--lesebreite); font-size: 1.0625rem; line-height: 1.6; overflow-wrap: anywhere; }
 .lesetext > * { min-width: 0; margin: 0; }
@@ -37,13 +43,93 @@ h1, .lernkarte h2, .gross { overflow-wrap: anywhere; }
 .lesetext pre { overflow-x: auto; padding: 0.875rem 1rem; border-radius: 10px; background: var(--farbe-flaeche-2); line-height: 1.5; }
 .lesetext pre code { padding: 0; background: none; overflow-wrap: normal; }
 
-.bestand { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; max-width: 34rem; margin: 0.75rem 0; }
+.bestand { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: 0.5rem; max-width: 34rem; margin: 0.75rem 0; }
 .bestand div { padding: 0.75rem 0.875rem; border-radius: 10px; background: var(--farbe-flaeche-2); }
 .bestand dt { color: var(--farbe-text-leise); font-size: 0.875rem; }
 .bestand dd { margin: 0; font-size: 1.375rem; font-weight: 600; }
-.marke-wackelt { background: var(--farbe-warnung-leise); color: var(--farbe-warnung); }
 .themen progress { display: block; margin: 0 0 0.35rem; }
 .themen progress + .klein { display: block; margin-bottom: 0.6rem; }
 .wartet { border-left: 4px solid var(--farbe-akzent); }
 .loeschen { max-width: 34rem; }
 @media (max-width: 40rem) { .umbruch form { flex: 1 0 100%; } .umbruch form .knopf { width: 100%; } }
+.wartet-zeile { padding: 0.8rem 1rem; border-left: 4px solid var(--farbe-akzent); background: var(--farbe-flaeche-2); }
+.lernkopf { margin-bottom: 0; }
+.kern { max-width: var(--lesebreite); font-size: 1.0625rem; line-height: 1.55; overflow-wrap: anywhere; }
+.kern + .leise { margin-top: 0.6rem; }
+.kern-oben { margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--farbe-rahmen); font-weight: 500; }
+.koennen { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
+.koennen .symbol, .geprueft .symbol { flex: none; width: 1.1rem; height: 1.1rem; color: var(--farbe-ok); }
+
+/* Filter über Listen */
+.filter { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
+.filter .feld { flex: 1 1 8rem; max-width: 16rem; }
+.filter .knopf { min-height: 3rem; }
+
+/* Quellen */
+.punkte > li.quelle { align-items: start; padding: 0.6rem 0; }
+.quelle .text { display: grid; gap: 0.25rem; }
+.punkte .quelle .text > a:first-child { color: var(--farbe-akzent); }
+.punkte .quelle .text > a:first-child + .klein { margin: -0.5rem 0 0; }
+.geprueft { display: flex; align-items: center; gap: 0.4rem; }
+
+/* Lernkarte: ein Weg, der sich schlängelt. Die Spur links hat eine feste Breite. */
+.lernkarte-raster { display: grid; gap: 1.5rem; }
+.pfad { margin: 0.75rem 0 0; padding: 0; list-style: none; }
+.pfad li { position: relative; scroll-margin: 6rem; }
+.pfad a { position: relative; display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); align-items: center; gap: 0.75rem; min-height: 4.25rem; padding: 0.35rem 0.5rem 0.35rem 0; border-radius: 12px; color: inherit; text-decoration: none; }
+.pfad a:hover, .pfad .gewaehlt a { background: var(--farbe-flaeche-2); }
+.pfad .name { min-width: 0; overflow-wrap: anywhere; }
+.pfad .name > span:first-child { display: block; font-weight: 500; }
+.pfad .dort { display: inline-block; margin-top: 0.25rem; }
+.spur { display: block; padding-left: 0.25rem; }
+.pfad li:nth-child(4n + 2) .spur, .pfad li:nth-child(4n) .spur { padding-left: 1.75rem; }
+.pfad li:nth-child(4n + 3) .spur { padding-left: 3.25rem; }
+/* Verbindung zur nächsten Station: schräg nach rechts oder links */
+.pfad li:not(:last-child)::after { content: ""; position: absolute; z-index: 1; top: calc(50% + 1.15rem); left: 1.625rem; width: 1.5rem; height: calc(100% - 2.3rem); background: linear-gradient(to top right, transparent calc(50% - 1.5px), var(--farbe-balken-luecke) calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)); pointer-events: none; }
+.pfad li:nth-child(4n + 2):not(:last-child)::after { left: 3.125rem; }
+.pfad li:nth-child(4n + 3):not(:last-child)::after { left: 3.125rem; transform: scaleX(-1); }
+.pfad li:nth-child(4n):not(:last-child)::after { transform: scaleX(-1); }
+.knoten { display: block; width: 2.75rem; height: 2.75rem; }
+.knoten .flaeche { fill: var(--farbe-flaeche); stroke: var(--farbe-eingabe-rahmen); stroke-width: 2.5; }
+.knoten .strich { fill: none; stroke: currentcolor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.k-sitzt, .k-gelesen, .k-fertig, .k-bestanden { color: var(--farbe-ok); }
+.k-sitzt .flaeche, .k-gelesen .flaeche, .k-fertig .flaeche, .k-bestanden .flaeche { fill: var(--farbe-ok-leise); stroke: var(--farbe-ok); }
+.k-wackelt { color: var(--farbe-warnung); }
+.k-wackelt .flaeche { fill: var(--farbe-warnung-leise); stroke: var(--farbe-warnung); }
+.k-uebersprungen { color: var(--farbe-text-leise); }
+.k-uebersprungen .flaeche { stroke-dasharray: 4 3; }
+.k-dran .flaeche { fill: var(--farbe-akzent-leise); stroke: var(--farbe-akzent); stroke-width: 4; }
+.k-dran .punkt { fill: var(--farbe-akzent); }
+.zeichenerklaerung ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.25rem 1rem; margin: 0; padding: 0; list-style: none; }
+.zeichenerklaerung li { display: flex; align-items: center; gap: 0.6rem; }
+.station .schliessen { float: right; margin: -0.6rem 0 0 0.75rem; }
+@media (min-width: 1024px) {
+  .lernkarte-raster:has(.station) { grid-template-columns: minmax(0, 1fr) 22rem; align-items: start; }
+  .station { position: sticky; top: 6rem; }
+}
+@media (max-width: 1023px) {
+  .station-vorschlag { display: none; }
+  .station-blatt { position: fixed; z-index: 9; inset: auto 0 0; max-width: 40rem; max-height: 60dvh; margin: 0 auto; overflow-y: auto; padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; box-shadow: 0 0 0 1px var(--farbe-rahmen), 0 -6px 24px rgb(10 20 32 / 0.25); }
+}
+.umbruch-karte { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; }
+.umbruch-karte p { flex: 1 1 16rem; }
+
+/* Lektion, Einstufung, Prüfung */
+.antworten { display: grid; gap: 0.6rem; max-width: 40rem; margin: 1.25rem 0 0; padding: 0; list-style: none; }
+.antworten .knopf { width: 100%; justify-content: start; padding: 0.7rem 1rem; font-weight: 500; text-align: left; overflow-wrap: anywhere; }
+.rueckmeldung-gut { border-left: 4px solid var(--farbe-ok); }
+.rueckmeldung-offen { border-left: 4px solid var(--farbe-warnung); }
+.zweierwahl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
+.tutorantwort { margin: 0.75rem 0 1.25rem; padding-left: 0.875rem; border-left: 3px solid var(--farbe-rahmen); overflow-wrap: anywhere; }
+.tutorantwort > .lesetext { margin-top: 0.4rem; }
+.auftrag + .auftrag { margin-top: 1rem; }
+.auftrag h3 { margin-bottom: 0.4rem; font-size: 1rem; font-weight: 600; }
+.wortlaut { max-height: 22rem; overflow-y: auto; padding: 0.875rem 1rem; border-radius: 10px; background: var(--farbe-flaeche-2); font-size: 0.9375rem; white-space: pre-line; overflow-wrap: anywhere; }
+.phasen { display: grid; gap: 0.5rem; margin: 0.75rem 0; padding-left: 1.3em; }
+
+/* Was ansteht */
+.voraus { display: grid; gap: 0.5rem; margin: 0.5rem 0 0.75rem; padding: 0; list-style: none; }
+.voraus li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) 2.5rem; align-items: center; gap: 0.75rem; }
+.voraus .zahl { font-weight: 600; text-align: right; }
+.knopf + .klein, .tutor .knopfleiste + .klein, .an-die-ki + .klein, .karte form + .klein { margin-top: 0.75rem; }
+.karte > .loeschen:first-child { margin-top: 0; padding-top: 0; border-top: 0; }

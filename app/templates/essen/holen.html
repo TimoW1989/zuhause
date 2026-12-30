@@ -29,6 +29,6 @@
   </form></section>
 </div>
 <p class="leise klein">Text und Foto brauchen je eine Anfrage, in diesem Monat {{ "ist noch eine" if uebrig == 1 else "sind noch " ~ uebrig }} frei. Links gehen meist ohne.</p>
-{% elif modell %}<p class="meldung meldung-warnung">Die Obergrenze an Anfragen für diesen Monat ist erreicht. Per Link und von Hand geht es weiter, Text und Fotos wieder im nächsten Monat.</p>
+{% elif modell %}<p class="meldung meldung-warnung">Die Obergrenze für diesen Monat ist erreicht. Per Link und von Hand geht es weiter, Text und Fotos wieder im nächsten Monat.</p>
 {% else %}<p class="leise">Mit einem Sprachmodell liest das Dashboard Rezepte auch aus Text und vom Foto.{% if person.verwalter %} <a href="/einstellungen/verbindungen">Verbinden</a>{% endif %}</p>{% endif %}
 {% endblock %}

@@ -1,0 +1,17 @@
+{% extends "lernen/rahmen.html" %}
+{% block titel %}{{ r.angaben.name }}{% endblock %}
+{% block zurueck %}<a class="zurueck" href="/lernen/themen">Themen</a>{% endblock %}
+{% block ueberschrift %}{{ r.angaben.name }}{% endblock %}
+{% block seite %}
+{{ m.fehlermeldung(fehler) }}
+{% if r.laeuft %}{% include "teile/lernrecherche.html" %}
+<form method="post" action="/lernen/recherche/{{ r.id }}/abbrechen"><button class="knopf" type="submit">Abbrechen</button></form>
+<p class="leise klein">Was schon beim Anbieter läuft, kostet auch nach dem Abbrechen. Kommt das Ergebnis noch an, bleibt es hier liegen.</p>
+{% else %}<section class="karte" aria-labelledby="t-halt"><h2 id="t-halt">Noch nicht fertig</h2>
+  <p>{{ r.meldung }}</p>
+  <p class="leise">{% if r.phase == "sammeln" %}Es gibt noch keine Quellen.{% elif r.phase == "pruefen" %}Die gefundenen Quellen sind gesichert. Weiter geht es mit dem Prüfen, das kostet nichts, danach folgt der Plan.{% elif r.quellen %}{{ r.quellen | length }} geprüfte {{ "Quelle ist" if r.quellen | length == 1 else "Quellen sind" }} gesichert. Es fehlt nur noch der Plan.{% else %}Es fehlt der Plan.{% endif %}{% if modell %} Weitermachen kostet {{ l.betrag(kosten) if kosten is not none else "etwas, den Preis nennt der Anbieter nicht" }}.{% else %} Weiter geht es, sobald ein Sprachmodell verbunden ist.{% endif %}</p>
+  {% if modell %}<form class="knopfleiste abstand" method="post" action="/lernen/recherche/{{ r.id }}/weiter"><button class="knopf knopf-haupt" type="submit">Weitermachen</button>{% if r.phase != "sammeln" and r.quellen != [] %}<button class="knopf" type="submit" name="wie" value="suchen">Neu suchen</button>{% endif %}{% if r.quellen != [] %}<button class="knopf" type="submit" name="wie" value="ohne">Plan ohne Quellen</button>{% endif %}</form>{% endif %}
+  {{ l.monat() }}
+</section>
+<section class="karte">{{ l.loeschen("/lernen/recherche/" ~ r.id ~ "/verwerfen", "Auch das schon Gefundene ist dann weg.", "Verwerfen", "Doch nicht") }}</section>{% endif %}
+{% endblock %}

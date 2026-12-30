@@ -1,0 +1,13 @@
+{% extends "lernen/rahmen.html" %}
+{% block titel %}Einstufung{% endblock %}
+{% block zurueck %}<a class="zurueck" href="/lernen/themen/{{ t.id }}">{{ t.name }}</a>{% endblock %}
+{% block ueberschrift %}Einstufung{% endblock %}
+{% block seite %}
+{% set nr = antworten | length %}
+{% if nr %}{% set f, a = fragen[nr - 1], antworten[nr - 1] %}<section class="karte {{ 'rueckmeldung-gut' if a == f.richtig else 'rueckmeldung-offen' }}" role="status"><p><strong>{{ "Richtig." if a == f.richtig else "Nicht ganz." if a is not none else "Kein Problem." }}</strong> {% if a != f.richtig %}Richtig ist: {{ f.antworten[f.richtig] }} {% endif %}</p>{% if f.warum %}<p>{{ f.warum }}</p>{% endif %}</section>{% endif %}
+{% if nr < fragen | length %}{% set f = fragen[nr] %}<section class="karte lernkarte" aria-labelledby="t-frage"><p class="leise klein">Frage {{ nr + 1 }} von {{ fragen | length }}</p><h2 id="t-frage">{{ f.frage }}</h2>
+  <ul class="antworten">{% for a in f.antworten %}<li><a class="knopf" href="?a={{ bisher }}{{ loop.index0 }}">{{ a }}</a></li>{% endfor %}<li><a class="knopf leise" href="?a={{ bisher }}x">Weiß ich nicht</a></li></ul></section>
+{% else %}<form class="karte" method="post"><h2>Vorschlag: Stufe {{ vorschlag }}</h2><p class="leise">Hier war die erste Lücke, oder es ist die oberste Stufe. Du entscheidest. Frühere Stufen gelten als übersprungen und bleiben offen für dich.</p>
+  <fieldset class="abstand"><legend>Wo steigst du ein?</legend>{% for s in stufen %}<label class="wahl"><input type="radio" name="ab" value="{{ s.nr }}"{% if s.nr == vorschlag %} checked{% endif %}><span>Stufe {{ s.nr }}: {{ s.name }}<br><span class="leise klein">{{ s.koennen }}</span></span></label>{% endfor %}</fieldset>
+  <div class="knopfleiste abstand"><button class="knopf knopf-haupt" type="submit">Hier einsteigen</button><a class="knopf" href="?a=">Noch einmal</a></div>{{ l.von_selbst("Danach") }}</form>{% endif %}
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "lernen/rahmen.html" %}
+{% block titel %}Quellen{% endblock %}
+{% block zurueck %}<a class="zurueck" href="/lernen/themen">Themen</a>{% endblock %}
+{% block ueberschrift %}{{ t.name }}{% endblock %}
+{% block seite %}
+{{ l.themenkopf(t, blatt) }}
+{% set hier = "/lernen/themen/" ~ t.id ~ "/quellen?art=" ~ art ~ "&sprache=" ~ sprache %}
+{% if gesamt or raus %}<form class="filter" method="get"><div class="feld"><label for="art">Art</label><select id="art" name="art"><option value="">alle</option>{% for k, n in arten.items() %}<option value="{{ k }}"{% if k == art %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div><div class="feld"><label for="sprache">Sprache</label><select id="sprache" name="sprache"><option value="">alle</option>{% for k, n in sprachen.items() %}<option value="{{ k }}"{% if k == sprache %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div><button class="knopf" type="submit">Filtern</button></form>
+<section class="karte" aria-labelledby="t-q"><h2 id="t-q">{{ gezeigt | length }} von {{ gesamt }} Quellen</h2>
+  <p class="leise klein">„Zuhause“ hat geprüft, dass es jede Quelle gibt. Ob sie gut ist, siehst du selbst am besten.</p>
+  <ul class="punkte">{% for q in gezeigt %}{{ l.quelle(q, t.id, true, hier) }}{% else %}<li class="leise">Dazu passt keine.</li>{% endfor %}</ul></section>
+{% if raus %}<section class="karte" aria-labelledby="t-raus"><h2 id="t-raus">Aussortiert</h2><p class="leise klein">Sie stehen in keiner Lektion mehr, neue Texte stützen sich nicht darauf.</p><ul class="punkte">{% for q in raus %}{{ l.quelle(q, t.id, true, hier) }}{% endfor %}</ul></section>{% endif %}
+{% else %}<section class="karte"><h2>Keine Quellen</h2><p class="leise">Dieses Thema hat keinen recherchierten Plan. Eigene Links legst du als Lektion an.</p></section>{% endif %}
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "lernen/rahmen.html" %}
+{% block titel %}Themen{% endblock %}
+{% block ueberschrift %}Lernen<span class="unterseite">: Themen</span>{% endblock %}
+{% block neben %}<a class="knopf knopf-haupt" href="/lernen/themen/neu">{{ symbol("plus") }}Neues Thema</a>{% endblock %}
+{% block seite %}
+{% if recherchen %}<section class="karte" aria-labelledby="t-recherche"><h2 id="t-recherche">Neue Lernpläne</h2><ul class="punkte">{{ l.recherchen(recherchen) }}</ul></section>{% endif %}
+<section class="karte" aria-labelledby="t-themen"><h2 id="t-themen">Deine Themen</h2>
+  {% if wege %}<ul class="punkte themen">{% for w in wege %}<li><span class="text"><a href="/lernen/themen/{{ w.thema.id }}">{{ w.thema.name }}</a>{% if w.lektionen %}<progress max="{{ w.lektionen | length }}" value="{{ w.gelernt }}" aria-label="Fortschritt {{ w.thema.name }}"></progress>{% endif %}<span class="leise klein">{% if w.lektionen %}{{ w.gelernt }} von {{ w.lektionen | length }} Lektionen{% else %}Noch keine Lektionen{% endif %}. {% if mit[w.thema.id] %}Du lernst zusammen mit {{ mit[w.thema.id] | map(attribute="name") | join(" und ") }}.{% elif w.thema.gemeinsam %}Geteilt, noch lernt niemand mit.{% else %}Nur für dich.{% endif %}</span></span>{% if auftraege.get(w.thema.id) %}<span class="marke">{{ "schreibt" if auftraege[w.thema.id].laeuft else "unterbrochen" }}</span>{% endif %}{% if w.thema.pause %}<span class="marke">pausiert</span>{% endif %}</li>{% endfor %}</ul>
+  {% else %}<p class="leise">Noch keins. Leg eins an oder nimm einen fertigen Startplan.</p>{% endif %}
+</section>
+{% if angebote %}<section class="karte" aria-labelledby="t-mit"><h2 id="t-mit">Gemeinsam lernen</h2><p class="leise">Ihr teilt Plan, Lektionen und Quellen. Lernstand und Notizen bleiben bei jedem selbst.</p><ul class="punkte">{{ l.angebote(angebote) }}</ul></section>{% endif %}
+{% endblock %}

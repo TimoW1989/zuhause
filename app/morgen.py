@@ -47,7 +47,7 @@ def _fristen(con, heute: date, aktive: list[str]) -> list[str]:
 
 def _lernen(con, pid: int, heute: date) -> str:
     h = lernen.heute(con, pid, heute)
-    if h.schritt not in ("frage", "karte", "lektion"):
+    if not h.zu_tun:
         return ""
     return f"Lernen: etwa {h.minuten} {'Minute' if h.minuten == 1 else 'Minuten'}"
 

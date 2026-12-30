@@ -1,27 +1,61 @@
-{% extends "base.html" %}
-{% import "lernen/makros.html" as l with context %}
+{% extends "lernen/rahmen.html" %}
 {% block titel %}{{ x.titel }}{% endblock %}
-{% block stil %}<link rel="stylesheet" href="/static/css/lernen.css">{% endblock %}
-{% block inhalt %}
-<div><a class="tippen" href="/lernen/themen/{{ x.thema }}">{{ x.thema_name }}</a>
-<h1>{{ x.titel }}</h1>
-<p class="leise">{{ x.etappe }}{% if x.inhalt %}, etwa {{ minuten }} Minuten{% endif %}</p></div>
-{% if fertig %}
-<article class="karte">
+{% block zurueck %}<a class="zurueck" href="/lernen/themen/{{ x.thema }}{% if x.stufe_nr %}#s-lektion-{{ x.id }}{% endif %}">{{ x.thema_name }}</a>{% endblock %}
+{% block ueberschrift %}{{ x.titel }}{% endblock %}
+{% block seite %}
+<p class="leise">{% if x.stufe_nr %}Stufe {{ x.stufe_nr }}: {{ x.stufe_name }}{% else %}{{ x.etappe }}{% endif %}, etwa {{ minuten }} Minuten</p>
+{% if lesbar %}<nav class="reiter schrittleiste" aria-label="Schritte"><ul>{% for k, n in schritte %}<li><a href="?schritt={{ k }}"{% if k == schritt %} aria-current="step"{% endif %}>{{ n }}</a></li>{% endfor %}</ul></nav>{% endif %}
+{% set pfad_zurueck = "/lernen/lektion/" ~ x.id %}
+{% if auftrag and auftrag.art == "lektion" and auftrag.lektion == x.id %}{% include "teile/lernauftrag.html" %}{% endif %}
+
+{% if schritt == "lesen" %}
+{% if lesbar %}<article class="karte">
+  {% if x.kern %}<p class="kern{{ ' kern-oben' if x.inhalt }}">{{ x.kern }}</p>{% endif %}
   {% if x.inhalt %}<div class="lesetext">{{ text }}</div>{% endif %}
   {% if x.link %}<p class="{{ 'abstand' if x.inhalt }}"><a class="tippen adresse" href="{{ x.link }}" target="_blank" rel="noreferrer noopener">{{ x.link }}</a><br><span class="leise klein">öffnet in einem neuen Fenster</span></p>{% endif %}
   {% if x.modell %}<p class="leise klein abstand">Von einem Sprachmodell geschrieben. Es kann sich irren, prüfe Wichtiges nach.</p>{% endif %}
-</article>
-{% if x.gelernt %}<p><a class="knopf knopf-haupt breit" href="/lernen">Zurück zu heute</a></p>
-{% else %}<form method="post" action="/lernen/lektion/{{ x.id }}/gelesen"><button class="knopf knopf-haupt breit" type="submit">Gelesen, weiter</button></form>{% endif %}
-<div class="knopfleiste"><a class="knopf" href="/lernen/themen/{{ x.thema }}/karte?lektion={{ x.id }}">{{ symbol("plus") }}{{ "Karte" if x.gelernt else "Frage" }} dazu</a><a class="knopf" href="/lernen/lektion/{{ x.id }}/bearbeiten">Bearbeiten</a></div>
-{% else %}
-{% if dran and auftrag and auftrag.art == "lektion" %}{% with pfad_zurueck = "/lernen/lektion/" ~ x.id %}{% include "teile/lernauftrag.html" %}{% endwith %}{% endif %}
-<section class="karte">
-  <h2>Noch nicht geschrieben</h2>
-  <p class="leise">{{ "Diese Lektion ist als Nächstes dran." if dran else "Geschrieben wird sie, sobald sie als Nächstes dran ist." }}</p>
-  <div class="knopfleiste abstand">{% if dran and modell and not auftrag %}<form method="post" action="/lernen/themen/{{ x.thema }}/erzeugen"><input type="hidden" name="art" value="lektion"><input type="hidden" name="zurueck" value="/lernen/lektion/{{ x.id }}"><button class="knopf knopf-haupt" type="submit">Schreiben lassen</button></form>{% endif %}<a class="knopf" href="/lernen/lektion/{{ x.id }}/bearbeiten">Selbst schreiben</a></div>
-  {{ l.loeschen("/lernen/lektion/" ~ x.id ~ "/entfernen", "Kennst du das schon? Dann fällt die Lektion aus dem Plan.", "Lektion streichen", "Streichen") }}
+</article>{% endif %}
+{% if not geschrieben and not (auftrag and auftrag.lektion == x.id) %}<section class="karte"><h2>{{ "Ausführlicher" if x.kern else "Noch nicht geschrieben" }}</h2>
+  <p class="leise">{% if x.kern %}Bisher steht hier nur der Kern. Mit den Quellen unten kommst du auch so ans Ziel.{% else %}Diese Lektion ist geplant, der Text fehlt.{% endif %}</p>
+  <div class="knopfleiste abstand">{% if modell %}<form method="post" action="/lernen/themen/{{ x.thema }}/erzeugen"><input type="hidden" name="art" value="lektion"><input type="hidden" name="lektion" value="{{ x.id }}"><input type="hidden" name="zurueck" value="{{ pfad_zurueck }}"><button class="knopf" type="submit">Schreiben lassen, {{ l.betrag(kosten.lektion) }}</button></form>{% endif %}<a class="knopf" href="/lernen/lektion/{{ x.id }}/bearbeiten">Selbst schreiben</a></div>
+  {% if modell %}{{ l.an_die_ki([("", schreiben)]) }}{{ l.monat() }}{% endif %}
+  {% if not lesbar %}{{ l.loeschen("/lernen/lektion/" ~ x.id ~ "/entfernen", "Kennst du das schon? Dann fällt die Lektion aus dem Plan.", "Lektion streichen", "Streichen") }}{% endif %}
+</section>{% endif %}
+{% if lesbar %}<p><a class="knopf knopf-haupt breit" href="?schritt={{ danach }}">Gelesen, weiter</a></p>{% endif %}
+
+{% elif schritt == "ueben" %}
+<form class="karte" method="post" action="/lernen/lektion/{{ x.id }}/uebung"><h2>Ausprobieren</h2>
+  <div class="lesetext">{{ uebung }}</div>
+  <div class="formular abstand">{{ l.textfeld("notiz", "Was ist herausgekommen? (freiwillig)", x.notiz, 4, "Nur für dich, geht an niemanden.", pflicht=false, hoechstens=2000) }}
+  <div><button class="knopf knopf-haupt" type="submit">Weiter</button></div></div>
+</form>
+
+{% elif schritt == "karten" %}
+<section class="karte" aria-labelledby="t-karten"><h2 id="t-karten">Karten zur Lektion</h2>
+  <p class="leise">{{ "Sie sind im Stapel." if x.gelernt else "Sie kommen in deinen Stapel, sobald du die Lektion abschließt. Ändere oder streiche, was nicht passt." }}</p>
+  <ul class="punkte">{% for k in karten %}<li><span class="text"><a href="/lernen/karte/{{ k.id }}">{{ k.frage }}</a><span class="leise klein">{{ k.antwort }}</span></span></li>{% else %}<li class="leise">Noch keine.</li>{% endfor %}</ul>
+  <div class="knopfleiste abstand"><a class="knopf" href="/lernen/themen/{{ x.thema }}/karte?lektion={{ x.id }}">{{ symbol("plus") }}Eigene Karte</a></div>
 </section>
-{% endif %}
+<p><a class="knopf knopf-haupt breit" href="?schritt=fertig">Weiter</a></p>
+
+{% else %}
+<form class="karte" method="post" action="/lernen/lektion/{{ x.id }}/fertig"><h2>Wie sitzt es?</h2>
+  <p class="leise">{% if x.urteil %}Zuletzt: {{ urteile[x.urteil] }}. {% endif %}Was wackelt, kommt morgen noch einmal unter „Heute“.</p>
+  <div class="knopfleiste abstand">{% for k, n in urteile.items() %}<button class="knopf{{ ' knopf-haupt' if loop.first }}" type="submit" name="urteil" value="{{ k }}">{{ n }}</button>{% endfor %}</div>
+  {% if not x.gelernt %}{{ l.von_selbst("Danach") }}{% endif %}
+</form>{% endif %}
+
+{% if quellen and schritt == "lesen" %}<section class="karte" aria-labelledby="t-quellen"><h2 id="t-quellen">Quellen zu dieser Lektion</h2><ul class="punkte">{% for q in quellen %}{{ l.quelle(q, x.thema, true, pfad_zurueck) }}{% endfor %}</ul></section>{% endif %}
+
+{% if modell and geschrieben and schritt in ("lesen", "ueben") %}<section class="karte tutor" id="tutor" aria-labelledby="t-tutor"><h2 id="t-tutor">Tutor</h2>
+  {% set laeuft = antworten | selectattr("laeuft") | list %}
+  {% if laeuft %}{% with ziel = "/teile/lernen/tutor/" ~ x.id %}{% include "teile/lerntutor.html" %}{% endwith %}{% endif %}
+  {% for a in antworten if not a.laeuft %}{% if loop.index == 2 %}<details><summary>Frühere Antworten</summary>{% endif %}<div class="tutorantwort"><p class="leise klein">{{ {"einfach": "Einfacher erklärt", "beispiel": "Ein Beispiel", "frage": "Deine Frage", "eigen": "In deinen Worten"}[a.art] }}{% if a.frage %}: {{ a.frage }}{% endif %}</p>{% if a.fehler %}<p class="meldung meldung-warnung">{{ a.fehler }}</p>{% else %}<div class="lesetext">{{ a.text }}</div>{% endif %}</div>{% if loop.last and loop.index > 1 %}</details>{% endif %}{% endfor %}
+  {% if not laeuft %}<form class="knopfleiste" method="post" action="/lernen/lektion/{{ x.id }}/tutor"><button class="knopf" type="submit" name="art" value="einfach">Einfacher erklären</button><button class="knopf" type="submit" name="art" value="beispiel">Beispiel zeigen</button></form>
+  <form class="formular abstand" method="post" action="/lernen/lektion/{{ x.id }}/tutor"><div class="feld"><label for="text">Deine Frage oder die Lektion in eigenen Worten</label><textarea id="text" name="text" rows="3" maxlength="{{ frage_max }}" required></textarea></div>
+    <div class="knopfleiste"><button class="knopf" type="submit" name="art" value="frage">Frage stellen</button><button class="knopf" type="submit" name="art" value="eigen">Rückmeldung holen</button></div></form>
+  <p class="leise klein">Je Antwort {{ l.betrag(kosten.tutor) }}. An die KI gehen der Text der Lektion und was du hier schreibst, Namen werden vorher geschwärzt.</p>
+  {{ l.an_die_ki([("", tutor)]) }}{% endif %}
+</section>{% endif %}
+<div class="knopfleiste"><a class="knopf" href="/lernen/lektion/{{ x.id }}/bearbeiten">Lektion bearbeiten</a></div>
 {% endblock %}

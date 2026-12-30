@@ -1,0 +1,6 @@
+<section class="karte wartet" role="status" hx-get="/teile/lernen/recherche/{{ r.id }}" hx-trigger="every 3s" hx-swap="outerHTML">
+  <h2>Der Lernplan entsteht gerade</h2>
+  <ol class="phasen">{% set phasen = (("sammeln", "Quellen suchen"), ("pruefen", "Quellen prüfen"), ("planen", "Lernplan schreiben")) if r.sammlung or r.phase != "planen" else (("planen", "Lernplan schreiben"),) %}{% set ns = namespace(vorbei=true) %}{% for k, n in phasen %}{% if k == r.phase %}{% set ns.vorbei = false %}<li aria-current="step">{{ n }} <span class="marke">läuft</span></li>{% elif ns.vorbei %}<li>{{ n }} <span class="marke marke-gut">fertig</span></li>{% else %}<li class="leise">{{ n }}</li>{% endif %}{% endfor %}</ol>
+  {% if r.quellen %}<p>{{ r.quellen | length }} Quellen sind bestätigt.</p>{% endif %}
+  <p class="leise">Das dauert einige Minuten. Du kannst die Seite verlassen, es läuft weiter und steht danach auf der Startseite.</p>
+</section>

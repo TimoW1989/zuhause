@@ -1,0 +1,19 @@
+{% extends "lernen/rahmen.html" %}
+{% block titel %}Alle Karten{% endblock %}
+{% block zurueck %}{% if t %}<a class="zurueck" href="/lernen/themen">Themen</a>{% else %}<a class="zurueck" href="/lernen/karten">Karten</a>{% endif %}{% endblock %}
+{% block ueberschrift %}{{ t.name if t else "Alle Karten" }}{% endblock %}
+{% block seite %}
+{% if t %}{{ l.themenkopf(t, blatt) }}{% endif %}
+<section class="karte" aria-labelledby="t-stand"><h2 id="t-stand">Dein Stapel</h2>{{ l.bestand(bestand) }}
+  <p class="leise klein">Eine Karte sitzt, wenn du sie voraussichtlich auch nach zwei Wochen noch weißt. Sie wackelt, wenn du sie zuletzt nicht gewusst hast.</p>
+  {% if t %}<p class="abstand"><a class="knopf" href="/lernen/themen/{{ t.id }}/karte">{{ symbol("plus") }}Eigene Karte</a></p>{% endif %}</section>
+{% if not t and bestand.values() | sum %}{{ l.ueberblick(ueberblick, heute, behalten) }}{% endif %}
+{% if bestand.values() | sum %}<form class="filter" method="get">{% if t %}<input type="hidden" name="thema" value="{{ t.id }}">{% endif %}<div class="feld"><label for="q">Suchen</label><input id="q" name="q" type="search" value="{{ q }}" autocomplete="off"></div><div class="feld"><label for="stand">Stand</label><select id="stand" name="stand"><option value="">alle</option>{% for k, n in staende.items() %}<option value="{{ k }}"{% if k == stand %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div><button class="knopf" type="submit">Filtern</button></form>
+<section class="karte" aria-labelledby="t-liste"><h2 id="t-liste">{{ gefunden }} {{ "Karte" if gefunden == 1 else "Karten" }}</h2>
+  <ul class="punkte">{% for z, st, vorn in liste %}<li><span class="text"><a href="/lernen/karte/{{ z.karte }}">{{ vorn }}</a><span class="leise klein">{{ z.thema_name ~ ", " if not t }}{% if st == "ausgesetzt" %}kommt nicht mehr{% elif z.faellig %}{% set wann = [z.faellig, z.ruht_bis] | max %}{{ "heute" if wann <= heute.isoformat() else wann[8:10] | int ~ "." ~ wann[5:7] | int ~ "." ~ wann[:4] }}{% else %}noch nie gefragt{% endif %}{{ ", andersherum" if z.teil < 0 }}{{ ", markiert" if z.markiert }}</span></span><span class="marke{{ ' marke-gut' if st == 'sitzt' else ' marke-knapp' if st == 'wackelt' }}">{{ staende[st] }}</span></li>{% else %}<li class="leise">Dazu passt keine.</li>{% endfor %}</ul>
+  {% if gefunden > liste | length %}<p class="leise klein">Gezeigt sind die ersten {{ liste | length }}. Such genauer, um den Rest zu finden.</p>{% endif %}</section>{% endif %}
+{% if t %}<section class="karte" aria-labelledby="t-anki"><h2 id="t-anki">Austausch mit Anki</h2>
+  <p class="leise">Textdatei mit Tabulator. In Anki: Datei, Importieren, beziehungsweise Exportieren als „Notizen als reiner Text“. Bilder, Töne und der Lernstand gehen nicht mit.</p>
+  {% if sorten %}<div class="knopfleiste abstand">{% for k, n, anzahl in sorten %}<a class="knopf" href="/lernen/themen/{{ t.id }}/export/{{ k }}" download>{{ n }} speichern ({{ anzahl }})</a>{% endfor %}</div>{% endif %}
+  <form class="formular abstand" method="post" action="/lernen/themen/{{ t.id }}/import" enctype="multipart/form-data"><div class="feld"><label for="datei">Karten aus einer Textdatei holen</label><input id="datei" name="datei" type="file" accept=".txt,.tsv,.csv,text/plain" required></div><div><button class="knopf" type="submit">Importieren</button></div></form></section>{% endif %}
+{% endblock %}

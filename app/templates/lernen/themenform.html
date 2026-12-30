@@ -1,25 +1,27 @@
-{% extends "base.html" %}
-{% import "teile/makros.html" as m %}
-{% import "lernen/makros.html" as l with context %}
+{% extends "lernen/rahmen.html" %}
 {% block titel %}{{ "Thema bearbeiten" if thema else "Neues Thema" }}{% endblock %}
-{% block stil %}<link rel="stylesheet" href="/static/css/lernen.css">{% endblock %}
-{% block inhalt %}
-<div>{% if thema %}<a class="tippen" href="/lernen/themen/{{ thema.id }}">{{ thema.name }}</a>{% else %}<a class="tippen" href="/lernen">Lernen</a>{% endif %}
-<h1>{{ "Thema bearbeiten" if thema else "Neues Thema" }}</h1></div>
-{% if plaene %}<section class="karte" aria-labelledby="t-fertig"><h2 id="t-fertig">Fertige Startpläne</h2><ul class="punkte">{{ l.plaene(plaene) }}</ul></section>{% endif %}
+{% block zurueck %}{% if thema %}<a class="zurueck" href="/lernen/themen/{{ thema.id }}">{{ thema.name }}</a>{% else %}<a class="zurueck" href="/lernen/themen">Themen</a>{% endif %}{% endblock %}
+{% block ueberschrift %}{{ "Thema bearbeiten" if thema else "Neues Thema" }}{% endblock %}
+{% block seite %}
 <form class="karte" method="post" action="{{ '/lernen/themen/' ~ thema.id ~ '/bearbeiten' if thema else '/lernen/themen' }}">
-  {% if not thema %}<h2>Eigenes Thema</h2>{% endif %}
   <div class="formular">
   {{ m.fehlermeldung(fehler) }}
   {{ m.feld("name", "Thema", werte.name, hilfe="Je enger, desto besser, zum Beispiel „Brot mit Sauerteig“.") }}
   {{ m.feld("ziel", "Was willst du danach können?", werte.ziel, hilfe="Ein Satz genügt.") }}
-  <div class="feld"><label for="vorwissen">Was kannst du schon?</label>
-    <select id="vorwissen" name="vorwissen">{% for k, n in vorwissen.items() %}<option value="{{ k }}"{% if k == werte.vorwissen %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
-  {% if thema %}<label class="wahl"><input type="checkbox" name="pause" value="1"{% if werte.pause %} checked{% endif %}><span>Pausieren<br><span class="leise klein">Keine Lektionen und keine Wiederholungen aus diesem Thema.</span></span></label>
-  {% elif modell %}<label class="wahl"><input type="checkbox" name="erzeugen" value="1"{% if werte.erzeugen %} checked{% endif %}><span>Lernplan vom Sprachmodell schreiben lassen<br><span class="leise klein">Übermittelt werden nur Thema, Ziel, Vorwissen und später die Titel der Lektionen. Schreib hier nichts Persönliches hinein.</span></span></label>
-  {% else %}<p class="leise">Lektionen und Karten legst du danach selbst an. {% if person.verwalter %}Mit einem <a href="/einstellungen/verbindungen">Sprachmodell</a> entsteht der Lernplan von allein.{% else %}Mit einem Sprachmodell entsteht der Lernplan von allein. Verbinden kann es, wer „Zuhause“ verwaltet.{% endif %}</p>{% endif %}
-  <div><button class="knopf knopf-haupt" type="submit">{{ "Speichern" if thema else "Thema anlegen" }}</button></div>
+  {{ l.auswahl("vorwissen", "Was kannst du schon?", vorwissen.items(), werte.vorwissen) }}
+  <div class="feld"><label for="stunden">Zeit pro Woche</label><select id="stunden" name="stunden">{% for n in stunden %}<option value="{{ n }}"{% if n | string == werte.stunden | string %} selected{% endif %}>{{ n }} {{ "Stunde" if n == 1 else "Stunden" }}</option>{% endfor %}</select></div>
+  {% if andere and (not thema or thema.person == ich) %}<label class="wahl"><input type="checkbox" name="gemeinsam" value="1"{% if werte.gemeinsam %} checked{% endif %}><span>Gemeinsam lernen<br><span class="leise klein">{% if mit %}{{ mit | map(attribute="name") | join(" und ") }} lernt schon mit.{% else %}Andere hier können mitlernen. Lernstand und Notizen bleiben bei jedem selbst.{% endif %}</span></span></label>{% endif %}
+  {% if thema %}<label class="wahl"><input type="checkbox" name="pause" value="1"{% if werte.pause %} checked{% endif %}><span>Pausieren<br><span class="leise klein">Für dich keine Lektionen und keine Wiederholungen aus diesem Thema.</span></span></label>
+  <div><button class="knopf knopf-haupt" type="submit">Speichern</button></div>
+  {% elif modell %}<fieldset><legend>{{ "Recherche" if kann_suchen else "Lernplan" }}</legend>
+    {% for k, t in tiefen.items() %}<label class="wahl"><input type="radio" name="tiefe" value="{{ k }}"{% if k == werte.tiefe %} checked{% endif %}><span>{{ t.name }}<br><span class="leise klein">{{ t.text if kann_suchen else t.text.split(", ")[1] | capitalize }}</span></span></label>{% endfor %}</fieldset>
+  {% if not kann_suchen %}<p class="meldung meldung-warnung">Der verbundene Anbieter kann nicht im Netz suchen, das geht nur mit OpenRouter. Es entsteht ein Plan ohne Quellen.</p>{% endif %}
+  <p class="leise">Schreib hier nichts Persönliches hinein. Auf der nächsten Seite siehst du, was es kostet und was genau an die KI geht.</p>
+  <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit" name="wie" value="ansehen">Lernplan vorbereiten</button><button class="knopf" type="submit">Ohne KI anlegen</button></div>
+  {% else %}<p class="leise">Lektionen und Karten legst du danach selbst an. {% if person.verwalter %}Mit einem <a href="/einstellungen/verbindungen">Sprachmodell</a> entsteht der Lernplan von allein.{% else %}Mit einem Sprachmodell entsteht der Lernplan von allein. Verbinden kann es, wer „Zuhause“ verwaltet.{% endif %}</p>
+  <div><button class="knopf knopf-haupt" type="submit">Thema anlegen</button></div>{% endif %}
   </div>
 </form>
-{% if thema %}<section class="karte">{{ l.loeschen("/lernen/themen/" ~ thema.id ~ "/entfernen", "Alle Lektionen und Karten dieses Themas gehen verloren. Das lässt sich nicht rückgängig machen. Pausieren ist oft besser.", "Thema endgültig löschen", "Thema löschen") }}</section>{% endif %}
+{% if plaene %}<section class="karte" aria-labelledby="t-fertig"><h2 id="t-fertig">Fertige Startpläne</h2><ul class="punkte">{{ l.plaene(plaene) }}</ul></section>{% endif %}
+{% if thema %}<section class="karte">{% if mit %}{{ l.loeschen("/lernen/themen/" ~ thema.id ~ "/entfernen", "Dein Lernstand und deine eigenen Karten zu diesem Thema gehen verloren. Für " ~ mit | map(attribute="name") | join(" und ") ~ " bleibt alles, wie es ist.", "Nicht mehr mitlernen", "Thema verlassen") }}{% else %}{{ l.loeschen("/lernen/themen/" ~ thema.id ~ "/entfernen", "Alle Lektionen und Karten dieses Themas gehen verloren. Das lässt sich nicht rückgängig machen. Pausieren ist oft besser.", "Thema endgültig löschen", "Thema löschen") }}{% endif %}</section>{% endif %}
 {% endblock %}

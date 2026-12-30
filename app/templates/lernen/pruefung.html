@@ -1,0 +1,12 @@
+{% extends "lernen/rahmen.html" %}
+{% block titel %}Stufenprüfung{% endblock %}
+{% block zurueck %}<a class="zurueck" href="/lernen/themen/{{ s.thema }}#s-pruefung-{{ s.id }}">{{ s.thema_name }}</a>{% endblock %}
+{% block ueberschrift %}Kannst du das jetzt?{% endblock %}
+{% block seite %}
+<p class="leise">Stufenprüfung, Stufe {{ s.nr }}: {{ s.name }}. Antworte erst im Kopf oder laut, dann vergleiche. Du schätzt dich selbst ein.</p>
+{% if s.bestanden %}<p class="meldung">Bestanden am {{ s.bestanden[8:10] | int }}.{{ s.bestanden[5:7] | int }}.{{ s.bestanden[:4] }}. Du kannst sie jederzeit wiederholen.</p>{% endif %}
+<form class="stapel" method="post">{% for f in s.pruefung %}{% set i = loop.index0 %}<section class="karte" aria-labelledby="t-f{{ i }}"><h2 id="t-f{{ i }}">{{ f.frage }}</h2>
+  <details><summary>Musterantwort zeigen</summary><p class="kern">{{ f.antwort }}</p></details>
+  <fieldset><legend class="nur-sr">{{ f.frage }}</legend><div class="zweierwahl"><label class="wahl"><input type="radio" name="f{{ i }}" value="ja" required><span>Konnte ich</span></label><label class="wahl"><input type="radio" name="f{{ i }}" value="nein"><span>Noch nicht</span></label></div></fieldset></section>{% endfor %}
+  <div><button class="knopf knopf-haupt" type="submit">Stufe abschließen</button></div></form>
+{% endblock %}
