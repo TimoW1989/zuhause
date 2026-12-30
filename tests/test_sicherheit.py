@@ -1,5 +1,6 @@
 """Geht alle registrierten Routen durch, damit eine Lücke in einer neuen Route auffällt."""
 
+import json
 import logging
 import re
 from datetime import timedelta
@@ -10,13 +11,13 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from starlette.routing import Mount, Route
 
-from app import dokumente, essen, finanzen, haushalt, lernen, projekte, rezeptauftrag
+from app import dokumente, essen, finanzen, haushalt, lernen, lernplan, projekte, rezeptauftrag
 from app.dienste.paperless import Dok
 from app.einstellungen import alle_bereiche
 from app.rezeptseite import Fund
 from app.web import heute
 from tests.attrappe_paperless import PAPERLESS
-from tests.attrappen import HA, IMMICH, MODELL, TOKEN
+from tests.attrappen import HA, IMMICH, MODELL, STUFENPLAN, TOKEN
 from tests.conftest import PASSWORT, anlegen, anmelden
 
 OHNE_ANMELDUNG = {
@@ -40,6 +41,7 @@ TEXTE = {
     "was": "vertraege",
     "name": "angebote",
     "tag": heute().isoformat(),
+    "sorte": "einfach",
 }
 
 
@@ -65,7 +67,30 @@ def _alle(c, *anfaenge: str) -> list[tuple[str, str]]:
 
 def _inhalt(c) -> list[str]:
     with c.app.state.db.lesen() as con:
-        return [z for z in con.iterdump() if "lernen_anfragen" not in z]
+        return [z for z in con.iterdump() if "lernen_anfragen" not in z and "ki_kosten" not in z]
+
+
+def _lernplattform(con) -> None:
+    """Ein Plan mit Stufen und Quellen, einer wartet auf die Freigabe, dazu Tutor und Stapel."""
+    lernen.plan_uebernehmen(con, 1, "astrofotografie-stufen")
+    lernen.lektion_fertig(con, 1, lernen.lektion(con, 1, 1), "sitzt", heute())
+    quelle = {"id": "q1", "art": "web", "titel": "Teig", "von": "Backstube", "sprache": "de"}
+    quelle |= {"url": "https://backen.example", "isbn": "", "jahr": 2024, "kosten": "frei"}
+    quelle |= {"warum": "Gut", "niveau": "Mitte", "befund": "Da", "geprueft": "2026-12-01"}
+    angaben = {"name": "Brot", "ziel": "Backen", "vorwissen": "neu", "stunden": 2}
+    angaben |= {"tiefe": "guenstig", "gemeinsam": False}
+    con.execute(
+        "INSERT INTO lernen_recherche (person, angaben, phase, kennung, quellen, plan, fertig)"
+        " VALUES (1, ?, 'fertig', '', ?, ?, '2026-12-01')",
+        (
+            *(json.dumps(angaben), json.dumps([quelle])),
+            json.dumps(lernplan.lesen(STUFENPLAN, {"q1"})),
+        ),
+    )
+    con.execute(
+        "INSERT INTO lernen_tutor (person, lektion, art, frage, antwort, kennung)"
+        " VALUES (1, 1, 'frage', 'Warum?', 'Darum.', '')"
+    )
 
 
 def fuellen(c) -> None:
@@ -97,6 +122,7 @@ def fuellen(c) -> None:
         rechnung = {"firma": "Fliesen", "betrag": "10", "datum": tag.isoformat()}
         projekte.rechnung_speichern(con, 1, None, rechnung, tag)
         lernen.plan_uebernehmen(con, 1, "linux")
+        _lernplattform(con)
         r = {"name": "Suppe", "portionen": "2", "zutaten": "1 Lauch", "anleitung": "Kochen."}
         essen.speichern(con, None, essen.pruefen(r))
         essen.planen(con, tag, 1)
@@ -177,7 +203,7 @@ def test_lernen_gehoert_einer_person(voll, app):
     vorher = _inhalt(voll)
     with TestClient(app, follow_redirects=False) as kim:
         anmelden(kim, "Kim")
-        daten = {"art": "lektion", "note": "gewusst", "name": "x", "ziel": "x", "titel": "x"}
+        daten = {"art": "lektion", "note": "3", "name": "x", "ziel": "x", "titel": "x"}
         for methode, pfad in _alle(kim, "/lernen", "/teile/lernen"):
             if "/1" in pfad:
                 r = kim.request(methode, pfad, data=daten if methode == "POST" else None)
@@ -242,12 +268,30 @@ def test_kein_html_aus_eingaben(voll):
     spalten = ("name", "notiz", "anbieter", "titel", "absender", "firma", "wofuer", "wunsch")
     spalten += ("verbaut", "ziel", "etappe", "inhalt", "frage", "antwort", "enthaelt")
     spalten += ("zutaten", "anleitung", "text", "fehler")
+    spalten += ("kern", "uebung", "warum", "koennen", "befund", "niveau")
+    in_json = ("projekt", "pruefung", "test", "angaben", "quellen", "plan")
+    bleibt = ("id", "art", "vorwissen", "tiefe", "geprueft")
+
+    def boese(wert, name=""):
+        if isinstance(wert, dict):
+            return {k: boese(x, k) for k, x in wert.items()}
+        if isinstance(wert, list):
+            return [boese(x, name) for x in wert]
+        return BOESE if isinstance(wert, str) and name not in bleibt else wert
+
     with voll.app.state.db.schreiben() as con:
         tabellen = [z[0] for z in con.execute("SELECT name FROM sqlite_master WHERE type='table'")]
         for t in tabellen:
             for z in con.execute(f"PRAGMA table_info({t})").fetchall():
                 if z["name"] in spalten and z["name"] not in fest.get(t, ()):
                     con.execute(f"UPDATE {t} SET {z['name']} = ?", (BOESE,))  # noqa: S608
+                elif t.startswith("lernen_") and z["name"] in in_json:
+                    con.create_function("boese", 1, lambda x: json.dumps(boese(json.loads(x))))
+                    con.execute(
+                        f"UPDATE {t} SET {z['name']} = boese({z['name']})"  # noqa: S608
+                        f" WHERE json_valid({z['name']})"
+                    )
+        con.execute("UPDATE lernen_quelle SET von = ?, url = ?", (BOESE, BOESE))
     gesehen = 0
     for methode, pfad in _alle(voll):
         if methode == "GET":
@@ -335,7 +379,7 @@ def test_person_entfernen_laesst_gemeinsames_stehen(voll):
     assert voll.post("/einstellungen/personen/2/entfernen").status_code == 303
     with voll.app.state.db.lesen() as con:
         assert not con.execute("PRAGMA foreign_key_check").fetchall()
-        assert [t["person"] for t in con.execute("SELECT person FROM lernen_thema")] == [1]
+        assert [t["person"] for t in con.execute("SELECT person FROM lernen_thema")] == [1, 1]
         assert len(haushalt.aufgaben(con)) == 3
         assert haushalt.verlauf(con)[0].person == ""
         assert len(finanzen.posten(con)) == 1

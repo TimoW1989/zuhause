@@ -53,6 +53,8 @@ class Abruf:
             raise KeineAntwort(f"{self.name} antwortet nicht rechtzeitig.") from None
         except httpx.TimeoutException:
             raise DienstFehler(f"{self.name} antwortet nicht rechtzeitig.") from None
+        except (httpx.ReadError, httpx.RemoteProtocolError):
+            raise KeineAntwort(f"{self.name} hat die Verbindung abgebrochen.") from None
         except (httpx.HTTPError, httpx.InvalidURL):
             raise DienstFehler(f"{self.name} ist unter dieser Adresse nicht erreichbar.") from None
         if r.status_code == 401:

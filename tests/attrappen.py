@@ -15,6 +15,7 @@ from tests.attrappe_paperless import Paperless
 HA = "http://ha.example:8123"
 IMMICH = "http://immich.example:2283"
 MODELL = "https://modell.example/api/v1"
+OPENROUTER = "https://openrouter.ai/api/v1"
 TOKEN = "attrappen-schluessel"  # noqa: S105
 FOTO = "11111111-2222-4333-8444-555555555555"
 # 1×1 Pixel
@@ -43,11 +44,88 @@ LERNPLAN = {
 }
 LEKTION = {
     "inhalt": "Ein Teig braucht **Zeit**. <b>Kein HTML</b>\n\n- Mehl\n- Wasser\n\n" + "Wort " * 60,
-    "fragen": [
-        {"frage": "Was braucht ein Teig?", "antwort": "Zeit."},
-        {"frage": "Was kommt hinein?", "antwort": "Mehl und Wasser."},
+    "uebung": "Rühre einen Teig aus Mehl und Wasser an.",
+    "karten": [
+        {"art": "einfach", "frage": "Was braucht ein Teig?", "antwort": "Zeit."},
+        {"art": "luecke", "frage": "Hinein kommen {{c1::Mehl}} und {{c2::Wasser}}.", "antwort": ""},
     ],
 }
+SAMMLUNG = """Hier sind die Quellen:
+QUELLE | web | Sauerteig von Anfang an | Backstube | https://backen.example/sauerteig | 2024 | de | frei | Einstieg | Ansetzen und füttern
+QUELLE | video | Irgendein Titel | Irgendwer | https://youtu.be/abcdefghijk | - | de | frei | Mitte | Zeigt das Falten
+QUELLE | buch | Brot backen | Muster, Eva | 978-3-16-148410-0 | 2020 | de | kauf | Profi | Zum Nachschlagen
+QUELLE | web | Erfunden | Niemand | https://erfunden.example/weg | - | de | frei | Mitte | Gibt es nicht
+"""  # noqa: E501
+STUFENPLAN = {
+    "test": [
+        {
+            "frage": f"Frage zu Stufe {n}?",
+            "antworten": ["Falsch", "Richtig", "Auch falsch"],
+            "richtig": 1,
+            "warum": "Darum.",
+            "stufe": n,
+        }
+        for n in (1, 2)
+    ],
+    "stufen": [
+        {
+            "name": name,
+            "koennen": f"Danach kannst du {name.lower()}.",
+            "wochen": 2,
+            "lektionen": [
+                {"titel": f"{name}, Teil {i}", "min": 10, "kern": "Der Kern.", "quellen": q}
+                for i, q in ((1, ["q1", "q9"]), (2, ["q2"]))
+            ],
+            "projekt": {
+                "titel": f"Projekt {name}",
+                "auftrag": "Mach es.",
+                "fertig_wenn": ["Es ist da", "Es schmeckt"],
+            },
+            "pruefung": [{"frage": "Weißt du es?", "antwort": "Ja."}] * 2,
+        }
+        for name in ("Ansetzen", "Backen")
+    ],
+}
+# Dollar je Token und je Suche, als Text wie in der echten Modellliste
+PREISE = {
+    "anthropic/claude-haiku-5.5": ("0.0000001", "0.0000005", "0.01"),
+    "anthropic/claude-sonnet-5.6": ("0.000002", "0.00001", "0.01"),
+    "anthropic/claude-opus-5.6": ("0.000004", "0.00002", "0.01"),
+}
+
+
+def oembed(titel: str, kanal: str) -> httpx.Response:
+    return httpx.Response(200, json={"title": titel, "author_name": kanal, "type": "video"})
+
+
+def dnb(titel: str = "", von: str = "", isbn: str = "", jahr: str = "2020") -> httpx.Response:
+    """Antwort des Katalogs in der Form oai_dc, ohne Titel: kein Treffer."""
+    satz = f"""<record><recordData><dc xmlns="http://www.openarchives.org/OAI/2.0/oai_dc/"
+      xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>{titel} / {von}</dc:title>
+      <dc:creator>{von} [Verfasser]</dc:creator><dc:date>{jahr}</dc:date>
+      <dc:identifier>{isbn} Broschur : EUR 20</dc:identifier>
+      <dc:identifier>1234567890</dc:identifier>
+      </dc></recordData></record>"""
+    text = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><records>'
+        f"{satz if titel else ''}</records></searchRetrieveResponse>"
+    )
+    return httpx.Response(200, text=text, headers={"content-type": "text/xml"})
+
+
+def quellen_bereitstellen(a) -> None:
+    """Die Gegenstellen zu SAMMLUNG: Seite, Video und Buch gibt es, „Erfunden“ nicht."""
+    a.seiten |= {
+        "backen.example/sauerteig": httpx.Response(
+            200,
+            html="<title>Sauerteig von Anfang an</title><p>Mehl und Wasser mischen.</p>",
+        ),
+        "www.youtube.com/oembed": oembed("Teig falten in Ruhe", "Backkanal"),
+        "services.dnb.de/sru/dnb": dnb("Brot backen", "Muster, Eva", "978-3-16-148410-0"),
+    }
+
+
 REZEPT = {
     "name": "Linsensuppe",
     "portionen": 4,
@@ -115,6 +193,7 @@ class Attrappen(httpx.MockTransport):
             "paperless.example": self.paperless.antwort,
             "api.open-meteo.com": self._wetter,
             "modell.example": self._modell,
+            "openrouter.ai": self._modell,
         }
         return teil[r.url.host](r) if r.url.host in teil else httpx.Response(404)
 
@@ -171,18 +250,42 @@ class Attrappen(httpx.MockTransport):
     def _modell(self, r: httpx.Request) -> httpx.Response:
         if r.headers.get("authorization") != f"Bearer {TOKEN}":
             return httpx.Response(401)
+        bei_openrouter = r.url.host == "openrouter.ai"
+        if r.url.path == "/api/v1/models" and bei_openrouter:
+            namen = ("prompt", "completion", "web_search")
+            liste = [
+                {"id": k, "pricing": dict(zip(namen, p, strict=True))} for k, p in PREISE.items()
+            ]
+            return httpx.Response(200, json={"data": liste})
         if r.url.path != "/api/v1/chat/completions":
             return httpx.Response(404)
         uhr.sleep(self.modell_dauer)
-        frage = json.loads(r.content)["messages"][-1]["content"]
-        text = json.dumps(LERNPLAN if '"etappen"' in frage else LEKTION)
-        if '"zutaten"' in str(frage):
-            text = json.dumps({"rezept": REZEPT})
+        alles = str(json.loads(r.content)["messages"])
+        text = "Stell dir den Teig wie einen **Schwamm** vor."
+        for merkmal, antwort in (
+            ('"etappen"', LERNPLAN),
+            ('"inhalt"', LEKTION),
+            ('"stufen"', STUFENPLAN),
+            ("Du verbesserst Karteikarten", {"karten": LEKTION["karten"]}),
+            ('"zutaten"', {"rezept": REZEPT}),
+            ('{"ok": true}', {"ok": True}),
+        ):
+            if merkmal in alles:
+                text = json.dumps(antwort)
+        if "QUELLE | web" in alles:
+            text = SAMMLUNG
         if self.modell_antworten:
             text = self.modell_antworten.pop(0)
         if isinstance(text, httpx.Response):
             return text
-        return httpx.Response(200, json={"choices": [{"message": {"content": text}}]})
+        antwort: dict = {"choices": [{"message": {"content": text}, "finish_reason": "stop"}]}
+        if bei_openrouter:
+            antwort["usage"] = {"prompt_tokens": 1000, "completion_tokens": 500, "cost": 0.02}
+            if text == SAMMLUNG:
+                zitat = {"url": "https://nebenbei.example/mehl?utm_source=x", "title": "Mehlkunde"}
+                zitate = [{"type": "url_citation", "url_citation": zitat}]
+                antwort["choices"][0]["message"]["annotations"] = zitate
+        return httpx.Response(200, json=antwort)
 
     def _listenname(self, kennung: str) -> str:
         return self.listennamen.get(kennung) or kennung.split(".")[1].capitalize()

@@ -224,7 +224,7 @@ class _Satz:
         return seiten
 
     def _bild(self, seite: _Seite, bild: bytes, x: float, y: float, breite: float) -> float:
-        w, h = Image.open(io.BytesIO(bild)).size
+        w, h = Image.open(io.BytesIO(bild), formats=("JPEG", "PNG", "WEBP")).size
         hoehe = breite * h / w
         seite.stuecke.append(("bild", x, y, breite, hoehe, bild))
         return hoehe

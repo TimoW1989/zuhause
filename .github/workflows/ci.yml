@@ -36,7 +36,9 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest --cov=app --cov-report=term-missing --cov-fail-under=90
-      - run: pip-audit -r requirements.txt
+      # Pillow: Fehler in ImageMath, das hier niemand benutzt; Fotos öffnen nur als JPEG, PNG, WebP.
+      # Zeile streichen, sobald es eine Version nach 13.0.0 gibt
+      - run: pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
 
   browser:
     name: Browser (Handy, iPad, PC)

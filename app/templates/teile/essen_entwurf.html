@@ -29,7 +29,7 @@
   <p role="status">{{ x.fehler }}</p>
   {% if x.art == "foto" %}<p class="abstand">Du kannst es mit einem anderen Foto versuchen oder das Rezept von Hand eintragen.</p>
   {% elif x.text and modell and uebrig %}<p class="abstand">Euer Sprachmodell kann {{ "die Seite" if x.art == "seite" else "den Text" }} lesen. Dabei geht nur der Text des Rezepts hinaus. Das braucht eine von noch {{ uebrig }} Anfragen in diesem Monat.</p>
-  {% elif x.text and modell %}<p class="abstand">Die Obergrenze an Anfragen für diesen Monat ist erreicht, das Sprachmodell liest deshalb nicht mit.</p>
+  {% elif x.text and modell %}<p class="abstand">Die Obergrenze für diesen Monat ist erreicht, das Sprachmodell liest deshalb nicht mit.</p>
   {% elif x.link %}<p class="abstand">Du kannst es von Hand eintragen, der Link bleibt dabei.</p>{% endif %}
   <div class="knopfleiste abstand">
     {% if x.text and modell and uebrig %}<form method="post" action="/essen/holen/{{ x.id }}/lesen"><button class="knopf knopf-haupt" type="submit">{{ "Vom Sprachmodell lesen lassen" if not x.modell else "Noch einmal versuchen" }}</button></form>{% endif %}

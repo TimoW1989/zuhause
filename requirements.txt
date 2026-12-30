@@ -7,6 +7,9 @@ python-multipart==0.0.37
 cryptography==51.0.1
 tzdata==2026.6
 astronomy-engine==2.1.19
+# Zeitplan der Karteikarten (MIT). Neue Versionen erst nehmen, wenn sie zwei Wochen alt sind
+fsrs==6.3.4
+typing_extensions==4.16.0
 # Anmelden mit Face ID, Fingerabdruck oder Windows Hello, samt Abhängigkeiten
 webauthn==3.1.0
 cbor2==6.3.0

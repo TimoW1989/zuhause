@@ -1,0 +1,22 @@
+{% extends "lernen/rahmen.html" %}
+{% block titel %}Lernplan vorbereiten{% endblock %}
+{% block zurueck %}<a class="zurueck" href="/lernen/themen">Themen</a>{% endblock %}
+{% block ueberschrift %}Lernplan vorbereiten{% endblock %}
+{% block seite %}
+<section class="karte" aria-labelledby="t-was"><h2 id="t-was">{{ werte.name }}</h2>
+  <p>{{ werte.ziel }}</p>
+  <p class="leise abstand">{% if kann_suchen %}Ein Modell sucht im Netz nach Quellen, bis zu {{ tiefe.suchen }} Suchen und {{ tiefe.seiten }} Seiten. „Zuhause“ prüft jede Quelle selbst, dann schreibt ein zweites Modell daraus den Plan. Das dauert einige Minuten, du kannst solange etwas anderes tun.{% else %}Der verbundene Anbieter kann nicht im Netz suchen, das geht nur mit OpenRouter. Der Plan entsteht aus dem Wissen des Modells, ohne Quellen.{% endif %} Bevor etwas startet, siehst du den Plan und entscheidest, was bleibt.</p>
+</section>
+<section class="karte" aria-labelledby="t-kosten"><h2 id="t-kosten">Kosten</h2>
+  <dl class="herleitung">{% for p in posten %}<div><dt>{{ p.name }}<span class="leise klein">{{ p.modell }}</span></dt><dd>{{ l.betrag(p.betrag) }}</dd></div>{% endfor %}{% if posten | length > 1 %}<div class="ergebniszeile"><dt>Zusammen</dt><dd>{{ l.betrag(summe) }}</dd></div>{% endif %}</dl>
+  <p class="leise klein">Eine Schätzung. Was es wirklich war, steht danach in den Einstellungen.{% if summe is none %} Der Anbieter nennt nicht für alles einen Preis.{% endif %}</p>
+  {{ l.monat() }}
+</section>
+<section class="karte" aria-labelledby="t-geht"><h2 id="t-geht">Das geht an die KI</h2>
+  <p class="leise">Genau dieser Text, keine Namen, kein Ort, kein Lernstand.{% if kann_suchen %} „Zuhause“ verlangt Anbieter, die nichts speichern. Für die Suchmaschine dahinter gelten deren eigene Regeln.{% endif %}</p>
+  {{ l.an_die_ki(auftraege, "Wortlaut ansehen") }}
+</section>
+{% if grund %}<p class="meldung meldung-warnung" role="alert">{{ grund }}</p>{% endif %}
+<form method="post" action="/lernen/themen"><input type="hidden" name="name" value="{{ werte.name }}"><input type="hidden" name="ziel" value="{{ werte.ziel }}"><input type="hidden" name="vorwissen" value="{{ werte.vorwissen }}"><input type="hidden" name="stunden" value="{{ werte.stunden }}"><input type="hidden" name="tiefe" value="{{ werte.tiefe }}">{% if werte.gemeinsam %}<input type="hidden" name="gemeinsam" value="1">{% endif %}
+  <div class="knopfleiste">{% if not grund %}<button class="knopf knopf-haupt" type="submit" name="wie" value="starten">{{ "Recherche starten" if kann_suchen else "Lernplan schreiben lassen" }}</button>{% endif %}<button class="knopf" type="submit">Ohne KI anlegen</button></div></form>
+{% endblock %}

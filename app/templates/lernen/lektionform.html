@@ -1,19 +1,17 @@
-{% extends "base.html" %}
-{% import "teile/makros.html" as m %}
-{% import "lernen/makros.html" as l with context %}
+{% extends "lernen/rahmen.html" %}
 {% block titel %}{{ "Lektion bearbeiten" if x else "Eigene Lektion" }}{% endblock %}
-{% block stil %}<link rel="stylesheet" href="/static/css/lernen.css">{% endblock %}
-{% block inhalt %}
-<div><a class="tippen" href="{{ '/lernen/lektion/' ~ x.id if x else '/lernen/themen/' ~ t.id }}">{{ x.titel if x else t.name }}</a>
-<h1>{{ "Lektion bearbeiten" if x else "Eigene Lektion" }}</h1></div>
+{% block zurueck %}<a class="zurueck" href="{{ '/lernen/lektion/' ~ x.id if x else '/lernen/themen/' ~ t.id }}">{{ x.titel if x else t.name }}</a>{% endblock %}
+{% block ueberschrift %}{{ "Lektion bearbeiten" if x else "Eigene Lektion" }}{% endblock %}
+{% block seite %}
 <form class="karte" method="post" action="{{ '/lernen/lektion/' ~ x.id ~ '/bearbeiten' if x else '/lernen/themen/' ~ t.id ~ '/lektion' }}">
   <div class="formular">
   {{ m.fehlermeldung(fehler) }}
   {{ m.feld("titel", "Titel", werte.titel) }}
   {{ m.feld("link", "Link", werte.link, pflicht=false, hilfe="Ein Artikel oder Video. Link oder Text genügt.") }}
   {{ l.textfeld("inhalt", "Text", werte.inhalt, 12, "Leerzeile für einen neuen Absatz, - für Listen, **fett**, `Code`.", pflicht=false) }}
+  {{ l.textfeld("uebung", "Übung", werte.uebung, 3, "Freiwillig: etwas zum Ausprobieren.", pflicht=false) }}
   <div><button class="knopf knopf-haupt" type="submit">Speichern</button></div>
   </div>
 </form>
-{% if x %}<section class="karte">{{ l.loeschen("/lernen/lektion/" ~ x.id ~ "/entfernen", "Der Text ist dann weg. Karten, die du schon gelernt hast, bleiben.", "Lektion endgültig löschen", "Lektion löschen") }}</section>{% endif %}
+{% if x %}<section class="karte">{{ l.loeschen("/lernen/lektion/" ~ x.id ~ "/entfernen", "Der Text ist dann weg, bei einem gemeinsamen Thema für alle. Karten, die du schon gelernt hast, bleiben.", "Lektion endgültig löschen", "Lektion löschen") }}</section>{% endif %}
 {% endblock %}

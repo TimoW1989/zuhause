@@ -29,7 +29,7 @@ FRIST_S = 20.0  # für alles zusammen, mit Namensauflösung und Weiterleitungen
 SCHRITT_S = 6.0  # für eine einzelne Antwort vom anderen Ende
 PORTS = {"http": 80, "https": 443}
 KOPF = {
-    "User-Agent": "Mozilla/5.0 (compatible; Rezeptabruf)",
+    "User-Agent": "Mozilla/5.0 (compatible; Seitenabruf)",
     "Accept-Language": "de,en;q=0.5",
     "Accept-Encoding": "gzip",
 }

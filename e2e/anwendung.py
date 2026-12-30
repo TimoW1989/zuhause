@@ -10,7 +10,7 @@ import httpx
 
 from app.dienste import fremdseite
 from app.main import create_app as _create_app
-from tests.attrappen import Attrappen
+from tests.attrappen import Attrappen, quellen_bereitstellen
 
 sys.path.append(str(Path(__file__).parent.parent / "tests"))  # für den Baustein „beispiel“
 
@@ -68,5 +68,6 @@ def create_app():
         "rezepte.example/text": httpx.Response(200, html=TEXT),
         "rezepte.example/leer": httpx.Response(200, html=TEXT),
     }
+    quellen_bereitstellen(attrappen)
     attrappen.modell_dauer = 1.5  # damit der Zustand „entsteht gerade“ zu sehen ist
     return _create_app(transport=attrappen)

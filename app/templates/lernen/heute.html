@@ -1,46 +1,42 @@
-{% extends "base.html" %}
-{% import "lernen/makros.html" as l with context %}
-{% block titel %}Lernen{% endblock %}
-{% block stil %}<link rel="stylesheet" href="/static/css/lernen.css">{% endblock %}
-{% block inhalt %}
-<div class="kopfzeile"><h1>Lernen</h1><a class="tippen" href="/lernen/einstellungen">Einstellungen</a></div>
-{% if not h.themen %}
+{% extends "lernen/rahmen.html" %}
+{% block neben %}<a class="tippen" href="/lernen/einstellungen">Einstellungen</a>{% endblock %}
+{% block seite %}
+{% if recherchen %}<section class="karte" aria-labelledby="t-recherche"><h2 id="t-recherche">Neue Lernpläne</h2><ul class="punkte">{{ l.recherchen(recherchen) }}</ul></section>{% endif %}
+{% if not h.wege %}
 <section class="karte" aria-labelledby="t-los">
   <h2 id="t-los">Womit möchtest du anfangen?</h2>
-  <p class="leise">Jeden Tag etwa zehn Minuten: kurz wiederholen, eine Lektion lesen, zwei bis drei Fragen beantworten.</p>
-  <ul class="punkte abstand">{{ l.plaene(plaene) }}</ul>
+  <p class="leise">Ein Thema, ein Plan in Stufen vom Einstieg bis zum Profi, jeden Tag ein kleines Stück.</p>
+  <ul class="punkte abstand">{{ l.angebote(angebote) }}{{ l.plaene(plaene) }}</ul>
   <p class="abstand"><a class="knopf" href="/lernen/themen/neu">{{ symbol("plus") }}Eigenes Thema</a></p>
 </section>
 {% else %}
-{% if h.schritt == "frage" %}{{ l.abfrage(h.frage, "Frage zur Lektion" if h.fragen == 1 else "Fragen zur Lektion, noch " ~ h.fragen) }}
-{% elif h.schritt == "karte" %}{{ l.abfrage(h.karte, "Wiederholen, Karte " ~ (h.wiederholt + 1) ~ " von " ~ (h.wiederholt + h.offen)) }}
-{% elif h.schritt == "lektion" %}{% set t, x = h.lektion %}
-{% if fertig(x) %}<section class="karte" aria-labelledby="t-lektion">
-  <div class="kopfzeile"><span class="leise klein">Lektion {{ t.gelernt + 1 }} von {{ t.lektionen }}, {{ minuten(x) }} Minuten</span><span class="leise klein">{{ t.name }}</span></div>
-  <h2 class="gross" id="t-lektion">{{ x.titel }}</h2>
-  <p class="abstand"><a class="knopf knopf-haupt breit" href="/lernen/lektion/{{ x.id }}">Lektion lesen</a></p>
-</section>
-{% elif t.id in auftraege %}{% with auftrag = auftraege[t.id], pfad_zurueck = "/lernen" %}{% include "teile/lernauftrag.html" %}{% endwith %}
-{% else %}<section class="karte"><h2 class="gross">{{ x.titel }}</h2><p class="leise">{{ t.name }}. Diese Lektion ist geplant, aber noch nicht geschrieben.</p>
-  <div class="knopfleiste abstand">{% if modell %}<form method="post" action="/lernen/themen/{{ t.id }}/erzeugen"><input type="hidden" name="art" value="lektion"><input type="hidden" name="zurueck" value="/lernen"><button class="knopf knopf-haupt" type="submit">Schreiben lassen</button></form>{% endif %}<a class="knopf" href="/lernen/lektion/{{ x.id }}/bearbeiten">Selbst schreiben</a></div></section>{% endif %}
-{% elif h.schritt == "geschafft" %}<section class="karte geschafft" aria-labelledby="t-fertig">
-  <h2 class="gross" id="t-fertig">Für heute geschafft</h2>
-  <p>{% if h.wiederholt %}{{ "Eine Karte" if h.wiederholt == 1 else h.wiederholt ~ " Karten" }} wiederholt{% endif %}{% if h.wiederholt and h.gelesen %} und {% endif %}{% if h.gelesen %}{{ ("eine Lektion" if h.wiederholt else "Eine Lektion") if h.gelesen == 1 else h.gelesen ~ " Lektionen" }} gelesen{% endif %}.{% if h.warten %} {{ h.warten }} weitere {{ "Karte verteilt" if h.warten == 1 else "Karten verteilen" }} sich auf die nächsten Tage.{% endif %}</p>
-  {% if h.lektion and fertig(h.lektion[1]) %}<p class="abstand"><a class="knopf" href="/lernen/lektion/{{ h.lektion[1].id }}">Noch eine Lektion</a></p>{% endif %}
-</section>
-{% elif not auftraege %}<section class="karte"><h2>Heute ist nichts fällig</h2><p class="leise">{{ "Alle Themen sind pausiert." if h.themen | rejectattr("pause") | list | length == 0 else "Füge eine Lektion oder Karten hinzu, oder such dir ein weiteres Thema aus." }}</p></section>{% endif %}
-{% set anderes = h.vorschlaege | rejectattr(1, "eq", h.lektion[1]) | list if h.schritt == "lektion" else [] %}
-{% if anderes %}<section class="karte" aria-labelledby="t-anderes"><h2 id="t-anderes">Lieber etwas anderes?</h2>
-  <ul class="punkte">{% for t, x in anderes if fertig(x) %}<li><span class="text"><a href="/lernen/lektion/{{ x.id }}">{{ x.titel }}</a><span class="leise klein">{{ t.name }}</span></span></li>{% endfor %}</ul></section>{% endif %}
-<section class="karte" aria-labelledby="t-themen">
-  <h2 id="t-themen">Deine Themen</h2>
-  <ul class="punkte themen">{% for t in h.themen %}<li><span class="text"><a href="/lernen/themen/{{ t.id }}">{{ t.name }}</a>{% if t.lektionen %}<progress max="{{ t.lektionen }}" value="{{ t.gelernt }}" aria-label="Fortschritt {{ t.name }}"></progress>{% endif %}<span class="leise klein">{% if t.id in auftraege and auftraege[t.id].laeuft %}{{ "Lernplan" if auftraege[t.id].art == "plan" else "Lektion" }} entsteht gerade{% elif t.lektionen %}{{ t.gelernt }} von {{ t.lektionen }} Lektionen gelesen{% else %}noch keine Lektionen{% endif %}</span></span>{% if t.pause %}<span class="marke">pausiert</span>{% endif %}</li>{% endfor %}</ul>
-  <p class="abstand"><a class="knopf" href="/lernen/themen/neu">{{ symbol("plus") }}Thema hinzufügen</a></p>
-</section>
-{% if h.bestand.values() | sum %}<section class="karte" aria-labelledby="t-stand">
-  <h2 id="t-stand">Deine Karten</h2>
-  {{ l.bestand(h.bestand) }}
-  <p class="leise klein">Eine Karte sitzt, wenn du sie auch nach einer Woche Abstand gewusst hast. Sie wackelt, wenn es zuletzt nicht ganz geklappt hat.</p>
+{% if h.stapel.abfragen %}<section class="karte" aria-labelledby="t-wdh">
+  <div class="kopfzeile"><h2 class="gross" id="t-wdh">{{ "Eine Karte" if h.stapel.offen == 1 else h.stapel.offen ~ " Karten" }}</h2>{% if h.stapel.wiederholt %}<span class="leise klein">{{ h.stapel.wiederholt }} heute schon geschafft</span>{% endif %}</div>
+  <p class="leise">{% if h.wackelt or (h.weiter and not h.gelesen) %}Erst kurz wiederholen, dann geht es weiter.{% else %}Kurz wiederholen, dann bist du fertig.{% endif %}</p>
+  <p class="abstand"><a class="knopf knopf-haupt breit" href="/lernen/karten">Karten wiederholen</a></p>
 </section>{% endif %}
+{% for w, s in h.wackelt %}<section class="karte" aria-label="{{ s.titel }}">
+  <div class="kopfzeile"><span class="leise klein">{{ w.thema.name }}</span><span class="marke marke-knapp">wackelt</span></div>
+  <h2 class="gross">{{ s.titel }}</h2>
+  {% if kerne[s.nr] %}<p class="kern">{{ kerne[s.nr] }}</p>{% endif %}
+  <p class="abstand"><a class="knopf{{ ' knopf-haupt' if h.schritt == 'wackelt' and loop.first }}" href="{{ s.ziel }}">Noch einmal ansehen</a></p>
+</section>{% endfor %}
+{% if h.schritt == "geschafft" %}<section class="karte geschafft" aria-labelledby="t-fertig">
+  <h2 class="gross" id="t-fertig">Für heute geschafft</h2>
+  <p>{% if h.stapel.wiederholt %}{{ "Eine Karte" if h.stapel.wiederholt == 1 else h.stapel.wiederholt ~ " Karten" }} wiederholt{% endif %}{% if h.stapel.wiederholt and h.gelesen %} und {% endif %}{% if h.gelesen %}{{ ("eine Lektion" if h.stapel.wiederholt else "Eine Lektion") if h.gelesen == 1 else h.gelesen ~ " Lektionen" }} gelernt{% endif %}.{% if h.stapel.warten %} {{ h.stapel.warten }} weitere {{ "Karte verteilt" if h.stapel.warten == 1 else "Karten verteilen" }} sich auf die nächsten Tage.{% endif %}</p>
+</section>{% elif h.schritt == "leer" %}<section class="karte"><h2>Heute ist nichts fällig</h2><p class="leise">{{ "Alle Themen sind pausiert." if h.wege | rejectattr("thema.pause") | list | length == 0 else "Füge eine Lektion oder Karten hinzu, oder such dir ein weiteres Thema aus." }}</p></section>{% endif %}
+{% for w, s in h.vorschlaege %}{% set erste = h.schritt == "weiter" and (w, s) == h.weiter %}{% set a = auftraege.get(w.thema.id) %}
+<section class="karte" aria-label="{{ s.titel }}">
+  <div class="kopfzeile"><span class="leise klein">{{ w.thema.name }}</span><span class="leise klein">{{ l.art(s.art) }}{% if s.minuten %}, {{ s.minuten }} Minuten{% endif %}</span></div>
+  <h2 class="gross">{{ s.titel }}</h2>
+  {% if s.art == "lektion" and kerne[s.nr] %}<p class="kern">{{ kerne[s.nr] }}</p>{% endif %}
+  {% if s.art == "lektion" and a and a.lektion == s.nr and a.laeuft %}<p class="leise">Der Text entsteht gerade.</p>{% elif not s.lesbar %}<p class="leise">Geplant, aber noch nicht geschrieben.</p>{% endif %}
+  <p class="abstand"><a class="knopf{{ ' knopf-haupt breit' if erste }}" href="{{ s.ziel }}">{{ "Lektion beginnen" if s.art == "lektion" else "Projekt ansehen" if s.art == "projekt" else "Zur Prüfung" }}</a></p>
+</section>{% endfor %}
+<section class="karte" aria-labelledby="t-kann">
+  <h2 id="t-kann">Was du kannst</h2>
+  <ul class="punkte themen">{% for w in h.wege %}<li><span class="text"><a href="/lernen/themen/{{ w.thema.id }}">{{ w.thema.name }}</a>{% if w.lektionen %}<progress max="{{ w.lektionen | length }}" value="{{ w.gelernt }}" aria-label="Fortschritt {{ w.thema.name }}"></progress>{% endif %}<span class="leise klein">{% if w.lektionen %}{{ w.gelernt }} von {{ w.lektionen | length }} Lektionen{% else %}noch keine Lektionen{% endif %}</span>
+    {% for s in w.stufen if s.koennen and s.stationen and s.stationen | rejectattr("erledigt") | list | length == 0 %}<span class="koennen">{{ symbol("haken") }}{{ s.koennen }}</span>{% endfor %}</span>{% if w.thema.pause %}<span class="marke">pausiert</span>{% endif %}</li>{% endfor %}</ul>
+</section>
 {% endif %}
 {% endblock %}

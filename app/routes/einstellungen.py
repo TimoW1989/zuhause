@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.background import BackgroundTasks
 from starlette.concurrency import run_in_threadpool
 
-from app import dokumente, lernauftrag, passkey, personen, schutz
+from app import dokumente, ki, passkey, personen, schutz
 from app import einstellungen as e
 from app.astro import TELESKOPE, Ort
 from app.bausteine import Baustein
@@ -404,11 +404,9 @@ def bereiche_speichern(request: Request, bereich: list[str] = Form(default=[])):
 # --- Verbindungen ------------------------------------------------------------------------------
 
 
-def _pruefen(v: e.Verbindung, transport, modell: str) -> None:
+def _pruefen(v: e.Verbindung, transport) -> None:
     if v.dienst == "homeassistant":
         homeassistant.kalender(v, transport)
-    elif v.dienst == "sprachmodell":
-        sprachmodell.pruefen(v, modell, transport)
     elif v.dienst == "paperless":
         paperless.pruefen(v, transport)
     else:
@@ -423,6 +421,7 @@ def _verbindungen(
     fehler=None,
     modell=None,
     link=None,
+    rollen=None,
 ):
     state = request.app.state
     with state.db.lesen() as con:
@@ -436,6 +435,8 @@ def _verbindungen(
         energie = e.lesen(con, "energie", None)
         if modell is None:
             modell = e.lesen(con, "sprachmodell_modell", "")
+        if rollen is None:
+            rollen = ki.modelle(con)
         if link is None:
             link = dokumente.link(con)
     kalender, sensoren, kalender_fehler = {}, {}, None
@@ -464,6 +465,8 @@ def _verbindungen(
         betroffen=dienst,
         eingabe=adresse,
         modell=modell,
+        rollen=[(k, *ki.ROLLEN[k], rollen.get(k, "")) for k in ki.ROLLEN],
+        vorschlag=ki.VORSCHLAG,
         link=link,
         fehler=fehler,
     )
@@ -533,30 +536,35 @@ def verbindung_speichern(
     schluessel: str = Form(""),
     modell: str = Form(""),
     link: str = Form(""),
+    sammeln: str = Form(""),
+    planen: str = Form(""),
+    lektion: str = Form(""),
 ):
     if dienst not in DIENSTE:
         raise HTTPException(404)
     state = request.app.state
     with state.db.lesen() as con:
         alt = e.verbindung(con, dienst, state.settings.secret_key)
+    rollen = {"sammeln": sammeln[:200], "planen": planen[:200], "lektion": lektion[:200]}
     try:
         v = e.verbindung_pruefen(alt, dienst, adresse, schluessel)
         if dienst == "sprachmodell":
             modell = sprachmodell.modell_pruefen(modell)
-            with state.db.schreiben() as con:
-                lernauftrag.zaehlen(con)
-        if dienst == "paperless":
-            link = dokumente.link_pruefen(link)
-        _pruefen(v, state.transport, modell)
+            rollen = {k: sprachmodell.modell_pruefen(m) for k, m in rollen.items() if m.strip()}
+            ki.pruefen(state, v, modell, list(rollen.values()))
+        else:
+            link = dokumente.link_pruefen(link) if dienst == "paperless" else link
+            _pruefen(v, state.transport)
     except (e.EingabeFehler, DienstFehler) as f:
         eingaben = (adresse[:500], str(f), modell[:120] or None)
-        return _verbindungen(request, 422, dienst, *eingaben, link[:500] or None)
+        return _verbindungen(request, 422, dienst, *eingaben, link[:500] or None, rollen)
     with state.db.schreiben() as con:
         e.verbindung_speichern(con, v, state.settings.secret_key)
         if dienst == "immich":
             e.setzen(con, "foto", None)
         if dienst == "sprachmodell":
             e.setzen(con, "sprachmodell_modell", modell)
+            e.setzen(con, "sprachmodell_rollen", rollen)
         if dienst == "paperless":
             dokumente.verbunden(con, link, heute())
     hinweis(request, f"{DIENSTE[dienst][0]} ist verbunden.")

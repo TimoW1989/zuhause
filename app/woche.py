@@ -1,6 +1,7 @@
 """Wochenrückblick: was geschafft wurde, was liegen blieb und was kommt.
 
-Gezählt wird für den Haushalt als Ganzes, nie je Person. Eine Woche geht von Montag bis Sonntag
+Gezählt wird für den Haushalt als Ganzes, nie je Person. Nur wer lernt, liest das Eigene in der
+eigenen Nachricht. Eine Woche geht von Montag bis Sonntag
 und heißt wie ihr Montag.
 """
 
@@ -12,7 +13,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from itertools import chain, zip_longest
 
-from app import anstehend, einstellungen, haushalt
+from app import anstehend, einstellungen, haushalt, lernen
 from app.config import TZ
 from app.dienste.abruf import DienstFehler
 from app.routes.start import WOCHENTAGE, termine_holen
@@ -230,6 +231,14 @@ def _ausblick(liste: list[Kommt]) -> list[str]:
     return out
 
 
+def _gelernt(con: sqlite3.Connection, pid: int, von: date) -> str:
+    """„Gelernt: 2 Lektionen, 31 Karten“, leer ohne beides."""
+    w = lernen.woche(con, pid, von)
+    teile = [(w.lektionen, "Lektion", "en"), (w.karten, "Karte", "n"), (w.stufen, "Stufe", "n")]
+    teile = [f"{n} {wort}{mehr if n > 1 else ''}" for n, wort, mehr in teile if n]
+    return f"Gelernt: {', '.join(teile)}" if teile else ""
+
+
 def text(state, pid: int, jetzt: datetime, warten: bool = True) -> str:
     """Die Nachricht am Sonntag, leer ohne Inhalt. Ohne `warten` nur mit schon geladenen
     Terminen."""
@@ -244,5 +253,6 @@ def text(state, pid: int, jetzt: datetime, warten: bool = True) -> str:
         aktive = einstellungen.aktive_bereiche(con, state.bereiche)
         stand = bilanz(anzahl(geschafft(con, montag(heute))), len(_offen(con, jetzt)))
         liste = kommt(con, aktive, jetzt, termine or [], muell, pid)
+        gelernt = _gelernt(con, pid, montag(heute)) if "lernen" in aktive else ""
     ab = montag(heute) + WOCHE
-    return "\n".join(filter(None, [stand, *_ausblick([k for k in liste if k.tag >= ab])]))
+    return "\n".join(filter(None, [stand, gelernt, *_ausblick([k for k in liste if k.tag >= ab])]))

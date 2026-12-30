@@ -1,10 +1,10 @@
 <section class="karte" aria-labelledby="t-lernen">
-  <div class="kopfzeile"><h2 id="t-lernen">Lernen</h2>{% if h.schritt in ("frage", "karte", "lektion") %}<span class="leise klein">etwa {{ h.minuten }} {{ "Minute" if h.minuten == 1 else "Minuten" }}</span>{% endif %}</div>
-  {% if not h.themen %}<p class="leise">Zehn Minuten am Tag für ein Thema deiner Wahl.</p>
+  <div class="kopfzeile"><h2 id="t-lernen">Lernen</h2>{% if h.zu_tun %}<span class="leise klein">etwa {{ h.minuten }} {{ "Minute" if h.minuten == 1 else "Minuten" }}</span>{% endif %}</div>
+  {% if not h.wege %}<p class="leise">Zehn Minuten am Tag für ein Thema deiner Wahl.</p>
   <p class="abstand"><a class="knopf" href="/lernen">Thema aussuchen</a></p>
-  {% elif h.schritt in ("frage", "karte", "lektion") %}
-  <p class="satz">{% if h.frage %}{{ "Noch eine Frage" if h.fragen == 1 else "Noch " ~ h.fragen ~ " Fragen" }} zur Lektion{% elif h.karte %}{{ "Eine Karte" if h.offen == 1 else h.offen ~ " Karten" }}{{ ", dann eine Lektion" if h.lektion and not h.gelesen }}{% else %}{{ h.lektion[1].titel }}{% endif %}</p>
-  <p><a class="knopf knopf-haupt" href="/lernen">{{ "Weiterlernen" if h.wiederholt or h.gelesen else "Lernen" }}</a></p>
+  {% elif h.zu_tun %}
+  <p class="satz">{% if h.schritt == "karte" %}{{ "Eine Karte" if h.stapel.offen == 1 else h.stapel.offen ~ " Karten" }}{{ ", dann eine Lektion" if h.wackelt or (h.weiter and h.weiter[1].art == "lektion" and not h.gelesen) }}{% elif h.schritt == "wackelt" %}Noch einmal: {{ h.wackelt[0][1].titel }}{% else %}{{ h.weiter[1].titel }}{% endif %}</p>
+  <p><a class="knopf knopf-haupt" href="/lernen">{{ "Weiterlernen" if h.stapel.wiederholt or h.gelesen else "Lernen" }}</a></p>
   {% elif h.schritt == "geschafft" %}<p>Für heute geschafft. <a href="/lernen">Ansehen</a></p>
   {% else %}<p class="leise">Heute ist nichts fällig. <a href="/lernen">Themen ansehen</a></p>{% endif %}
 </section>
