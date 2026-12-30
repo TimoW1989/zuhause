@@ -1010,6 +1010,7 @@ def test_passt_auf_den_bildschirm(browser, server, zustand, pfad, groesse, schem
             entsperren(seite)
         if pfad == "/":
             expect(seite.get_by_text("Biotonne rausstellen")).to_be_visible()
+            expect(seite.get_by_text("Sturmböen bis zum Abend")).to_be_visible()
             if groesse == "handy":
                 seite.get_by_text("Diese Woche:").click()
             sichtbar = seite.get_by_text("Elternabend").filter(visible=True)
@@ -1022,7 +1023,7 @@ def test_passt_auf_den_bildschirm(browser, server, zustand, pfad, groesse, schem
             expect(seite.get_by_text("Altglas wegbringen")).to_be_visible()
             expect(seite.get_by_role("button", name="Abhaken: Milch")).to_be_visible()
             einzeln = [t for t in teile if not t.endswith(("/anstehend", "/menue"))]
-            assert len(einzeln) == 9, "jeder Teil wird genau einmal geladen"
+            assert len(einzeln) == 10, "jeder Teil wird genau einmal geladen"
             expect(seite.get_by_role("heading", name="Neue Post")).to_be_visible()
         if pfad == "/haushalt/woche":
             expect(seite.get_by_text("Elternabend")).to_be_visible()

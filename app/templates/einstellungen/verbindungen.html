@@ -13,7 +13,6 @@
     <div class="knopfleiste"><button class="knopf{{ ' knopf-haupt' if not adresse }}" type="submit">Prüfen und speichern</button></div>
   </form>{% endif %}
   {% if d == "homeassistant" and adresse %}
-  <p class="abstand"><a class="tippen" href="/einstellungen/verbindungen/hausmeldungen">Hinweise fürs Haus: Müll, Unwetter, Wartung</a></p>
   {% if kalender_fehler %}{{ m.fehlermeldung(kalender_fehler) }}{% else %}
 {% if "termine" in aktive %}  <form method="post" action="/einstellungen/verbindungen/kalender" class="formular">
     <div class="feld"><label for="muell">Kalender der Müllabfuhr</label>
@@ -30,6 +29,7 @@
     {% endfor %}
     <div><button class="knopf{{ ' knopf-haupt' if energie_neu }}" type="submit">Sensoren speichern</button></div>
   </form>{% endif %}{% endif %}
+  <p class="abstand"><a class="tippen" href="/einstellungen/verbindungen/hausmeldungen">Hinweise fürs Haus: Müll, Unwetter, Wartung</a></p>
   {% endif %}
   {% if adresse %}<details class="abstand"><summary>Trennen<span class="nur-sr"> ({{ name }})</span></summary>
     <p class="leise">{{ was }} und Adresse werden gelöscht. Zum Verbinden brauchst du beides wieder.{% if d == "sprachmodell" %} Lektionen und Rezepte bleiben.{% endif %}</p>
