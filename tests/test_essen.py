@@ -275,8 +275,9 @@ def test_kachel_und_morgennachricht(e):
 
 
 def test_morgennachricht_kuerzt_das_gewuenschte_nicht():
-    text = morgen.zusammenstellen([[f"Punkt {i}" for i in range(30)]], "Heute gibt es: Suppe", "")
-    assert text.endswith("Heute gibt es: Suppe") and len(text.splitlines()) <= morgen.PUNKTE + 1
+    viele = [f"Punkt {i}" for i in range(30)]
+    text = morgen.zusammenstellen([], [[]], viele, "Heute gibt es: Suppe", "")
+    assert text.endswith("Heute gibt es: Suppe") and len(text.splitlines()) <= morgen.PUNKTE + 2
 
 
 def test_nachricht_nur_auf_wunsch(ha):

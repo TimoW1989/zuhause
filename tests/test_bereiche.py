@@ -310,3 +310,46 @@ def test_speicher_merkt_sich_auch_fehler():
         with pytest.raises(DienstFehler):
             s.holen("x", 600, laden)
     assert len(aufrufe) == 2
+
+
+# --- Stand der Verbindungen --------------------------------------------------------------------
+
+
+def _stand(c, dienst):
+    return c.get(f"/einstellungen/verbindungen/{dienst}/stand").text
+
+
+def test_verbindungen_zeigen_den_echten_stand(verbunden, attrappen):
+    seite = verbunden.get("/einstellungen/verbindungen").text
+    assert "/verbindungen/immich/stand" in seite and ">verbunden<" not in seite
+    assert ">verbunden<" in _stand(verbunden, "immich")
+    assert ">verbunden<" in _stand(verbunden, "homeassistant")
+    assert "nicht verbunden" in _stand(verbunden, "paperless")
+    verbunden.app.state.speicher.leeren()
+    attrappen.aus.add("immich.example")
+    attrappen.antworten["/api/calendars"] = httpx.Response(401)
+    assert "antwortet nicht" in _stand(verbunden, "immich")
+    assert "Schlüssel abgelehnt" in _stand(verbunden, "homeassistant")
+    assert verbunden.get("/einstellungen/verbindungen").status_code == 200
+    assert verbunden.get("/einstellungen/verbindungen/erfunden/stand").status_code == 404
+    anmelden(verbunden, "Kim")
+    assert verbunden.get("/einstellungen/verbindungen/immich/stand").status_code == 403
+
+
+def test_seite_fragt_nur_kurz(verbunden, attrappen, monkeypatch):
+    zeiten = []
+
+    def _antwort(r, echt=attrappen._antwort):
+        zeiten.append(r.extensions["timeout"]["read"])
+        return echt(r)
+
+    attrappen.handler = _antwort
+    verbunden.get("/einstellungen/verbindungen")
+    _stand(verbunden, "immich")
+    assert zeiten and max(zeiten) <= 3
+
+
+def test_trennen_fragt_nach(verbunden):
+    seite = verbunden.get("/einstellungen/verbindungen").text
+    assert "formaction" not in seite and seite.count("Jetzt trennen") == 2
+    assert seite.index("werden gelöscht") < seite.index("Jetzt trennen")

@@ -167,6 +167,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
         essen_sammlung,
         finanzen,
         haushalt,
+        hausmeldungen,
         investition,
         lernen,
         lernkarten,
@@ -192,6 +193,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
         lernkarten,
         astro,
         suche,
+        hausmeldungen,  # vor den übrigen Einstellungen: „/verbindungen/{dienst}“ finge sie ab
         einstellungen,
         menue,
     ):

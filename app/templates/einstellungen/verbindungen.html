@@ -3,18 +3,17 @@
 {% block seite %}
 {% for d, name, was, hilfe, adresse in dienste %}
 <section class="karte" aria-labelledby="t-{{ d }}">
-  <div class="kopfzeile"><h2 id="t-{{ d }}">{{ name }}</h2><span class="leise klein">{{ "verbunden" if adresse else "noch nicht verbunden" }}</span></div>
+  <div class="kopfzeile"><h2 id="t-{{ d }}">{{ name }}</h2>{% if adresse %}<span role="status" hx-get="/einstellungen/verbindungen/{{ d }}/stand" hx-trigger="load"><span class="marke">eingerichtet</span></span>{% else %}<span class="leise klein">noch nicht verbunden</span>{% endif %}</div>
   {% if d == "sprachmodell" %}{% include "einstellungen/sprachmodell.html" %}{% else %}
   <form method="post" action="/einstellungen/verbindungen/{{ d }}" class="formular">
     {% if betroffen == d %}{{ m.fehlermeldung(fehler) }}{% endif %}
     {{ m.feld("adresse", "Adresse", eingabe if betroffen == d else adresse or "", kennung=d ~ "-adresse") }}
     {{ m.feld("schluessel", was, art="password", auto="off", hilfe=("Gespeichert. Nur ausfüllen, wenn er sich ändert." if adresse else hilfe), pflicht=not adresse, kennung=d ~ "-schluessel") }}
     {% if d == "paperless" %}{{ m.feld("link", "Adresse für Links (freiwillig)", link, pflicht=false, hilfe="Nur nötig, wenn eure Geräte Paperless unter einer anderen Adresse öffnen als dieser Server.", kennung="paperless-link") }}{% endif %}
-    <div class="knopfleiste"><button class="knopf{{ ' knopf-haupt' if not adresse }}" type="submit">Prüfen und speichern</button>
-    {% if adresse %}<button class="knopf" type="submit" formaction="/einstellungen/verbindungen/{{ d }}/trennen" formnovalidate>Trennen</button>{% endif %}</div>
+    <div class="knopfleiste"><button class="knopf{{ ' knopf-haupt' if not adresse }}" type="submit">Prüfen und speichern</button></div>
   </form>{% endif %}
   {% if d == "homeassistant" and adresse %}
-  <br>
+  <p class="abstand"><a class="tippen" href="/einstellungen/verbindungen/hausmeldungen">Hinweise fürs Haus: Müll, Unwetter, Wartung</a></p>
   {% if kalender_fehler %}{{ m.fehlermeldung(kalender_fehler) }}{% else %}
 {% if "termine" in aktive %}  <form method="post" action="/einstellungen/verbindungen/kalender" class="formular">
     <div class="feld"><label for="muell">Kalender der Müllabfuhr</label>
@@ -32,6 +31,9 @@
     <div><button class="knopf{{ ' knopf-haupt' if energie_neu }}" type="submit">Sensoren speichern</button></div>
   </form>{% endif %}{% endif %}
   {% endif %}
+  {% if adresse %}<details class="abstand"><summary>Trennen<span class="nur-sr"> ({{ name }})</span></summary>
+    <p class="leise">{{ was }} und Adresse werden gelöscht. Zum Verbinden brauchst du beides wieder.{% if d == "sprachmodell" %} Lektionen und Rezepte bleiben.{% endif %}</p>
+    <form class="abstand" method="post" action="/einstellungen/verbindungen/{{ d }}/trennen"><button class="knopf" type="submit">Jetzt trennen</button></form></details>{% endif %}
 </section>
 {% else %}<section class="karte"><p class="leise">Für die gewählten Bereiche ist keine Verbindung nötig.</p></section>
 {% endfor %}

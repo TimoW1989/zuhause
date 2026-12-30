@@ -24,8 +24,8 @@ class Foto:
     text: str
 
 
-def _abruf(v: Verbindung, transport=None) -> Abruf:
-    return Abruf(NAME, v, {"x-api-key": v.schluessel}, transport)
+def _abruf(v: Verbindung, transport=None, zeit: float = 8.0) -> Abruf:
+    return Abruf(NAME, v, {"x-api-key": v.schluessel}, transport, zeit)
 
 
 def _brauchbar(bild: dict) -> bool:
@@ -43,6 +43,11 @@ def _text(bild: dict, heute: date) -> str:
     if jahre > 0 and (aufnahme.month, aufnahme.day) == (heute.month, heute.day):
         return "Heute vor einem Jahr" if jahre == 1 else f"Heute vor {jahre} Jahren"
     return f"Aufgenommen am {aufnahme:%d.%m.%Y}"
+
+
+def antwortet(v: Verbindung, heute: date, transport=None, zeit: float = 8.0) -> None:
+    with _abruf(v, transport, zeit) as a:
+        a.json("GET", "/api/memories", list, params={"for": heute.isoformat()})
 
 
 def foto_des_tages(v: Verbindung, heute: date, transport=None) -> Foto:

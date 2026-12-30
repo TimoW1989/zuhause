@@ -32,8 +32,7 @@
     <p class="leise klein" id="sprachmodell-{{ k }}-hilfe">{{ "Genau so, wie ihn der Anbieter nennt. Gilt für Rezepte und für alles, was unten leer bleibt." if k == "modell" else "Leer: der Modellname oben." }}</p>
   </div>
   {% endfor %}{% endif %}
-  <div class="knopfleiste"><button class="knopf{{ ' knopf-haupt' if not ki.passt }}" type="submit">Prüfen und speichern</button>
-  {% if ki.passt %}<button class="knopf" type="submit" formaction="/einstellungen/verbindungen/sprachmodell/trennen" formnovalidate>Trennen</button>{% endif %}</div>
+  <div class="knopfleiste"><button class="knopf{{ ' knopf-haupt' if not ki.passt }}" type="submit">Prüfen und speichern</button></div>
   <p class="leise klein">„Prüfen“ stellt eine kleine Anfrage an das Modell für Rezepte. An den Anbieter gehen beim Lernen nur Thema, Ziel, Vorwissen, Inhalte der Lektionen und deine Fragen dazu, beim Essen nur der Text oder das Foto des Rezepts, nie Namen oder andere Daten. Im Netz nach Quellen suchen kann nur OpenRouter.</p>
   <p class="klein">{% if ki.openrouter %}<a class="tippen" href="/einstellungen/verbindungen?anbieter=anderer">Anderer Anbieter, zum Beispiel Ollama</a>{% else %}<a class="tippen" href="/einstellungen/verbindungen?anbieter=openrouter">OpenRouter verwenden</a>{% endif %}</p>
 </form>

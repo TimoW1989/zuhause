@@ -25,9 +25,9 @@ def _abruf(v: Verbindung, transport=None, zeit: float = 8.0) -> Abruf:
     return Abruf(NAME, v, {"Authorization": f"Bearer {v.schluessel}"}, transport, zeit)
 
 
-def kalender(v: Verbindung, transport=None) -> dict[str, str]:
+def kalender(v: Verbindung, transport=None, zeit: float = 8.0) -> dict[str, str]:
     """Kennung → Name aller Kalender. Dient auch als Verbindungsprüfung."""
-    with _abruf(v, transport) as a:
+    with _abruf(v, transport, zeit) as a:
         liste = a.json("GET", "/api/calendars", list)
     try:
         return {k["entity_id"]: k.get("name") or k["entity_id"] for k in liste}
@@ -173,6 +173,51 @@ def artikel_setzen(v: Verbindung, liste: str, kennung: str, offen: bool, transpo
         a.antwort("POST", "/api/services/todo/update_item", json=daten)
 
 
+# --- Einzelne Werte ----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Zustand:
+    name: str
+    wert: str
+    einheit: str
+    merkmale: dict
+
+
+def _zustand(z: dict) -> Zustand:
+    m = z.get("attributes")
+    m = m if isinstance(m, dict) else {}
+    einheit = str(m.get("unit_of_measurement") or "")[:20]
+    name = str(m.get("friendly_name") or z["entity_id"])[:120]
+    return Zustand(name, str(z.get("state")), einheit, m)
+
+
+def alle_zustaende(v: Verbindung, transport=None, zeit: float = 8.0) -> dict[str, Zustand]:
+    """Kennung → Zustand von allem, was Home Assistant kennt."""
+    with _abruf(v, transport, zeit) as a:
+        liste = a.json("GET", "/api/states", list)
+    return {
+        z["entity_id"]: _zustand(z)
+        for z in liste
+        if isinstance(z, dict) and isinstance(z.get("entity_id"), str)
+    }
+
+
+def zustaende(
+    v: Verbindung, kennungen: list[str], transport=None, zeit: float = 4.0
+) -> dict[str, Zustand]:
+    """Nur diese. Was es nicht mehr gibt, fehlt im Ergebnis."""
+    out = {}
+    with _abruf(v, transport, zeit) as a:
+        for k in kennungen:
+            try:
+                out[k] = _zustand({"entity_id": k, **a.json("GET", f"/api/states/{k}", dict)})
+            except DienstFehler as e:
+                if e.status != 404:
+                    raise
+    return out
+
+
 # --- Energie -----------------------------------------------------------------------------------
 
 EINHEITEN = {"W": 0.001, "kW": 1.0, "%": 1.0}
@@ -188,9 +233,9 @@ MESSWERTE = (
 )
 
 
-def sensoren(v: Verbindung, transport=None) -> dict[str, tuple[str, str]]:
+def sensoren(v: Verbindung, transport=None, zeit: float = 8.0) -> dict[str, tuple[str, str]]:
     """Kennung → (Name, Einheit) aller Sensoren für Leistung und Prozent."""
-    with _abruf(v, transport) as a:
+    with _abruf(v, transport, zeit) as a:
         liste = a.json("GET", "/api/states", list)
     out = {}
     for z in liste:

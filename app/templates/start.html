@@ -3,7 +3,8 @@
 {% block stil %}{% if topf %}<link rel="stylesheet" href="/static/css/finanzen.css">{% endif %}{% endblock %}
 {% block inhalt %}
 <div class="gruss"><div><h1>{{ gruss }}, {{ person.name[:1] | upper }}{{ person.name[1:] }}</h1><p class="leise">{{ datum }}</p></div><a class="knopf nur-symbol" href="/suche" aria-label="Suchen">{{ symbol("lupe") }}</a></div>
-{% if "termine" in aktive %}
+{% if haus %}<div class="stapel" hx-get="/teile/hausmeldungen" hx-trigger="load, every 15m"></div>
+{% endif %}{% if "termine" in aktive %}
 <div class="stapel" hx-get="/teile/woche" hx-trigger="load, every 15m"><section class="karte leise">Termine werden geladen …</section></div>
 {% endif %}
 {% macro kachel(b) %}<div class="stapel" hx-get="/teile/{{ b.kennung }}" hx-trigger="load, every {{ b.takt }}"><section class="karte leise">{{ b.name }}: wird geladen …</section></div>{% endmacro %}

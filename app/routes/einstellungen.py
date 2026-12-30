@@ -7,7 +7,7 @@ from contextlib import suppress
 from dataclasses import replace
 
 from fastapi import APIRouter, Body, Depends, Form, HTTPException, Request
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.background import BackgroundTasks
 from starlette.concurrency import run_in_threadpool
 
@@ -32,6 +32,7 @@ SEITEN = (
     ("zugang", "Mein Zugang", False),
 )
 EINRICHTUNG = ("personen", "bereiche", "verbindungen", "links")
+STAND_S = 3.0  # so lange darf ein Dienst brauchen, wenn nur sein Stand gefragt ist
 DIENSTE = {
     "homeassistant": (
         "Home Assistant",
@@ -413,6 +414,43 @@ def _pruefen(v: e.Verbindung, transport) -> None:
         immich.bild(v, immich.foto_des_tages(v, heute(), transport).kennung, transport)
 
 
+def _antwortet(v: e.Verbindung, transport) -> None:
+    """Kurz und kostenlos: Ist der Dienst da und nimmt er den Schlüssel?"""
+    if v.dienst == "homeassistant":
+        homeassistant.kalender(v, transport, STAND_S)
+    elif v.dienst == "paperless":
+        paperless.pruefen(v, transport, STAND_S)
+    elif v.dienst == "immich":
+        immich.antwortet(v, heute(), transport, STAND_S)
+    else:
+        try:
+            sprachmodell.modelle(v, transport, STAND_S)
+        except DienstFehler as f:
+            if f.status not in (404, 405):  # manche Anbieter haben keine Modellliste
+                raise
+
+
+@router.get("/verbindungen/{dienst}/stand", dependencies=[Depends(verwalter)])
+def verbindung_stand(request: Request, dienst: str):
+    """Lädt nach, damit ein Dienst, der schweigt, die Seite nicht aufhält."""
+    state = request.app.state
+    if dienst not in DIENSTE:
+        raise HTTPException(404)
+    with state.db.lesen() as con:
+        v = e.verbindung(con, dienst, state.settings.secret_key)
+    if v is None:
+        return HTMLResponse('<span class="leise klein">nicht verbunden</span>')
+    try:
+        state.speicher.holen(
+            ("stand", dienst, v.adresse), 20, lambda: _antwortet(v, state.transport)
+        )
+        stand, klasse = "verbunden", "marke-gut"
+    except DienstFehler as f:
+        stand = "Schlüssel abgelehnt" if f.status in (401, 403) else "antwortet nicht"
+        klasse = "marke-knapp"
+    return HTMLResponse(f'<span class="marke {klasse}">{stand}</span>')
+
+
 def _verbindungen(
     request: Request,
     status: int = 200,
@@ -446,9 +484,9 @@ def _verbindungen(
     if ha := stand.get("homeassistant"):
         try:
             if "termine" in aktive:
-                kalender = homeassistant.kalender(ha, state.transport)
+                kalender = homeassistant.kalender(ha, state.transport, STAND_S)
             if "energie" in aktive:
-                sensoren = homeassistant.sensoren(ha, state.transport)
+                sensoren = homeassistant.sensoren(ha, state.transport, STAND_S)
         except DienstFehler as f:
             kalender_fehler = str(f)
     return _seite(

@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import logging
+import re
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 
-from app import anstehend, einstellungen, energie, finanzen, schutz
+from app import anstehend, einstellungen, energie, finanzen, hausmeldungen, schutz
 from app.config import TZ
 from app.dienste import homeassistant, immich
 from app.dienste.abruf import DienstFehler
@@ -18,6 +19,10 @@ log = logging.getLogger("zuhause")
 router = APIRouter(dependencies=[Depends(angemeldet)])
 
 TAGE = 7
+# Dorthin bringt man etwas, vor der Tür steht dafür nichts
+HINBRINGEN = re.compile(
+    r"mobil\b|schadstoff|problemstoff|sondermüll|wertstoffhof|sammelstelle", re.IGNORECASE
+)
 WOCHENTAGE = ("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
 MONATE = (
     "Januar",
@@ -111,6 +116,7 @@ def start(request: Request):
         fehlt = einzurichten(con, aktive, state.settings.secret_key)
         topf = budget(con, aktive)
         eure_woche = rueckblick.zeile(con, aktive, jetzt)
+        haus = hausmeldungen.eingerichtet(con)
     darf = request.state.person.verwalter
     return render(
         request,
@@ -120,7 +126,9 @@ def start(request: Request):
         aktive=[k for k in aktive if k not in fehlt],
         # Verbindungen richtet ein, wer verwaltet; alle anderen sehen nur, was sie selbst können
         fehlt=[x for x in fehlt.values() if darf or not x[1].startswith("/einstellungen")],
-        steht_an=any(
+        haus=haus,
+        steht_an=haus
+        or any(
             k in aktive
             for k in (*anstehend.QUELLEN, "termine", *(b.kennung for b in state.bausteine))
         ),
@@ -143,19 +151,24 @@ def mehr(request: Request):
     return render(request, "mehr.html", pfad="/mehr")
 
 
-def muellhinweise(termine, kalender: str, tag) -> list[anstehend.Punkt]:
-    """Heute abgeholt, morgen abgeholt: das Zweite heißt heute rausstellen."""
+def muellhinweise(termine, kalender: str, tag, draussen=()) -> list[anstehend.Punkt]:
+    """Heute abgeholt, morgen abgeholt: das Zweite heißt heute rausstellen, außer man bringt es
+    hin. `draussen` nennt Tage, deren Tonne schon vor der Tür steht."""
     morgen = tag + timedelta(days=1)
     muell = [t for t in termine if t.kalender == kalender]
-    return [
-        anstehend.Punkt(tag, f"{t.titel} rausstellen", "wird morgen geholt", "", "tonne")
-        for t in muell
-        if t.tag == morgen
-    ] + [
-        anstehend.Punkt(tag, f"{t.titel} wird geholt", "Müllabfuhr", "", "tonne")
-        for t in muell
-        if t.tag == tag
-    ]
+    out = []
+    for abfuhr, wann in ((morgen, "morgen"), (tag, "heute")):
+        for t in (t for t in muell if t.tag == abfuhr):
+            if HINBRINGEN.search(t.titel):
+                titel, text = t.titel, wann
+            elif abfuhr in draussen:
+                continue
+            elif abfuhr == morgen:
+                titel, text = f"{t.titel} rausstellen", "wird morgen geholt"
+            else:
+                titel, text = f"{t.titel} wird geholt", "Müllabfuhr"
+            out.append(anstehend.Punkt(tag, titel, text, "", "tonne"))
+    return out
 
 
 def _kalender(request: Request) -> tuple[einstellungen.Verbindung | None, list[str], str]:
@@ -199,7 +212,9 @@ def anstehend_teil(request: Request):
     anstehend.PERSON.set(ich.id if ich else None)
     with state.db.lesen() as con:
         aktive = einstellungen.aktive_bereiche(con, state.bereiche)
-        punkte = muellhinweise(termine or [], muell, tag) + anstehend.alle(con, tag, aktive)
+        punkte = anstehend.alle(con, tag, aktive)
+    lage = hausmeldungen.lage(state, datetime.now(TZ), warten=False)
+    punkte = [*muellhinweise(termine or [], muell, tag, lage.draussen), *punkte, *lage.wartung]
     punkte += _von_bausteinen(request, aktive, tag)
     return render(request, "teile/anstehend.html", punkte=punkte, heute=tag, zeigen=6)
 
@@ -269,6 +284,16 @@ def woche(request: Request):
         fehler=fehler,
     )
     if muellhinweise(termine, muell, tag):
+        antwort.headers["HX-Trigger"] = "anstehend"
+    return antwort
+
+
+@router.get("/teile/hausmeldungen")
+def hausmeldungen_teil(request: Request):
+    """Zeigt nur die Unwetterwarnung. Der Rest erscheint unter „Steht an“, das danach neu lädt."""
+    lage = hausmeldungen.lage(request.app.state, datetime.now(TZ))
+    antwort = render(request, "teile/hausmeldungen.html", unwetter=lage.unwetter)
+    if lage.draussen or lage.wartung:
         antwort.headers["HX-Trigger"] = "anstehend"
     return antwort
 

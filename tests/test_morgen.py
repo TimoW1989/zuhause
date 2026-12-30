@@ -6,24 +6,28 @@ from datetime import timedelta
 import httpx
 import pytest
 
-from app import morgen
+from app import anstehend, morgen
 from app.web import heute
 from tests.conftest import verbinden
 
 
 @pytest.mark.parametrize(
-    ("gruppen", "lernen", "soll"),
+    ("dringend", "wichtig", "uebrig", "lernen", "soll"),
     [
-        ([[], []], "", ""),
-        ([["Tonne"], [], ["Bad"]], "", "Tonne\nBad"),
-        # von allem eins, bevor sich eine lange Liste vordrängelt
-        ([["Tonne"], ["Arzt"], ["Bad", "Flur"]], "", "Tonne\nArzt\nBad\nund 1 weiterer Punkt"),
-        ([[], ["Arzt"], ["a", "b", "c", "d"]], "Lernen", "Arzt\na\nund 3 weitere\nLernen"),
-        ([[]], "Lernen", "Lernen"),
+        ([], [[], []], [], "", ""),
+        (["Tonne"], [[], []], ["Bad"], "", "Tonne\nBad"),
+        # ein einzelner Punkt steht selbst da, statt „und 1 weiterer“
+        (["Tonne"], [["Arzt"], []], ["Bad", "Flur"], "", "Tonne\nArzt\nBad\nFlur"),
+        ([], [["Arzt"], []], ["a", "b", "c", "d"], "", "Arzt\na\nb\nund 2 weitere"),
+        # Termine und Fristen im Wechsel, vor den Aufgaben. Lernen nimmt niemandem den Platz
+        ([], [["T1", "T2", "T3"], ["F1"]], ["a"], "L", "T1\nF1\nT2\nund 2 weitere\nL"),
+        # was drängt, steht immer mit Namen da
+        (["1", "2", "3", "4"], [["Arzt"], []], ["a"], "L", "1\n2\n3\n4\nund 2 weitere\nL"),
+        ([], [[]], [], "Lernen", "Lernen"),
     ],
 )
-def test_zusammenstellen(gruppen, lernen, soll):
-    assert morgen.zusammenstellen(gruppen, lernen) == soll
+def test_zusammenstellen(dringend, wichtig, uebrig, lernen, soll):
+    assert morgen.zusammenstellen(dringend, wichtig, uebrig, lernen) == soll
 
 
 @pytest.fixture
@@ -64,8 +68,42 @@ def test_alles_zusammen(m, attrappen):
         "Biotonne rausstellen, wird morgen geholt",
         "Probe",
         "Bad putzen (seit 3 Tagen fällig)",
-        "und 1 weiterer Punkt",
+        "Flur wischen",
     ]
+
+
+def test_frist_von_morgen_steht_immer_mit_namen_da(m, attrappen, monkeypatch):
+    """So blieb sie bisher als „und 1 weiterer Punkt“ ungenannt, wenn Lernen eingeschaltet ist."""
+
+    def quelle(con, tag):
+        return [
+            anstehend.Punkt(tag + timedelta(days=n), f"Frist in {n}", "Vertrag", "/x")
+            for n in (1, 7, 3)
+        ]
+
+    monkeypatch.setitem(anstehend.QUELLEN, "projekte", quelle)
+    m.post("/lernen/plan", data={"plan": "linux"})
+    _termine(attrappen, "muell", "Biotonne", tag=1)
+    _termine(attrappen, "familie", "Eins", "Zwei")
+    for name in ("Bad putzen", "Flur wischen"):
+        _aufgabe(m, name)
+    zeilen = morgen.text(m.app.state, 1, heute()).split("\n")
+    assert zeilen[:4] == [
+        "Biotonne rausstellen, wird morgen geholt",
+        "Frist in 1 (Vertrag)",
+        "Eins",
+        "und 4 weitere",
+    ]
+    assert zeilen[4].startswith("Lernen: etwa ") and len(zeilen) == 5
+
+
+def test_garantie_ist_eine_frist(m, attrappen, monkeypatch):
+    for k in ("muell", "familie"):
+        _termine(attrappen, k)
+    liste = ["Bad", "Flur", "Flur 2", "Garantie endet am 3.2.: Ofen", "Garantie endet heute: Herd"]
+    monkeypatch.setattr("app.haushalt.faelliges", lambda *a: liste)
+    zeilen = morgen.text(m.app.state, 1, heute()).split("\n")
+    assert zeilen == [liste[4], liste[3], "Bad", "und 2 weitere"]
 
 
 def test_ohne_kalender_kommt_der_rest(m, attrappen):

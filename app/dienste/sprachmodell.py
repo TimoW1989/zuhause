@@ -275,14 +275,14 @@ def _modell(m: dict) -> Modell | None:
     )
 
 
-def modelle(v: Verbindung, transport=None) -> dict[str, Modell]:
+def modelle(v: Verbindung, transport=None, zeit: float = 6.0) -> dict[str, Modell]:
     """Die Modelle des Anbieters, soweit er etwas über sie sagt. Kostet nichts.
 
     Ohne Schlüssel geht es bei OpenRouter auch: Die Liste ist dort öffentlich.
     """
     kopf = {"Authorization": f"Bearer {v.schluessel}"} if v.schluessel else {}
     try:
-        with Abruf(NAME, v, kopf, transport, 6) as a:
+        with Abruf(NAME, v, kopf, transport, zeit) as a:
             daten = a.json("GET", "/models", dict)
     except RecursionError:
         raise DienstFehler("Unter dieser Adresse antwortet kein Sprachmodell.", 200) from None

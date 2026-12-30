@@ -56,8 +56,8 @@ def _liste(a: Abruf, **suche) -> dict:
     return d
 
 
-def pruefen(v: Verbindung, transport=None) -> None:
-    with _abruf(v, transport) as a:
+def pruefen(v: Verbindung, transport=None, zeit: float = 4.0) -> None:
+    with _abruf(v, transport, zeit) as a:
         _liste(a, page_size=1, fields="id")
 
 
