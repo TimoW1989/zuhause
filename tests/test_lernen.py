@@ -548,6 +548,22 @@ def test_obergrenze_im_monat(modell, attrappen):
     assert "2 von 2 Anfragen" in modell.get("/lernen/einstellungen").text
 
 
+def test_nur_verwalter_aendern_die_grenzen(modell):
+    modell.post("/lernen/einstellungen", data=EINSTELLUNGEN | {"grenze": "7", "geld": "3"})
+    anmelden(modell, "Kim")
+    seite = modell.get("/lernen/einstellungen").text
+    assert 'name="geld"' not in seite and 'name="grenze"' not in seite
+    assert "3,00 $" in seite, "wie viel frei ist, sehen alle"
+    r = modell.post(
+        "/lernen/einstellungen", data=EINSTELLUNGEN | {"grenze": "900", "geld": "90", "karten": "7"}
+    )
+    s = lesen(modell, ki.stand)
+    assert (r.status_code, s.grenze, s.geld) == (303, 7, 3)
+    eigenes = {k: w for k, w in EINSTELLUNGEN.items() if k not in ("grenze", "geld")}
+    assert modell.post("/lernen/einstellungen", data=eigenes | {"karten": "8"}).status_code == 303
+    assert lesen(modell, lernkarten.wahl, 2).karten == 8
+
+
 def test_waehrend_etwas_laeuft(modell, attrappen):
     weiter = threading.Event()
     attrappen_antwort = attrappen._modell

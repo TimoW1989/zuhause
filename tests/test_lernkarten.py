@@ -418,6 +418,22 @@ def test_import_wie_anki_ihn_schreibt():
     assert f.karten == [("a <b>", "b;c", False)]
 
 
+def test_import_ohne_html_behaelt_spitze_klammern():
+    zeile = 'Was macht <img src="a.png">?\tZeigt ein Bild[sound:a.mp3]\n'
+    f = lernanki.lesen(f"#separator:tab\n#html:false\n{zeile}".encode())
+    assert f.karten == [('Was macht <img src="a.png">?', "Zeigt ein Bild", False)]
+    (mit,) = lernanki.lesen(zeile.encode()).karten
+    assert mit[0] == "Was macht ?", "ohne die Angabe ist es ein Bild"
+
+
+def test_umkehrung_ueberlebt_den_weg_ueber_anki(an):
+    thema(an)
+    daten = {"frage": "Hund", "antwort": "dog", "umkehr": "1"}
+    assert an.post("/lernen/themen/1/karte", data=daten).status_code == 303
+    r = an.get("/lernen/themen/1/export/umkehr")
+    assert lernanki.lesen(r.content).karten == [("Hund", "dog", True)]
+
+
 @pytest.mark.parametrize(
     ("inhalt", "text"),
     [

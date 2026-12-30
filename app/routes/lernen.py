@@ -786,6 +786,7 @@ def einstellungen_speichern(
     geld: str = Form(""),
     ich: int = Ich,
 ):
+    verwalter = request.state.person.verwalter
     try:
         w = lernkarten.Wahl(
             _zahl(karten, "Wiederholungen am Tag", *lernkarten.KARTEN_GRENZEN),
@@ -793,15 +794,17 @@ def einstellungen_speichern(
             _zahl(neu, "Neue Karten am Tag", *lernkarten.NEU_GRENZEN),
             _zahl(behalten, "Behalten", *lernkarten.BEHALTEN_GRENZEN),
         )
-        hoechstens = _zahl(grenze, "Anfragen im Monat", 0, ki.GRENZE_MAX)
-        cent = ki.geld_lesen(geld)
+        if verwalter:  # das Geld gehört allen, siehe Verbindungen
+            hoechstens = _zahl(grenze, "Anfragen im Monat", 0, ki.GRENZE_MAX)
+            cent = ki.geld_lesen(geld)
     except EingabeFehler as f:
         werte = {"karten": karten[:20], "startseite": bool(startseite), "grenze": grenze[:20]}
         werte |= {"neu": neu[:20], "behalten": behalten[:20], "geld": geld[:20]}
         return _einstellungen(request, ich, 422, werte, str(f))
     with request.app.state.db.schreiben() as con:
         lernkarten.wahl_setzen(con, ich, w)
-        einstellungen.setzen(con, "sprachmodell_grenze", hoechstens)
-        einstellungen.setzen(con, "sprachmodell_geld", cent)
+        if verwalter:
+            einstellungen.setzen(con, "sprachmodell_grenze", hoechstens)
+            einstellungen.setzen(con, "sprachmodell_geld", cent)
     hinweis(request, "Einstellungen gespeichert.")
     return _zu("/lernen/einstellungen")

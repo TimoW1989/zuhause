@@ -30,7 +30,10 @@ SORTEN = {
     "umkehr": "Karten mit Umkehrung",
     "luecke": "Lückentexte",
 }
-_MEDIEN = re.compile(r"\[sound:[^\]]*\]|<img\b[^>]*>", re.IGNORECASE)
+_TON = re.compile(r"\[sound:[^\]]*\]", re.IGNORECASE)
+_BILD = re.compile(r"<img\b[^>]*>", re.IGNORECASE)
+# So heißt die Sorte in Anki. Kennt es den Namen nicht, fragt es beim Import danach
+_NOTIZ_UMKEHR = "Basic (and reversed card)"
 _HTML = re.compile(
     r"</?(?:br|div|p|b|i|u|em|strong|span|ul|ol|li|a|img|font|sub|sup)\b[^>]*>", re.I
 )
@@ -55,6 +58,8 @@ def schreiben(zeilen: list[sqlite3.Row], art: str, thema: str) -> str:
     aus = io.StringIO()
     spalten = ("Text", "Zusatz") if art == "luecke" else ("Vorderseite", "Rückseite")
     aus.write("#separator:tab\n#html:false\n")
+    if art == "umkehr":
+        aus.write(f"#notetype:{_NOTIZ_UMKEHR}\n")
     aus.write("#columns:" + "\t".join((*spalten, "Schlagwörter")) + "\n#tags column:3\n")
     schlagwort = re.sub(r"[\s:]+", "_", thema.strip())
     w = csv.writer(aus, delimiter="\t", lineterminator="\n")
@@ -117,7 +122,7 @@ def lesen(inhalt: bytes) -> Fund:
             except EingabeFehler:
                 ausgelassen += 1
                 continue
-            umkehr = re.search(r"reversed|umgekehrt|beidseitig|umkehr", art, re.I)
+            umkehr = re.search(r"reversed|umgekehrt|beidseitig|beide richt|umkehr", art, re.I)
             aus.append((frage, antwort, bool(umkehr)))
     except csv.Error:
         raise EingabeFehler("Die Datei ist nicht lesbar. Bitte als Text exportieren.") from None
@@ -128,10 +133,10 @@ def lesen(inhalt: bytes) -> Fund:
 
 def _klar(feld: str, kopf: dict[str, str]) -> str:
     """HTML wird zu Text, Bilder und Töne fallen weg. Bei `#html:false` ist < nur ein Zeichen."""
-    feld = _MEDIEN.sub("", feld)
+    feld = _TON.sub("", feld)
     html = kopf.get("html", "").lower()
     if html == "true" or (html != "false" and _HTML.search(feld)):
-        return rezeptseite.klartext(feld)
+        return rezeptseite.klartext(_BILD.sub("", feld))
     return feld.strip()
 
 
