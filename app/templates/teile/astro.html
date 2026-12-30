@@ -1,6 +1,6 @@
 <section class="karte" aria-labelledby="t-astro">
   <div class="kopfzeile"><h2 id="t-astro">Astro heute Nacht</h2><a href="/astro">Öffnen</a></div>
-  {% if n and n.punkte is not none %}<p class="wert">{{ ueberschrift }}</p><p class="leise">{{ n.punkte }} von 100. {{ text }}</p>
+  {% if n and n.punkte is not none %}<p class="wert">{{ ueberschrift }}</p><p class="leise">{{ n.punkte }} von 100. {{ text }}</p><p class="leise klein">Wetter von {{ stand }} Uhr</p>
   {% elif fehler %}<p class="leise">{{ fehler }}</p>
   {% elif n %}<p class="leise">{{ text }}</p>
   {% else %}<p class="leise">Es fehlt noch der Standort.{% if person.verwalter %} <a href="/einstellungen/astro">Eintragen</a>{% endif %}</p>{% endif %}

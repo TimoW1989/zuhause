@@ -319,7 +319,7 @@ def test_nur_anbieter_ohne_speicherung(attrappen):
 
 
 def test_modelle_je_rolle(an, attrappen):
-    assert "claude-opus-5.6" in an.get("/einstellungen/verbindungen").text
+    assert "~anthropic/claude-opus-latest" in an.get("/einstellungen/verbindungen").text
     assert modell_verbinden(an, OPENROUTER, planen="gibt/es-nicht").status_code == 422
     assert modell_verbinden(an, OPENROUTER, planen="anthropic/claude-opus-5.6").status_code == 303
     key = an.app.state.settings.secret_key

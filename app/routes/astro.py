@@ -69,15 +69,28 @@ def begruendung(n: astro.Nacht) -> str:
     return f"{', '.join(teile)}. {mond}"
 
 
+def _wetter(state, ort):
+    """Die Vorhersage und wann sie geholt wurde."""
+    return state.speicher.holen(
+        ("wetter", ort),
+        1800,
+        lambda: (wetter.vorhersage(ort, state.transport), datetime.now(UTC)),
+    )
+
+
+def _wetter_stand(state) -> str:
+    with state.db.lesen() as con:
+        ort = einstellungen.astro(con).ort
+    return _uhr(_wetter(state, ort)[1])
+
+
 def naechte(state) -> list[astro.Nacht] | None:
     """`None`, solange kein Standort eingetragen ist."""
     with state.db.lesen() as con:
         ort = einstellungen.astro(con).ort
     if ort is None:
         return None
-    vorhersage = state.speicher.holen(
-        ("wetter", ort), 1800, lambda: wetter.vorhersage(ort, state.transport)
-    )
+    vorhersage, _ = _wetter(state, ort)
     return astro.naechste(ort, vorhersage, datetime.now(UTC))
 
 
@@ -103,6 +116,7 @@ def kachel(request: Request):
         fehler=fehler,
         ueberschrift=ueberschrift(n) if n else "",
         text=begruendung(n) if n else "",
+        stand=_wetter_stand(request.app.state) if n else "",
     )
 
 
@@ -118,6 +132,7 @@ def seite(request: Request):
             "n": n,
             "ueberschrift": ueberschrift(n),
             "text": begruendung(n),
+            "stand": _wetter_stand(request.app.state),
             "stunden": [
                 {
                     "uhr": s.beginn.astimezone(TZ).hour,

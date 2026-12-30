@@ -84,9 +84,43 @@ def einzurichten(con, aktive: list[str], schluessel: str) -> dict[str, tuple[str
 
 
 def _gruss(stunde: int) -> str:
-    if 5 <= stunde < 11:
+    if stunde < 5:
+        return "Hallo"
+    if stunde < 11:
         return "Guten Morgen"
-    return "Guten Tag" if 11 <= stunde < 18 else "Guten Abend"
+    return "Guten Tag" if stunde < 18 else "Guten Abend"
+
+
+ERSTE_SCHRITTE = (  # Bereich, ob es dort schon etwas gibt, Text, Ziel
+    (
+        "haushalt",
+        "SELECT 1 FROM haushalt_aufgabe LIMIT 1",
+        "Aufgaben im Haushalt aussuchen",
+        "/haushalt/vorschlaege",
+    ),
+    ("essen", "SELECT 1 FROM essen_rezept LIMIT 1", "Das erste Rezept holen", "/essen/holen"),
+    (
+        "finanzen",
+        "SELECT 1 FROM finanz_posten LIMIT 1",
+        "Einnahmen und Verträge eintragen",
+        "/finanzen/vertraege",
+    ),
+    (
+        "projekte",
+        "SELECT 1 FROM projekte_projekt LIMIT 1",
+        "Ein Vorhaben am Haus anlegen",
+        "/projekte",
+    ),
+    ("lernen", "SELECT 1 FROM lernen_weg LIMIT 1", "Ein Thema zum Lernen aussuchen", "/lernen"),
+)
+
+
+def erste_schritte(con, aktive: list[str]) -> list[tuple[str, str]]:
+    """Leere Bereiche haben keine Kachel. Solange noch gar nichts da ist, steht hier der Anfang."""
+    da = [x for x in ERSTE_SCHRITTE if x[0] in aktive]
+    if any(con.execute(sql).fetchone() for _, sql, *_ in da):
+        return []
+    return [(text, ziel) for *_, text, ziel in da]
 
 
 def budget(con, aktive: list[str]) -> dict | None:
@@ -110,6 +144,7 @@ def start(request: Request):
         links = einstellungen.links(con)
         fehlt = einzurichten(con, aktive, state.settings.secret_key)
         topf = budget(con, aktive)
+        anfang = erste_schritte(con, aktive)
         eure_woche = rueckblick.zeile(con, aktive, jetzt)
     darf = request.state.person.verwalter
     return render(
@@ -132,6 +167,7 @@ def start(request: Request):
         bausteine=[b for b in request.app.state.bausteine if b.kennung in aktive],
         links=links,
         topf=topf,
+        anfang=anfang,
         eure_woche=eure_woche,
         gruppen=finanzen.BUDGETGRUPPEN,
         pfad="/",

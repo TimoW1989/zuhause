@@ -1,6 +1,7 @@
 """Astro: Rechnung, Seite, Einstellungen und die Nachricht aufs Handy."""
 
 import json
+import re
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 
@@ -153,7 +154,8 @@ def test_seite_und_kachel(c, attrappen):
     seite = c.get("/astro").text
     assert "Klarer Himmel in Prozent" in seite and "Seestar S50" in seite
     assert "Die nächsten Nächte" in seite and "Open-Meteo.com" in seite
-    assert "von 100" in c.get("/teile/astro").text
+    kachel = c.get("/teile/astro").text
+    assert "von 100" in kachel and re.search(r"Wetter von \d\d:\d\d Uhr", kachel)
     assert 'href="/astro"' in c.get("/").text
     # einmal gefragt, und nur mit gerundetem Standort
     assert len(attrappen.aufrufe) == 1

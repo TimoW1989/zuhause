@@ -67,7 +67,7 @@ def test_nicht_gefunden_ist_eine_seite(c):
 
 def test_gruss():
     stunden = [_gruss(h) for h in (3, 8, 14, 20)]
-    assert stunden == ["Guten Abend", "Guten Morgen", "Guten Tag", "Guten Abend"]
+    assert stunden == ["Hallo", "Guten Morgen", "Guten Tag", "Guten Abend"]
 
 
 def test_noch_nichts_verbunden(c):
@@ -310,3 +310,14 @@ def test_speicher_merkt_sich_auch_fehler():
         with pytest.raises(DienstFehler):
             s.holen("x", 600, laden)
     assert len(aufrufe) == 2
+
+
+def test_so_faengst_du_an(c):
+    c.post("/einstellungen/bereiche", data={"bereich": ["haushalt", "essen"]})
+    seite = c.get("/").text
+    assert (
+        "So fängst du an" in seite and "/haushalt/vorschlaege" in seite and "/essen/holen" in seite
+    )
+    assert "/finanzen/vertraege" not in seite
+    c.post("/haushalt/neu", data={"name": "Fegen", "faellig": "2027-03-10"})
+    assert "So fängst du an" not in c.get("/").text
