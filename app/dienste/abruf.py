@@ -20,9 +20,10 @@ NICHT_ERREICHBAR_S = 30.0
 class DienstFehler(RuntimeError):
     """Meldung für die Oberfläche, ohne Zugangsdaten."""
 
-    def __init__(self, text: str, status: int = 0):
+    def __init__(self, text: str, status: int = 0, zu_spaet: bool = False):
         super().__init__(text)
         self.status = status
+        self.zu_spaet = zu_spaet  # nur die Wartezeit war zu kurz
 
 
 class KeineAntwort(DienstFehler):
@@ -50,9 +51,9 @@ class Abruf:
         try:
             r = self._http.request(methode, pfad, **kw)
         except httpx.ReadTimeout:
-            raise KeineAntwort(f"{self.name} antwortet nicht rechtzeitig.") from None
+            raise KeineAntwort(f"{self.name} antwortet nicht rechtzeitig.", zu_spaet=True) from None
         except httpx.TimeoutException:
-            raise DienstFehler(f"{self.name} antwortet nicht rechtzeitig.") from None
+            raise DienstFehler(f"{self.name} antwortet nicht rechtzeitig.", zu_spaet=True) from None
         except (httpx.ReadError, httpx.RemoteProtocolError):
             raise KeineAntwort(f"{self.name} hat die Verbindung abgebrochen.") from None
         except (httpx.HTTPError, httpx.InvalidURL):
