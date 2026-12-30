@@ -123,6 +123,20 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
   cursor: pointer;
 }
 .knopf:hover { background: var(--farbe-flaeche-2); }
+/* Was länger als einen Augenblick dauert, zeigt sich: Die Knöpfe werden blass, oben läuft ein
+ * Streifen. Schnelle Antworten sollen nicht flackern, deshalb erst nach 0,4 Sekunden. */
+form:is(.htmx-request, [data-gesendet]) button { animation: warten 0.2s 0.4s forwards; }
+body:has(form.htmx-request, input.htmx-request, form[data-gesendet], a[aria-busy="true"])::after {
+  content: ""; position: fixed; z-index: 40; inset: env(safe-area-inset-top) auto auto 0; width: 35%; height: 4px;
+  background: var(--farbe-akzent); opacity: 0; pointer-events: none;
+  animation: warten-da 0.2s 0.4s forwards, warten-lauf 1.2s 0.4s infinite ease-in-out;
+}
+@keyframes warten { to { opacity: 0.5; } }
+@keyframes warten-da { to { opacity: 1; } }
+@keyframes warten-lauf { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+@media (prefers-reduced-motion: reduce) {
+  body:has(form.htmx-request, input.htmx-request, form[data-gesendet], a[aria-busy="true"])::after { width: 100%; animation: warten-da 0.2s 0.4s forwards; }
+}
 .knopf-haupt { border-color: var(--farbe-akzent); background: var(--farbe-akzent); color: var(--farbe-akzent-text); }
 .knopf-haupt:hover { background: var(--farbe-akzent); filter: brightness(1.1); }
 .knopfleiste { display: flex; flex-wrap: wrap; gap: 0.75rem; }
@@ -191,14 +205,14 @@ details > summary { min-height: 2.75rem; padding: 0.6rem 0; color: var(--farbe-a
 .umbruch > details { flex: 1 0 100%; }
 .adresse { overflow-wrap: anywhere; }
 
-@media (max-width: 1023px) {
+@media (max-width: 63.99rem) {
   main { gap: 1.125rem; padding: 1.5rem 1.75rem; }
   .zwei, .stapel { gap: 1.125rem; }
   .mit-seiten { grid-template-columns: minmax(0, 1fr); }
   .seiten ul { display: flex; flex-wrap: wrap; }
   .schritte { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
 }
-@media (max-width: 640px) {
+@media (max-width: 40rem) {
   main { padding: 1.25rem 1rem; }
   h1 { font-size: 1.7rem; }
   .karte { padding: 1.1rem; }
@@ -224,6 +238,7 @@ details > summary { min-height: 2.75rem; padding: 0.6rem 0; color: var(--farbe-a
 .abstand { margin-top: 1.5rem; }
 .formular h3 { font-size: 1.0625rem; font-weight: 600; }
 .paar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.paar-lang { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
 
 /* Energie */
 .satz { margin-bottom: 0.875rem; font-size: 1.375rem; font-weight: 600; line-height: 1.25; }
@@ -291,7 +306,7 @@ progress::-moz-progress-bar { background: var(--farbe-balken); }
 
 /* Blatt von unten, siehe menue.js. Die Reiter oben fallen dann weg, die Überschrift nennt die Seite. */
 .unterseite { display: none; }
-@media (max-width: 1023px) and (scripting: enabled) {
+@media (max-width: 63.99rem) and (scripting: enabled) {
   :root:not(.ohne-blatt) .unterseiten { display: none; }
   :root:not(.ohne-blatt) .unterseite { display: inline; }
 }
@@ -325,9 +340,43 @@ progress::-moz-progress-bar { background: var(--farbe-balken); }
 .blatt-liste a[aria-current] { background: var(--farbe-akzent-leise); font-weight: 600; }
 .blatt-liste .zahl { padding: 0.05rem 0.55rem; border-radius: 8px; background: var(--farbe-akzent-leise); font-size: 0.875rem; font-weight: 600; }
 .vonunten .knopf-haupt { width: 100%; justify-content: center; }
-@media (min-width: 1024px) { .vonunten, .schleier { display: none; } }
+@media (min-width: 64rem) { .vonunten, .schleier { display: none; } }
 @media (prefers-reduced-motion: reduce) { .vonunten, .schleier { transition: none; } }
 
 /* Sprachmodell: Das Textfeld kommt erst mit „Anderes Modell“ */
 .modellfeld:has(option[value="anderes"]:not(:checked)) .anderes { display: none; }
 .modellhinweis { display: grid; gap: 0.5rem; margin-bottom: 1rem; overflow-wrap: anywhere; }
+
+/* Handy mit stark vergrößerter Schrift: 390 px sind bei doppelter Größe nur 12 rem. Dann zählt, dass
+ * alles lesbar bleibt: ein Feld je Zeile, schmale Ränder, lange Wörter brechen um. Das gilt für alle
+ * Bereiche, deshalb steht es hier und geht mit :root den einzelnen Dateien vor. */
+@media screen and (max-width: 17rem) {
+  :root main { gap: 1rem; padding: 0.75rem 0.5rem; hyphens: auto; overflow-wrap: anywhere; }
+  :where(main *) { min-width: 0; }
+  :root h1 { font-size: 1.35rem; }
+  :root .satz, :root .wert, :root .urteil h2 { font-size: 1.15rem; }
+  :root .karte { padding: 0.6rem; }
+  :root .karte-woche { padding: 0.25rem; }
+  :root .knopf { max-width: 100%; padding: 0.25rem 0.5rem; white-space: normal; }
+  :root .nur-symbol { padding: 0; }
+  :root .leiste { margin: 0 -0.5rem; padding: 2px 0.5rem; }
+  :root .leiste > li { flex: none; }
+  :root .leiste .knopf { max-width: none; white-space: nowrap; }
+  :root .marke { flex: 0 1 auto; }
+  :root .portionen { flex-wrap: wrap; }
+  :root :is(.plantag, .gerichtzeile, .rezeptkachel) .gericht-bild { display: none; }
+  :root .rezeptkachel .text { padding-left: 0.6rem; }
+  :root .stand { flex-wrap: wrap; }
+  :root .fluss dd { white-space: normal; }
+  :root .rang > li { display: flex; flex-wrap: wrap; }
+  :root .rang .text { flex: 1 0 60%; }
+  :root .rechnung div { flex-wrap: wrap; }
+  :root .paar, :root .mit-seiten { grid-template-columns: minmax(0, 1fr); }
+  :root table { display: block; position: relative; max-width: 100%; overflow-x: auto; overflow-wrap: normal; }
+  /* Sieben Tage nebeneinander: Die Schrift richtet sich nach der Breite */
+  :root .woche, :root .naechte { gap: 0; }
+  :root .tag-zahl, :root .naechte strong { font-size: 4.6vw; }
+  :root .tag-name, :root .naechte li { font-size: 3.4vw; }
+  :root .punkte > li, :root .kopfzeile { flex-wrap: wrap; }
+  :root .punkte .text { flex-basis: 6rem; }
+}
