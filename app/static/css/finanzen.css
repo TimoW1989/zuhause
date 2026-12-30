@@ -53,6 +53,7 @@ form:has(select[name="projekt"] option[value=""]:not(:checked)) .nur-eigenes { d
 .punkte .text .ziel-link { display: inline; }
 
 /* Budget */
+.zwei:has(> .stapel) > .karte { align-self: start; }
 .blaettern { display: flex; gap: 0.5rem; }
 .toepfe { display: grid; gap: 0.875rem; margin: 1rem 0; padding: 0; list-style: none; }
 .toepfe li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; }

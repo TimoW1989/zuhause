@@ -1251,6 +1251,76 @@ def test_rezept_drucken_am_pc(browser, server, zustand):
         kontext.close()
 
 
+@pytest.fixture
+def angemeldet(browser, server, zustand):
+    """Öffnet eine Seite in der gewünschten Größe."""
+    offen = []
+
+    def oeffnen(groesse, pfad):
+        breite, hoehe = GROESSEN[groesse]
+        kontext = browser.new_context(
+            base_url=server[0],
+            viewport={"width": breite, "height": hoehe},
+            storage_state=zustand,
+        )
+        offen.append(kontext)
+        s = kontext.new_page()
+        s.goto(pfad)
+        return s
+
+    yield oeffnen
+    for kontext in offen:
+        kontext.close()
+
+
+@pytest.mark.parametrize("groesse", GROESSEN)
+def test_karteikarte_springt_nicht(angemeldet, groesse):
+    s = angemeldet(groesse, "/lernen/karten")
+    karte, zeigen = s.locator("#abfrage"), s.get_by_text("Antwort zeigen")
+    vorher = karte.bounding_box(), s.locator("#t-frage").bounding_box(), zeigen.bounding_box()["y"]
+    zeigen.click()
+    gut = s.get_by_role("button", name="Gut")
+    nachher = karte.bounding_box(), s.locator("#t-frage").bounding_box(), gut.bounding_box()["y"]
+    assert nachher == vorher
+
+
+@pytest.mark.parametrize("groesse", GROESSEN)
+def test_quellen_und_tutor_neben_der_lektion(angemeldet, groesse):
+    s = angemeldet(groesse, "/lernen/lektion/14")
+    neben, text = s.locator("#neben"), s.locator(".lektion-haupt")
+    if GROESSEN[groesse][0] < 1024:
+        assert neben.bounding_box()["y"] > text.bounding_box()["y"] + text.bounding_box()["height"]
+        s.goto("/lernen/lektion/14?schritt=fertig")
+        expect(neben).to_be_hidden()
+        return
+    assert neben.bounding_box()["x"] > text.bounding_box()["x"] + text.bounding_box()["width"]
+    # Ein langer Tutortext neben einer noch längeren Lektion: Das Ende ist mitten im Lesen zu sehen
+    s.evaluate("""() => {
+        const fuelle = (e, n) => e.append(...Array.from({length: n}, () => {
+            const p = document.createElement("p"); p.textContent = "Zeile"; return p; }));
+        fuelle(document.querySelector("#tutor"), 40);
+        fuelle(document.querySelector(".lektion-haupt"), 120);
+    }""")
+    hoehe = GROESSEN[groesse][1]
+    s.mouse.move(100, 400)
+    s.mouse.wheel(0, 2000)
+    ende = s.locator("#tutor > p").last
+    expect(ende).to_be_in_viewport()
+    assert neben.bounding_box()["y"] < 0
+    assert hoehe - 40 < neben.bounding_box()["y"] + neben.bounding_box()["height"] < hoehe
+    # Wer beim Bewerten fragt, bleibt dort
+    s.goto("/lernen/lektion/14?schritt=fertig")
+    expect(neben).to_be_visible()
+    assert s.locator("#tutor input[name=schritt]").first.input_value() == "fertig"
+
+
+@pytest.mark.parametrize(("groesse", "reihen"), [("handy", 7), ("ipad-quer", 1), ("pc", 1)])
+def test_wochenplan_sieben_nebeneinander(angemeldet, groesse, reihen):
+    s = angemeldet(groesse, "/essen")
+    oben = s.locator(".plantag").evaluate_all("t => t.map(e => e.getBoundingClientRect().top)")
+    assert len(oben) == 7 and len(set(oben)) == reihen
+
+
 def test_essen_handy_ohne_javascript(browser, server, zustand):
     kontext = browser.new_context(
         base_url=server[0],

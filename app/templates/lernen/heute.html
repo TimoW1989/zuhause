@@ -10,6 +10,7 @@
   <p class="abstand"><a class="knopf" href="/lernen/themen/neu">{{ symbol("plus") }}Eigenes Thema</a></p>
 </section>
 {% else %}
+<div class="heute">
 {% if h.stapel.abfragen %}<section class="karte" aria-labelledby="t-wdh">
   <div class="kopfzeile"><h2 class="gross" id="t-wdh">{{ "Eine Karte" if h.stapel.offen == 1 else h.stapel.offen ~ " Karten" }}</h2>{% if h.stapel.wiederholt %}<span class="leise klein">{{ h.stapel.wiederholt }} heute schon geschafft</span>{% endif %}</div>
   <p class="leise">{% if h.wackelt or (h.weiter and not h.gelesen) %}Erst kurz wiederholen, dann geht es weiter.{% else %}Kurz wiederholen, dann bist du fertig.{% endif %}</p>
@@ -33,6 +34,7 @@
   {% if s.art == "lektion" and a and a.lektion == s.nr and a.laeuft %}<p class="leise">Der Text entsteht gerade.</p>{% elif not s.lesbar %}<p class="leise">Geplant, aber noch nicht geschrieben.</p>{% endif %}
   <p class="abstand"><a class="knopf{{ ' knopf-haupt breit' if erste }}" href="{{ s.ziel }}">{{ "Lektion beginnen" if s.art == "lektion" else "Projekt ansehen" if s.art == "projekt" else "Zur Prüfung" }}</a></p>
 </section>{% endfor %}
+</div>
 <section class="karte" aria-labelledby="t-kann">
   <h2 id="t-kann">Was du kannst</h2>
   <ul class="punkte themen">{% for w in h.wege %}<li><span class="text"><a href="/lernen/themen/{{ w.thema.id }}">{{ w.thema.name }}</a>{% if w.lektionen %}<progress max="{{ w.lektionen | length }}" value="{{ w.gelernt }}" aria-label="Fortschritt {{ w.thema.name }}"></progress>{% endif %}<span class="leise klein">{% if w.lektionen %}{{ w.gelernt }} von {{ w.lektionen | length }} Lektionen{% else %}noch keine Lektionen{% endif %}</span>

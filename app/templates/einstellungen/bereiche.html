@@ -15,9 +15,9 @@
   <h2 id="t-n">Passwortabfrage der Finanzen</h2>
   {{ m.fehlermeldung(fehler) }}
   {% if nachfrage %}<p class="leise">Nach 15 Minuten Pause fragen die Finanzen noch einmal nach dem Passwort. Ohne Abfrage reicht die normale Anmeldung.</p><br>
-  <form method="post" action="/einstellungen/finanzen-nachfrage">
+  <form class="formular" method="post" action="/einstellungen/finanzen-nachfrage">
     <div class="feld"><label for="n-passwort">Dein Passwort</label><input id="n-passwort" type="password" name="passwort" autocomplete="current-password" required></div>
-    <button class="knopf" type="submit">Abfrage ausschalten</button>
+    <div><button class="knopf" type="submit">Abfrage ausschalten</button></div>
   </form>
   {% else %}<p class="leise">Ausgeschaltet. Wer angemeldet ist, sieht die Finanzen sofort.</p><br>
   <form method="post" action="/einstellungen/finanzen-nachfrage"><input type="hidden" name="an" value="true"><button class="knopf" type="submit">Abfrage einschalten</button></form>{% endif %}

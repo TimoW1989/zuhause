@@ -49,6 +49,12 @@ fieldset legend { margin-bottom: 0.35rem; }
 .laden-kopf a { color: inherit; }
 .nebenbei .leere { margin-top: 0.5rem; }
 .leere .knopf { font-weight: 500; }
+@media (min-width: 1024px) {
+  /* Läden nebeneinander */
+  .stapel#artikelliste { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .stapel#artikelliste:has(> section:nth-of-type(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stapel#artikelliste > :is(:not(section), section:only-of-type) { grid-column: 1 / -1; }
+}
 .abgehakt { padding-block: 0.5rem; }
 .abgehakt[open] { padding-bottom: 1.25rem; }
 

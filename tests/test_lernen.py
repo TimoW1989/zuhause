@@ -632,6 +632,12 @@ def test_tutor_antwortet_maskiert(lektion, attrappen):
     assert lektion.post("/lernen/lektion/1/tutor", data={"art": "einfach"}).status_code == 404
 
 
+def test_tutor_bleibt_beim_schritt(lektion):
+    for schritt, ziel in (("fertig", "?schritt=fertig#tutor"), ("x", "#tutor"), ("", "#tutor")):
+        r = lektion.post("/lernen/lektion/1/tutor", data={"art": "x", "schritt": schritt})
+        assert r.headers["location"] == f"/lernen/lektion/1{ziel}"
+
+
 def test_tutor_doppeltipp_neustart_und_ausfall(lektion, attrappen):
     weiter, echt = threading.Event(), attrappen._modell
     attrappen._modell = lambda r: (weiter.wait(10), echt(r))[1]

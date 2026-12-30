@@ -1,4 +1,5 @@
 {% extends "lernen/rahmen.html" %}
+{% block breite %}schmal{% endblock %}
 {% block titel %}{{ "Thema bearbeiten" if thema else "Neues Thema" }}{% endblock %}
 {% block zurueck %}{% if thema %}<a class="zurueck" href="/lernen/themen/{{ thema.id }}">{{ thema.name }}</a>{% else %}<a class="zurueck" href="/lernen/themen">Themen</a>{% endif %}{% endblock %}
 {% block ueberschrift %}{{ "Thema bearbeiten" if thema else "Neues Thema" }}{% endblock %}
