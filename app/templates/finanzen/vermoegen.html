@@ -19,7 +19,7 @@
   <div class="formular abstand-klein">
   {{ m.fehlermeldung(fehler) }}
   {{ g.text("tag", "Stand vom", f.tag or heute.isoformat(), art="date", pflicht=true) }}
-  {% for k in konten %}{{ g.geld("konto-" ~ k.id, k.name, f["konto-" ~ k.id] if fehler else k.betrag | eingabe, hilfe="zuletzt am " ~ (k.tag | tag) if k.tag else "", pflicht=false, minus=true) }}{% endfor %}
+  {% for k in konten %}{{ g.geld("konto-" ~ k.id, k.name, f["konto-" ~ k.id] if fehler else k.betrag | eingabe, hilfe=("zuletzt am " ~ (k.tag | tag) if k.tag else "") ~ (", zählt für Vorhaben" if k.zaehlt else ""), pflicht=false, minus=true) }}{% endfor %}
   <div><button class="knopf knopf-haupt" type="submit">Stände speichern</button></div>
   </div>
 </form>
@@ -30,6 +30,7 @@
   <form method="post" action="/finanzen/vermoegen/konto" class="formular abstand-klein">
     {{ m.fehlermeldung(fehler_konto) }}
     <div class="paar">{{ g.text("name", "Name", f.name, pflicht=true) }}{{ g.geld("betrag", "Stand heute", f.betrag, minus=true) }}</div>
+    <label class="wahl"><input type="checkbox" name="zaehlt" value="1"{% if f.zaehlt %} checked{% endif %}><span>Zählt für Vorhaben<br><span class="leise klein">Von diesem Geld dürft ihr Größeres am Haus bezahlen. Lässt sich unter „Vorhaben“ ändern.</span></span></label>
     <div><button class="knopf{{ ' knopf-haupt' if not konten }}" type="submit">Konto anlegen</button></div>
   </form>
   {% if konten %}<details><summary>Konto entfernen</summary><ul class="punkte">{% for k in konten %}<li class="umbruch"><span class="text"><span>{{ k.name }}</span></span>{{ g.entfernen("/finanzen/vermoegen/konto/" ~ k.id ~ "/entfernen", "Alle Stände dieses Kontos verschwinden auch aus dem Verlauf.", mehr=" (" ~ k.name ~ ")") }}</li>{% endfor %}</ul></details>{% endif %}

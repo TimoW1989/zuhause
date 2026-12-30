@@ -39,3 +39,57 @@
   .punkte > .beleg { flex-wrap: wrap; }
   .beleg form { flex: 1 0 100%; }
 }
+
+/* Investitionsplan: am PC Reihenfolge und Jahre nebeneinander, sonst eines von beiden */
+.plan { display: grid; gap: 1.125rem; }
+.plan-liste > h2, .plan-jahre > h2 { font-size: 1.375rem; }
+.rang { display: grid; gap: 0.625rem; margin: 0; padding: 0; list-style: none; }
+.rang > li { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem 0.625rem; padding: 0.75rem; }
+.rang > .ziel, .jahr.ziel { outline: 2px solid var(--farbe-akzent); }
+.platz { font-size: 1.125rem; font-weight: 700; text-align: center; }
+.rang .text { min-width: 0; overflow-wrap: anywhere; }
+.rang .text > a { display: flex; align-items: center; min-height: 2.75rem; color: inherit; font-weight: 600; text-decoration: none; }
+.rang .text > a:hover { text-decoration: underline; }
+.rang .text > .leise { display: block; }
+.rang .text > .schaetzen { color: var(--farbe-akzent); text-decoration: underline; }
+.pfeile { display: flex; flex: none; gap: 0.375rem; }
+.pfeile [aria-disabled] { opacity: 0.4; cursor: default; }
+.wahlen { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.wahlen select { flex: 1 1 7rem; width: auto; min-height: 2.75rem; }
+.rang .wahlen { grid-column: 1 / -1; }
+.wahlen .laeuft { flex: 1 1 7rem; align-self: center; }
+@media (scripting: enabled) { .ohne-js { display: none; } }
+.herkunft { padding-block: 0.5rem; }
+.herkunft[open] { padding-bottom: 1.25rem; }
+.jahr { scroll-margin-top: 5rem; }
+.jahr h3 { font-size: 1.375rem; font-weight: 700; }
+.jahr .kopfzeile { align-items: center; margin-bottom: 0.25rem; }
+.jahr-vorhaben { margin-top: 0.75rem; }
+.jahr-vorhaben > li { padding: 0.5rem 0; }
+.jahr-vorhaben .text > span { display: block; }
+.jahr-balken { display: block; width: 100%; height: 0.75rem; margin: 0.625rem 0; border-radius: 6px; }
+.jahr-balken .bahn { fill: var(--farbe-flaeche-2); }
+.jahr-balken .fuellung { fill: var(--farbe-balken); }
+.jahr-balken .strich { stroke: var(--farbe-text); stroke-width: 3px; vector-effect: non-scaling-stroke; }
+.ergebnissatz { margin-top: 0.625rem; font-weight: 600; }
+.jahr > .meldung { margin-top: 0.75rem; }
+.auswege { display: grid; gap: 0.75rem; margin: 0.75rem 0 0; padding-left: 1.2em; }
+.auswege .knopf { margin-top: 0.375rem; }
+.zuviel { color: var(--farbe-fehler); font-weight: 600; }
+.schrittliste { display: grid; gap: 0.5rem; margin: 0.5rem 0 0; padding-left: 1.3em; }
+.karte > h3 { margin-bottom: 0.375rem; font-size: 1.125rem; font-weight: 600; }
+.angaben-reihe { margin: 0 0 0.75rem; }
+.angaben-reihe div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0; border-top: 1px solid var(--farbe-rahmen); }
+.angaben-reihe dd { margin: 0; font-weight: 600; text-align: right; }
+.planen { padding-block: 0.25rem; }
+.planen legend { font-size: 1.0625rem; font-weight: 600; }
+@media (min-width: 1024px) {
+  .plan { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 1.5rem; align-items: start; }
+  .plan-wahl { display: none; }
+}
+@media (max-width: 1023px) {
+  .plan[data-teil="liste"] .plan-jahre, .plan[data-teil="jahre"] .plan-liste { display: none; }
+  .plan-wahl { width: 100%; }
+  .plan-wahl a { flex: 1; justify-content: center; padding: 0 0.5rem; }
+  .plan-liste > h2, .plan-jahre > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}

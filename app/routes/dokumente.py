@@ -339,7 +339,7 @@ def _weiter(request: Request, con, nr: int) -> list[tuple[str, list[tuple[str, s
     ziele = []
     if "projekte" in aktive:
         for p in projekte.alle(con, projekte.Projekt):
-            if p.stand in ("geplant", "laeuft"):
+            if p.lage in ("geplant", "laeuft"):
                 basis = f"/projekte/{p.id}"
                 wege = [
                     ("Rechnung", f"{basis}/rechnungen/neu?dokument={nr}"),

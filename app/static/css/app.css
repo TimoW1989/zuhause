@@ -252,6 +252,14 @@ progress::-moz-progress-bar { background: var(--farbe-balken); }
 .nacht .vorbei { opacity: 0.55; }
 .marke { flex: none; padding: 0.1rem 0.6rem; border-radius: 1rem; background: var(--farbe-flaeche-2); color: var(--farbe-text-leise); font-size: 0.875rem; font-weight: 600; }
 .marke-gut { background: var(--farbe-ok-leise); color: var(--farbe-ok); }
+.marke-knapp { background: var(--farbe-warnung-leise); color: var(--farbe-warnung); }
+.marke-fehlt { background: var(--farbe-fehler-leise); color: var(--farbe-fehler); }
+.herleitung { margin: 0.25rem 0 0.75rem; }
+.herleitung div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0; border-top: 1px solid var(--farbe-rahmen); }
+.herleitung dt { min-width: 0; overflow-wrap: anywhere; }
+.herleitung dt .klein { display: block; }
+.herleitung dd { flex: none; margin: 0; font-weight: 600; white-space: nowrap; }
+.herleitung .ergebniszeile { border-top: 2px solid var(--farbe-text); font-weight: 600; }
 .naechte { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.375rem; margin: 0 0 0.75rem; padding: 0; list-style: none; text-align: center; }
 .naechte li { padding: 0.6rem 0; border-radius: 10px; }
 .naechte strong { display: block; font-size: 1.375rem; font-weight: 600; }

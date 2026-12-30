@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
@@ -141,6 +142,7 @@ class Kredit:
     sonder: int = 0  # zusätzlich je Jahr
     geregelt: bool = False  # Anschluss steht
     id: int | None = None
+    projekt_id: int | None = None  # ersetzt die geplante Finanzierung dieses Projekts
 
 
 @dataclass(frozen=True)
@@ -286,11 +288,17 @@ class Monat:
     budget: int = 0
     besonders: list[Zahlung] = field(default_factory=list)  # nicht monatlich
     einmalig: list[Zahlung] = field(default_factory=list)
+    vorhaben: list[Zahlung] = field(default_factory=list)  # aus den Projekten, nur gelesen
+    foerderung: int = 0  # ebenso
     teuer: bool = False
 
     @property
     def extra(self) -> int:
-        return sum(z.betrag for z in (*self.besonders, *self.einmalig))
+        return sum(z.betrag for z in (*self.besonders, *self.einmalig, *self.vorhaben))
+
+    @property
+    def zugang(self) -> int:
+        return self.einnahmen + self.foerderung
 
     @property
     def ausgaben(self) -> int:
@@ -298,7 +306,7 @@ class Monat:
 
     @property
     def bleibt(self) -> int:
-        return self.einnahmen - self.ausgaben
+        return self.zugang - self.ausgaben
 
 
 @dataclass(frozen=True)
@@ -308,7 +316,13 @@ class Ruecklage:
 
 
 def vorschau(
-    posten: list[Posten], kredite: list[Kredit], budget: int, heute: date, anzahl: int = 12
+    posten: list[Posten],
+    kredite: list[Kredit],
+    budget: int,
+    heute: date,
+    anzahl: int = 12,
+    vorhaben: Sequence[Zahlung] = (),
+    foerderung: Sequence[Zahlung] = (),
 ) -> list[Monat]:
     plaene = [(k, tilgungsplan(k)) for k in kredite]
     monate = []
@@ -333,6 +347,8 @@ def vorschau(
                 if r.sonder and von <= r.tag <= bis
             ]
         m.besonders.sort(key=lambda z: z.tag)
+        m.vorhaben = [z for z in vorhaben if von <= z.tag <= bis]
+        m.foerderung = sum(z.betrag for z in foerderung if von <= z.tag <= bis)
         monate.append(m)
     grenze = 1.5 * sum(m.extra for m in monate) / max(len(monate), 1)
     for m in monate:
@@ -340,9 +356,9 @@ def vorschau(
     return monate
 
 
-def ruecklage(
-    posten: list[Posten], kredite: list[Kredit], monate: list[Monat], heute: date
-) -> Ruecklage:
+def ruecklage_monatlich(
+    posten: list[Posten], plaene: list[tuple[Kredit, Plan]], heute: date
+) -> int:
     """Für alles, was regelmäßig, aber nicht monatlich abgeht."""
     bis = plus_monate(heute, 12)  # wer heute schon gezahlt hat, spart für das nächste Mal
     anteile = [
@@ -352,10 +368,16 @@ def ruecklage(
     ]
     anteile += [
         k.sonder
-        for k in kredite
-        if k.sonder and any(r.sonder and heute <= r.tag <= bis for r in tilgungsplan(k).raten)
+        for k, plan in plaene
+        if k.sonder and any(r.sonder and heute <= r.tag <= bis for r in plan.raten)
     ]
-    monatlich = geteilt_auf(sum(anteile), 12)
+    return geteilt_auf(sum(anteile), 12)
+
+
+def ruecklage(
+    posten: list[Posten], kredite: list[Kredit], monate: list[Monat], heute: date
+) -> Ruecklage:
+    monatlich = ruecklage_monatlich(posten, [(k, tilgungsplan(k)) for k in kredite], heute)
     fehlt, stand = 0, 0
     for m in monate:
         stand += monatlich - sum(z.betrag for z in m.besonders if z.tag >= heute)
@@ -403,6 +425,7 @@ class Ziel:
     laufzeit: int = 0  # Monate, 0: keine Finanzierung
     notiz: str = ""
     id: int | None = None
+    projekt_id: int | None = None  # dann kommen Betrag und Jahr vom Projekt
 
     @property
     def netto(self) -> int:

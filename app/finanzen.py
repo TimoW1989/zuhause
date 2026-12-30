@@ -9,8 +9,8 @@ from __future__ import annotations
 import csv
 import io
 import sqlite3
-from collections.abc import Mapping
-from datetime import date
+from collections.abc import Collection, Mapping
+from datetime import UTC, date, datetime
 
 from app import anstehend, suche
 from app.einstellungen import EingabeFehler, adresse_pruefen
@@ -281,7 +281,19 @@ def ziele(con: sqlite3.Connection) -> list[Ziel]:
     return [Ziel(**{**dict(z), "bis": _datum(z["bis"])}) for z in alle]
 
 
-def ziel_pruefen(f: Mapping[str, str], alt: Ziel | None = None) -> Ziel:
+def ziel_pruefen(
+    f: Mapping[str, str], alt: Ziel | None = None, projekte: Mapping[str, str] | None = None
+) -> Ziel:
+    if f.get("projekt"):
+        # Betrag und Jahr gehören dem Projekt. Der eine Cent steht nur da, weil die Spalte einen
+        # Wert verlangt, gezeigt und gerechnet wird er nie.
+        return Ziel(
+            id=alt.id if alt else None,
+            name=_text(f.get("name", ""), "Name", pflicht=True),
+            betrag=1,
+            notiz=_text(f.get("notiz", ""), "Notiz", 500),
+            projekt_id=int(_wahl(f["projekt"], "Vorhaben", projekte or {})),
+        )
     laufzeit = f.get("laufzeit", "").strip()
     if laufzeit and not (laufzeit.isdecimal() and 1 <= int(laufzeit) <= 480):
         raise EingabeFehler("Laufzeit: Bitte Monate zwischen 1 und 480 eingeben.")
@@ -330,7 +342,15 @@ def kredite(con: sqlite3.Connection) -> list[Kredit]:
     ]
 
 
-def kredit_pruefen(f: Mapping[str, str], heute: date, alt: Kredit | None = None) -> Kredit:
+def kredit_pruefen(
+    f: Mapping[str, str],
+    heute: date,
+    alt: Kredit | None = None,
+    projekte: Mapping[str, str] | None = None,
+) -> Kredit:
+    projekt = alt.projekt_id if alt else None
+    if "projekt" in f:
+        projekt = int(_wahl(f["projekt"], "Vorhaben", projekte or {})) if f["projekt"] else None
     stand = tag(f.get("stand", ""), "Stand vom")
     if stand > heute:
         raise EingabeFehler("Stand vom: Bitte heute oder früher.")
@@ -345,6 +365,7 @@ def kredit_pruefen(f: Mapping[str, str], heute: date, alt: Kredit | None = None)
         bindung=bindung,
         sonder=betrag(f.get("sonder", ""), "Sondertilgung", leer=0, null=True),
         geregelt=bool(alt and alt.geregelt and alt.bindung == bindung),
+        projekt_id=projekt,
     )
 
 
@@ -366,16 +387,19 @@ def restschuld(con: sqlite3.Connection, heute: date) -> int:
 def konten(con: sqlite3.Connection) -> list[dict]:
     """Jedes Konto mit seinem neuesten Stand (`tag` ist `None`, solange keiner da ist)."""
     zeilen = con.execute(
-        "SELECT k.id, k.name, s.tag, s.betrag FROM finanz_konto k"
+        "SELECT k.id, k.name, k.zaehlt, s.tag, s.betrag, s.zeit FROM finanz_konto k"
         " LEFT JOIN finanz_kontostand s ON s.konto = k.id AND s.tag ="
         " (SELECT MAX(tag) FROM finanz_kontostand WHERE konto = k.id) ORDER BY k.id"
     )
     return [{**dict(z), "tag": _datum(z["tag"]), "betrag": z["betrag"] or 0} for z in zeilen]
 
 
-def konto_anlegen(con: sqlite3.Connection, name: str, stand: int, am: date) -> None:
+def konto_anlegen(
+    con: sqlite3.Connection, name: str, stand: int, am: date, zaehlt: bool = False
+) -> None:
     cur = con.execute(
-        "INSERT INTO finanz_konto (name) VALUES (?)", (_text(name, "Name", pflicht=True),)
+        "INSERT INTO finanz_konto (name, zaehlt) VALUES (?, ?)",
+        (_text(name, "Name", pflicht=True), zaehlt),
     )
     staende_setzen(con, am, {cur.lastrowid: stand})
 
@@ -385,11 +409,21 @@ def konto_entfernen(con: sqlite3.Connection, nr: int) -> None:
 
 
 def staende_setzen(con: sqlite3.Connection, am: date, werte: Mapping[int, int]) -> None:
+    """`zeit` sagt am selben Tag, ob eine Zahlung vor oder nach diesem Stand kam."""
+    zeit = datetime.now(UTC).isoformat(timespec="microseconds")
     con.executemany(
-        "INSERT INTO finanz_kontostand VALUES (?, ?, ?)"
-        " ON CONFLICT (konto, tag) DO UPDATE SET betrag = excluded.betrag",
-        [(konto, am.isoformat(), wert) for konto, wert in werte.items()],
+        "INSERT INTO finanz_kontostand (konto, tag, betrag, zeit) VALUES (?, ?, ?, ?)"
+        " ON CONFLICT (konto, tag) DO UPDATE SET betrag = excluded.betrag, zeit = excluded.zeit",
+        [(konto, am.isoformat(), wert, zeit) for konto, wert in werte.items()],
     )
+
+
+def konten_zaehlen(con: sqlite3.Connection, nummern: Collection[int]) -> None:
+    """Welche Konten für Vorhaben zählen."""
+    for k in konten(con):
+        con.execute(
+            "UPDATE finanz_konto SET zaehlt = ? WHERE id = ?", (k["id"] in nummern, k["id"])
+        )
 
 
 def verlauf(con: sqlite3.Connection) -> list[tuple[date, int]]:

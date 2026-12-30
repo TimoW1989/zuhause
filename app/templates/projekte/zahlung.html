@@ -1,0 +1,18 @@
+{% extends "projekte/rahmen.html" %}
+{% set titel = "Geplante Zahlung" if x else "Zahlung planen" %}
+{% block titel %}{{ titel }}{% endblock %}
+{% block zurueck %}{{ g.zurueck(p) }}{% endblock %}
+{% block ueberschrift %}{{ titel }}{% endblock %}
+{% block reiter %}{% endblock %}
+{% block seite %}
+<section class="karte"><form class="formular" method="post" action="/projekte/{{ 'rechnungen/' ~ x.id if x else p.id ~ '/rechnungen/neu' }}">
+  <input type="hidden" name="geplant" value="1">
+  {{ m.fehlermeldung(fehler) }}
+  <p class="leise">Für alles, was laut Vertrag noch kommt. Der Investitionsplan rechnet damit im richtigen Jahr.</p>
+  {{ f.text("was", "Wofür?", werte.was or "", pflicht=true, laenge=60, hilfe="Zum Beispiel Anzahlung oder Schlussrechnung") }}
+  {{ f.text("firma", "An wen?", werte.firma or "", pflicht=true) }}
+  {{ g.geld("betrag", "Betrag", werte.betrag or "") }}
+  {{ f.text("faellig", "Wann?", werte.faellig or "", art="date", hilfe="Ohne Datum zählt sie im Jahr des Vorhabens.") }}
+  <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button>{% if x %}<a class="knopf" href="/projekte/rechnungen/{{ x.id }}?rechnung=1">Rechnung ist da</a>{% endif %}<a class="knopf" href="/projekte/{{ p.id }}">Abbrechen</a></div>
+</form>{% if x %}{{ f.loeschen("/projekte/rechnungen/" ~ x.id ~ "/entfernen", "Die geplante Zahlung verschwindet.") }}{% endif %}</section>
+{% endblock %}

@@ -7,11 +7,15 @@ from datetime import date
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
 
-from app import dokumente, finanzen, geld
+from app import dokumente, einstellungen, finanzen, geld
 from app import finanzen_rechnen as rechnen
 from app import finanzen_umsaetze as umsaetze
+from app import investition as inv
+from app import investition_rechnen as ir
+from app import projekte as pr
 from app.einstellungen import EingabeFehler
 from app.finanzen import MONATSNAMEN, monat_text, tag_text
+from app.haushalt import datum
 from app.schutz import offen
 from app.web import heute, hinweis, render, templates
 
@@ -32,6 +36,7 @@ SEITEN = (
     ("ziele", "Sparziele"),
     ("kredit", "Kredit"),
     ("vermoegen", "Vermögen"),
+    ("vorhaben", "Vorhaben"),
 )
 BREITE, HOEHE = 600, 200  # der Diagramme
 
@@ -90,12 +95,18 @@ def _kurve(punkte: list[tuple[int, int]], xmax: int, ymin: int, ymax: int) -> st
 # --- Übersicht -----------------------------------------------------------------------------------
 
 
-def _lage(con, tag: date) -> dict:
+def _mit_projekten(request: Request, con) -> bool:
+    return "projekte" in einstellungen.aktive_bereiche(con, request.app.state.bereiche)
+
+
+def _lage(con, tag: date, mit_projekten: bool) -> dict:
     """Alles, was Übersicht und Sparziele brauchen."""
     posten, kredite = finanzen.posten(con), finanzen.kredite(con)
+    vorhaben = inv.vorhaben(con) if mit_projekten else []
+    ab, zu = inv.zahlungen(vorhaben, tag)
     stand = finanzen.budgetstand(con, tag)
     budget = sum(g["budget"] for g in stand)
-    monate = rechnen.vorschau(posten, kredite, budget, tag)
+    monate = rechnen.vorschau(posten, kredite, budget, tag, vorhaben=ab, foerderung=zu)
     r, m = rechnen.ruecklage(posten, kredite, monate, tag), monate[0]
     frei = rechnen.normaler_monat(posten, m, r)
     return {
@@ -110,7 +121,10 @@ def _lage(con, tag: date) -> dict:
             sum(max(g["budget"], g["aus"]) for g in stand),
         ),
         "frei": frei,
-        "aussichten": rechnen.aussichten(finanzen.ziele(con), frei, tag),
+        # Ziele zu einem Projekt haben keinen eigenen Betrag, sie stehen im Investitionsplan
+        "aussichten": rechnen.aussichten(
+            [z for z in finanzen.ziele(con) if not z.projekt_id], frei, tag
+        ),
         "hat_einnahmen": any(p.einnahme for p in posten),
         "leer": not posten and not kredite,
     }
@@ -118,7 +132,7 @@ def _lage(con, tag: date) -> dict:
 
 def _saeulen(monate: list[rechnen.Monat]) -> list[dict]:
     """Zwei gestapelte Teile je Monat und die Höhe der Einnahmen, auf 100 gerechnet."""
-    hoechster = max(1, *(max(m.ausgaben, m.einnahmen) for m in monate))
+    hoechster = max(1, *(max(m.ausgaben, m.zugang) for m in monate))
     ergebnis = []
     for m in monate:
         unten = (m.regelmaessig + m.budget) * 100 / hoechster
@@ -128,7 +142,7 @@ def _saeulen(monate: list[rechnen.Monat]) -> list[dict]:
                 "kurz": MONATSNAMEN[m.beginn.month - 1][:3],
                 "unten": round(unten, 1),
                 "extra": round(m.extra * 100 / hoechster, 1),
-                "einnahmen": round(m.einnahmen * 100 / hoechster, 1),
+                "einnahmen": round(m.zugang * 100 / hoechster, 1),
             }
         )
     return ergebnis
@@ -138,7 +152,7 @@ def _saeulen(monate: list[rechnen.Monat]) -> list[dict]:
 def uebersicht(request: Request):
     tag = heute()
     with _lesen(request) as con:
-        lage = _lage(con, tag)
+        lage = _lage(con, tag, _mit_projekten(request, con))
         steht_an = finanzen.steht_an(con, tag)
     raten = sum(a.rate or 0 for a in lage["aussichten"])
     return _seite(
@@ -393,8 +407,19 @@ def vertrag_entscheiden(request: Request, nr: int, aktion: str):
 
 
 def _zieleseite(request: Request, status: int = 200, **ctx):
+    tag = heute()
     with _lesen(request) as con:
-        lage = _lage(con, heute())
+        mit_projekten = _mit_projekten(request, con)
+        lage = _lage(con, tag, mit_projekten)
+        plan = inv.lage(con, tag, mit_projekten)
+        verknuepft = [z for z in finanzen.ziele(con) if z.projekt_id]
+        namen = {p.id: p.name for p in pr.alle(con, pr.Projekt)}
+    aus_plan = []
+    for v in plan.vorhaben:
+        eigene = [z for z in verknuepft if z.projekt_id == v.id]
+        jahr = v.planjahr(tag)
+        if eigene or (jahr and inv.im_plan(v)):
+            aus_plan.append({"v": v, "ziele": eigene, "jahr": jahr, "j": plan.jahr(jahr)})
     return _seite(
         request,
         "ziele",
@@ -403,6 +428,11 @@ def _zieleseite(request: Request, status: int = 200, **ctx):
         frei=lage["frei"],
         aussichten=[(a, rechnen.finanzierung(a.ziel)) for a in lage["aussichten"]],
         sparraten=sum(a.rate or 0 for a in lage["aussichten"]),
+        aus_plan=aus_plan,
+        ausgeschaltet=[] if mit_projekten else [(z, namen[z.projekt_id]) for z in verknuepft],
+        urteil=plan.urteil,
+        netto=inv.netto,
+        spanne=inv.spanne,
         hat_einnahmen=lage["hat_einnahmen"],
         jaehrlich=any(p.einnahme and p.monate > 1 for p in lage["posten"]),
         **{"fehler_ziel": None, **ctx},
@@ -414,9 +444,20 @@ def ziele(request: Request):
     return _zieleseite(request, auffrischen=True)
 
 
+def _projektwahl(con, bisher: int | None = None) -> dict[str, str]:
+    """Vorhaben, zu denen ein Sparziel gehören kann. Das bisherige bleibt immer wählbar."""
+    return {
+        str(p.id): p.name
+        for p in pr.alle(con, pr.Projekt)
+        if p.lage in ("idee", "geplant", "laeuft") or p.id == bisher
+    }
+
+
 def _zielseite(request: Request, f: dict, z: rechnen.Ziel | None = None, fehler=None):
     status = 422 if fehler else 200
-    return _seite(request, "ziel", "ziele", status, f=f, z=z, fehler=fehler)
+    with _lesen(request) as con:
+        wahl = _projektwahl(con, z.projekt_id if z else None)
+    return _seite(request, "ziel", "ziele", status, f=f, z=z, fehler=fehler, projekte=wahl)
 
 
 @router.get("/ziele/neu")
@@ -427,11 +468,11 @@ def ziel_neu(request: Request):
 @router.post("/ziele/neu")
 def ziel_anlegen(request: Request, f: dict = Formular):
     try:
-        z = finanzen.ziel_pruefen(f)
+        with _schreiben(request) as con:
+            z = finanzen.ziel_pruefen(f, projekte=_projektwahl(con))
+            finanzen.ziel_speichern(con, z)
     except EingabeFehler as e:
         return _zielseite(request, f, fehler=str(e))
-    with _schreiben(request) as con:
-        finanzen.ziel_speichern(con, z)
     hinweis(request, f"„{z.name}“ gespeichert.")
     return _zurueck("ziele")
 
@@ -449,7 +490,10 @@ def ziel(request: Request, nr: int):
         "zins": geld.prozent_text(z.zins) if z.laufzeit else "",
         "laufzeit": z.laufzeit or "",
         "notiz": z.notiz,
+        "projekt": str(z.projekt_id or ""),
     }
+    if z.projekt_id:
+        f |= {"betrag": "", "vorhanden": ""}
     return _zielseite(request, f, z)
 
 
@@ -458,7 +502,7 @@ def ziel_aendern(request: Request, nr: int, f: dict = Formular):
     with _schreiben(request) as con:
         alt = _finden(finanzen.ziele(con), nr)
         try:
-            neu = finanzen.ziel_pruefen(f, alt)
+            neu = finanzen.ziel_pruefen(f, alt, _projektwahl(con, alt.projekt_id))
         except EingabeFehler as e:
             return _zielseite(request, f, alt, str(e))
         finanzen.ziel_speichern(con, neu)
@@ -471,6 +515,8 @@ def ziel_einzahlen(request: Request, nr: int, f: dict = Formular):
     try:
         with _schreiben(request) as con:
             z = _finden(finanzen.ziele(con), nr)
+            if z.projekt_id:
+                raise HTTPException(404)
             wert = geld.betrag(f.get("betrag", ""), minus=True)
             finanzen.ziel_einzahlen(con, z, wert)
     except EingabeFehler as e:
@@ -539,9 +585,29 @@ def kredit(request: Request):
     return _kreditseite(request, auffrischen=True)
 
 
+def _finanzierte(con, bisher: int | None = None) -> dict[str, str]:
+    """Vorhaben mit geplanter Finanzierung: Ihr Kredit ersetzt die geplante Rate."""
+    return {
+        str(p.id): p.name
+        for p in pr.alle(con, pr.Projekt)
+        if (p.fin_betrag and not p.verworfen) or p.id == bisher
+    }
+
+
+def _kredit_da(con, k: rechnen.Kredit) -> None:
+    """Gibt es den Kredit, ist sein Geld auf dem Konto und zählt im Plan nicht noch einmal."""
+    p = pr.holen(con, pr.Projekt, k.projekt_id) if k.projekt_id else None
+    if p and p.fin_betrag and not p.fin_da:
+        pr.speichern(con, pr.Projekt, p.id, fin_da=k.stand, fin_zeit=pr.jetzt_text())
+
+
 def _kreditformular(request: Request, f: dict, k: rechnen.Kredit | None = None, fehler=None):
     status = 422 if fehler else 200
-    return _seite(request, "kredit_formular", "kredit", status, f=f, k=k, fehler=fehler)
+    with _lesen(request) as con:
+        wahl = _finanzierte(con, k.projekt_id if k else None)
+    return _seite(
+        request, "kredit_formular", "kredit", status, f=f, k=k, fehler=fehler, projekte=wahl
+    )
 
 
 @router.get("/kredit/neu")
@@ -552,11 +618,12 @@ def kredit_neu(request: Request):
 @router.post("/kredit/neu")
 def kredit_anlegen(request: Request, f: dict = Formular):
     try:
-        k = finanzen.kredit_pruefen(f, heute())
+        with _schreiben(request) as con:
+            k = finanzen.kredit_pruefen(f, heute(), projekte=_finanzierte(con))
+            finanzen.kredit_speichern(con, k)
+            _kredit_da(con, k)
     except EingabeFehler as e:
         return _kreditformular(request, f, fehler=str(e))
-    with _schreiben(request) as con:
-        finanzen.kredit_speichern(con, k)
     hinweis(request, f"„{k.name}“ gespeichert.")
     return _zurueck("kredit")
 
@@ -573,6 +640,7 @@ def kredit_bearbeiten(request: Request, nr: int):
         "rate": geld.eingabe(k.rate),
         "bindung": k.bindung.isoformat() if k.bindung else "",
         "sonder": geld.eingabe(k.sonder or None),
+        "projekt": str(k.projekt_id or ""),
     }
     return _kreditformular(request, f, k)
 
@@ -582,10 +650,11 @@ def kredit_aendern(request: Request, nr: int, f: dict = Formular):
     with _schreiben(request) as con:
         alt = _finden(finanzen.kredite(con), nr)
         try:
-            neu = finanzen.kredit_pruefen(f, heute(), alt)
+            neu = finanzen.kredit_pruefen(f, heute(), alt, _finanzierte(con, alt.projekt_id))
         except EingabeFehler as e:
             return _kreditformular(request, f, alt, str(e))
         finanzen.kredit_speichern(con, neu)
+        _kredit_da(con, neu)
     hinweis(request, f"„{neu.name}“ gespeichert.")
     return _zurueck("kredit")
 
@@ -689,7 +758,8 @@ def konto_anlegen(request: Request, f: dict = Formular):
     try:
         wert = geld.betrag(f.get("betrag", ""), "Stand", null=True, minus=True)
         with _schreiben(request) as con:
-            finanzen.konto_anlegen(con, f.get("name", ""), wert, heute())
+            zaehlt = f.get("zaehlt") == "1"
+            finanzen.konto_anlegen(con, f.get("name", ""), wert, heute(), zaehlt)
     except EingabeFehler as e:
         return _vermoegenseite(request, 422, f=f, fehler_konto=str(e))
     hinweis(request, "Konto angelegt.")
@@ -702,6 +772,64 @@ def konto_entfernen(request: Request, nr: int):
         finanzen.konto_entfernen(con, nr)
     hinweis(request, "Konto entfernt.")
     return _zurueck("vermoegen")
+
+
+# --- Vorhaben: was die Projekte vom Geld brauchen ------------------------------------------------
+
+
+def _vorhabenseite(request: Request, status: int = 200, **ctx):
+    tag = heute()
+    with _lesen(request) as con:
+        mit_projekten = _mit_projekten(request, con)
+        la = inv.lage(con, tag, mit_projekten)
+        konten = finanzen.konten(con)
+    f = {"notgroschen": geld.eingabe(la.geld.notgroschen or None)}
+    f |= {f"konto-{k['id']}": k["zaehlt"] for k in konten}
+    return _seite(
+        request,
+        "vorhaben",
+        "vorhaben",
+        status,
+        la=la,
+        mit_projekten=mit_projekten,
+        konten=konten,
+        monate=ir.monatsstaende(la.vorhaben, la.geld.frei, la.monate, tag),
+        ohne_monat=ir.ohne_monat(la.vorhaben, tag),
+        finanziert=[v for v in la.vorhaben if v.fin and _rate_ab(v, tag)],
+        rate_ab=_rate_ab,
+        hat_vorhaben=any(inv.im_plan(v) for v in la.vorhaben),
+        kurz=inv.kurz,
+        auf=inv.auf,
+        spanne=inv.spanne,
+        datum=lambda t: datum(t, tag),
+        monatsname=monat_text,
+        **{"f": f, **ctx},
+    )
+
+
+def _rate_ab(v: ir.Vorhaben, tag: date) -> int | None:
+    """Erstes Jahr mit Rate, soweit es noch nicht vorbei ist."""
+    return next((j for j in range(tag.year, tag.year + 40) if v.rate(j, tag)), None)
+
+
+@router.get("/vorhaben")
+def vorhaben(request: Request):
+    return _vorhabenseite(request, auffrischen=True)
+
+
+@router.post("/vorhaben")
+def vorhaben_festlegen(request: Request, f: dict = Formular):
+    try:
+        wert = geld.betrag(f.get("notgroschen", ""), "Notgroschen", leer=0, null=True)
+    except EingabeFehler as e:
+        return _vorhabenseite(request, 422, f=f, fehler=str(e))
+    with _schreiben(request) as con:
+        einstellungen.setzen(con, inv.NOTGROSCHEN, wert)
+        finanzen.konten_zaehlen(
+            con, {k["id"] for k in finanzen.konten(con) if f.get(f"konto-{k['id']}")}
+        )
+    hinweis(request, "Gespeichert. Der Investitionsplan rechnet jetzt damit.")
+    return _zurueck("vorhaben")
 
 
 # --- Kontoauszug und Export ----------------------------------------------------------------------

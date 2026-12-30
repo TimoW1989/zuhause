@@ -3,14 +3,15 @@
 {% block zurueck %}{{ g.zurueck(none) }}{% endblock %}
 {% block ueberschrift %}{{ p.name }}{% endblock %}
 {% block neben %}<span class="knopfleiste"><a class="knopf" href="/projekte/{{ p.id }}/bearbeiten">Ändern</a>
-  {% if p.stand == "laeuft" %}<a class="knopf{{ ' knopf-haupt' if schritte and not offen }}" href="/projekte/{{ p.id }}/fertig">Projekt abschließen</a>
+  {% if p.verworfen %}<form method="post" action="/projekte/{{ p.id }}/verwerfen"><input type="hidden" name="wieder" value="1"><button class="knopf knopf-haupt" type="submit">Wieder aufnehmen</button></form>
+  {% elif p.stand == "laeuft" %}<a class="knopf{{ ' knopf-haupt' if schritte and not offen }}" href="/projekte/{{ p.id }}/fertig">Projekt abschließen</a>
   {% else %}<form method="post" action="/projekte/{{ p.id }}/stand"><button class="knopf{{ ' knopf-haupt' if p.stand != 'fertig' }}" type="submit" name="stand" value="{{ 'geplant' if p.stand == 'idee' else 'laeuft' }}">{{ {"idee": "Jetzt planen", "geplant": "Los geht es", "fertig": "Wieder öffnen"}[p.stand] }}</button></form>{% endif %}</span>{% endblock %}
 {% block reiter %}{% endblock %}
 {% macro verbaut() %}<section class="karte" aria-labelledby="t-verbaut"><h2 id="t-verbaut">Was verbaut wurde</h2>
   {% if p.verbaut %}<p class="notiz">{{ p.verbaut }}</p>{% else %}<p class="leise">Farbton, Produkt, Maße: In fünf Jahren sucht ihr genau das.</p>{% endif %}
   <p class="abstand"><a class="knopf" href="/projekte/{{ p.id }}/bearbeiten#verbaut">{{ "Ergänzen" if p.verbaut else "Eintragen" }}</a></p></section>{% endmacro %}
 {% block seite %}
-<div class="lage"><span class="marke{{ ' marke-gut' if p.stand in ('laeuft', 'fertig') }}">{{ p.stand_name }}{% if p.stand == "fertig" %} seit {{ datum(p.abschluss) }}{% endif %}</span>{% if p.wunsch and p.stand != "fertig" %}<span>{{ p.wunsch }}</span>{% endif %}{% if p.gefoerdert %}<span class="leise">öffentlich gefördert</span>{% endif %}</div>
+<div class="lage"><span class="marke{{ ' marke-gut' if p.lage in ('laeuft', 'fertig') }}">{{ p.stand_name }}{% if p.lage == "fertig" %} seit {{ datum(p.abschluss) }}{% endif %}</span>{% if p.wunsch and p.stand != "fertig" %}<span>{{ p.wunsch }}</span>{% endif %}{% if p.gefoerdert %}<span class="leise">öffentlich gefördert</span>{% endif %}</div>
 {% if p.notiz %}<p class="notiz lesen">{{ p.notiz }}</p>{% endif %}
 <div class="zwei">
 <div class="stapel">
@@ -21,6 +22,25 @@
   {% else %}<p class="satz">bis {{ datum(p.gewaehr) }}</p><p class="leise">{% if p.gewaehr_gesehen %}Die Erinnerung ist abgehakt.{% else %}Drei Monate vorher erinnert „Zuhause“ daran, alles auf Mängel zu prüfen.{% endif %}</p>
   {% if p.gewaehr_gesehen %}<form class="abstand" method="post" action="/projekte/{{ p.id }}/gewaehrleistung"><input type="hidden" name="wieder" value="1"><button class="knopf" type="submit">Wieder erinnern</button></form>{% endif %}{% endif %}
 </section>{% endif %}
+{% if p.lage in ("idee", "geplant", "laeuft") %}<section class="karte" aria-labelledby="t-plan">
+  <div class="kopfzeile"><h2 id="t-plan">Im Investitionsplan</h2><a class="alle-listen" href="/projekte/plan">Zum Plan</a></div>
+  <dl class="angaben-reihe"><div><dt>Dringlichkeit</dt><dd>{{ dringend[p.dringend] }}</dd></div><div><dt>Jahr</dt><dd>{{ p.jahr or "noch offen" }}</dd></div>
+    <div><dt>Kosten insgesamt</dt><dd>{% if v.unbekannt and not v.verplant %}fehlen noch{% else %}{{ spanne(v.gesamt) }}{% endif %}</dd></div>
+    <div><dt>davon noch zu zahlen</dt><dd>{{ spanne(v.noch(heute)) }}</dd></div>
+    {% if v.fin %}<div><dt>finanziert</dt><dd>{{ euro_rund(v.fin.betrag) }}</dd></div>{% endif %}</dl>
+  {% if v.unbekannt or not p.jahr %}<p class="leise">Mit einer groben Schätzung und einem Jahr zeigt der Plan, ob das Geld reicht.</p>{% endif %}
+  {% if v.vergeben %}<p class="leise klein">Alle Gewerke sind vergeben, deshalb gelten die Angebote statt der Schätzung.</p>{% endif %}
+  {% if v.fin %}<p class="leise klein">{{ euro(v.fin.rate) }} im Monat über {{ v.fin.jahre }} {{ "Jahr" if v.fin.jahre == 1 else "Jahre" }}, Zinsen zusammen {{ euro_rund(v.fin.zinsen) }}.{% if v.fin.kredit %} Der Kredit ist in Finanzen eingetragen, dort zählt die Rate.{% endif %}</p>{% endif %}
+  <p class="abstand"><a class="knopf" href="/projekte/{{ p.id }}/bearbeiten#planen">Jahr und Kosten ändern</a></p></section>{% endif %}
+{% if p.foerderung and not p.verworfen %}{% set ff = fehler if fehler.wo == "foerderung" else {} %}<section class="karte" id="foerderung" aria-labelledby="t-foerderung"><h2 id="t-foerderung">Förderung</h2>
+  <p class="satz">{{ euro(p.foerderung) }}</p>
+  {% if p.foerderung_da %}<p>Angekommen am {{ datum(p.foerderung_da) }}.</p>
+  <form class="abstand" method="post" action="/projekte/{{ p.id }}/foerderung"><input type="hidden" name="doch_nicht" value="1"><button class="knopf" type="submit">Doch noch nicht angekommen</button></form>
+  {% else %}<p>{% if p.foerderung_am %}Auszahlung erwartet am {{ datum(p.foerderung_am) }}. Bis dahin streckt ihr das Geld vor.{% else %}Noch ohne Auszahlungstermin. Solange zählt sie im Plan nicht mit.{% endif %}</p>
+  {% if p.foerderung_am and p.foerderung_am < heute %}<p class="ueberfaellig klein">Der Termin ist vorbei. Kommt das Geld später, trag den neuen Termin unter „Ändern“ ein.</p>{% endif %}
+  <details{% if ff %} open{% endif %}><summary>Ist angekommen</summary><form class="formular" method="post" action="/projekte/{{ p.id }}/foerderung">{{ m.fehlermeldung(ff.text) }}
+    <div class="paar">{{ g.geld("foerderung", "Betrag", ff.werte.foerderung if ff else eingabe(p.foerderung)) }}{{ f.text("foerderung_da", "Angekommen am", ff.werte.foerderung_da if ff else heute.isoformat(), art="date", pflicht=true) }}</div>
+    <div><button class="knopf knopf-haupt" type="submit">Eintragen</button></div></form></details>{% endif %}</section>{% endif %}
 {% if schritte or p.stand != "fertig" %}<section class="karte" id="schritte" aria-labelledby="t-schritte">
   <div class="kopfzeile"><h2 id="t-schritte">Schritte</h2>{% if schritte %}<span class="leise klein">{{ schritte | length - offen | length }} von {{ schritte | length }} erledigt</span>{% endif %}</div>
   {% if schritte %}<ul class="punkte">{% for s in schritte %}{% set f5 = fehler if fehler.wo == s.id else {} %}<li class="aufgabe{{ ' aufgabe-fertig' if s.erledigt }}">
@@ -44,16 +64,21 @@
 <div class="stapel">
 <section class="karte" id="kosten" aria-labelledby="t-kosten">
   <h2 id="t-kosten">Kosten</h2>
-  {% if kosten.budget or kosten.beauftragt or rechnungen %}<dl class="fluss">{% if kosten.budget %}<div><dt>Budget</dt><dd>{{ euro_rund(kosten.budget) }}</dd></div>{% endif %}{% if kosten.beauftragt %}<div><dt>Beauftragt</dt><dd>{{ euro_rund(kosten.beauftragt) }}</dd></div>{% endif %}<div><dt>Rechnungen</dt><dd>{{ euro_rund(kosten.ausgegeben) }}</dd></div></dl>
+  {% if kosten.budget or kosten.beauftragt or rechnungen %}<dl class="fluss">{% if kosten.budget %}<div><dt>Budget</dt><dd>{{ euro_rund(kosten.budget) }}</dd></div>{% endif %}{% if kosten.beauftragt %}<div><dt>Beauftragt</dt><dd>{{ euro_rund(kosten.beauftragt) }}</dd></div>{% endif %}<div><dt>Rechnungen</dt><dd>{{ euro_rund(kosten.ausgegeben) }}</dd></div>{% if kosten.geplant %}<div><dt>Noch geplant</dt><dd>{{ euro_rund(kosten.geplant) }}</dd></div>{% endif %}</dl>
   {% if kosten.budget %}<div class="fortschritt"><progress value="{{ [kosten.ausgegeben, kosten.budget] | min }}" max="{{ kosten.budget }}" aria-label="Vom Budget ausgegeben"></progress>
     <p class="{{ 'ueberfaellig' if kosten.rest < 0 else 'leise' }} klein">{% if kosten.rest < 0 %}{{ euro_rund(-kosten.rest) }} über dem Budget{% else %}noch {{ euro_rund(kosten.rest) }} übrig{% endif %}{% if kosten.offen %} · {{ euro_rund(kosten.offen) }} noch zu bezahlen{% endif %}</p></div>
-    {% if kosten.rest >= 0 and kosten.beauftragt > kosten.budget %}<p class="ueberfaellig klein">Die angenommenen Angebote liegen {{ euro_rund(kosten.beauftragt - kosten.budget) }} über dem Budget.</p>{% endif %}
+    {% if kosten.rest >= 0 and kosten.geplant > kosten.rest %}<p class="ueberfaellig klein">Mit den geplanten Zahlungen liegt ihr {{ euro_rund(kosten.geplant - kosten.rest) }} über dem Budget.</p>
+    {% elif kosten.rest >= 0 and kosten.beauftragt > kosten.budget %}<p class="ueberfaellig klein">Die angenommenen Angebote liegen {{ euro_rund(kosten.beauftragt - kosten.budget) }} über dem Budget.</p>{% endif %}
   {% elif kosten.offen %}<p class="leise klein abstand-klein">{{ euro_rund(kosten.offen) }} noch zu bezahlen</p>{% endif %}
   {% else %}<p class="leise">Noch nichts ausgegeben. Ein Budget lässt sich unter „Ändern“ eintragen.</p>{% endif %}
-  {% if rechnungen %}<ul class="punkte abstand">{% for r in rechnungen %}<li class="beleg"><span class="text"><a href="/projekte/rechnungen/{{ r.id }}">{{ r.firma }}</a><span class="leise klein">{{ datum(r.datum) }}{% if r.lohn %} · davon Lohn {{ euro(r.lohn) }}{% endif %}</span></span>
+  {% if rechnungen %}<ul class="punkte abstand">{% for r in rechnungen %}<li class="beleg"><span class="text"><a href="/projekte/rechnungen/{{ r.id }}">{{ r.titel }}</a><span class="leise klein">{% if r.was %}{{ r.firma }} · {% endif %}{% if r.geplant %}geplant{% if not r.faellig %}, noch ohne Termin{% endif %}{% else %}{{ datum(r.datum) }}{% endif %}{% if r.lohn %} · davon Lohn {{ euro(r.lohn) }}{% endif %}</span>
+      {% if r.faellig and not r.bezahlt %}<span class="klein {{ 'ueberfaellig' if r.faellig < heute else 'leise' }}">{{ "überfällig seit" if r.faellig < heute else "zu zahlen bis" }} {{ datum(r.faellig) }}</span>{% endif %}</span>
     <span class="summe">{{ euro(r.betrag) }}{% if r.bezahlt %}<span class="leise klein">bezahlt</span>{% endif %}</span>
-    {% if not r.bezahlt %}<form method="post" action="/projekte/rechnungen/{{ r.id }}/bezahlt"><button class="knopf" type="submit" aria-label="{{ r.firma }} bezahlt">Bezahlt</button></form>{% endif %}</li>{% endfor %}</ul>{% endif %}
+    {% if not r.bezahlt %}<form method="post" action="/projekte/rechnungen/{{ r.id }}/bezahlt"><button class="knopf" type="submit" aria-label="{{ [r.was, r.firma] | select | join(', ') }} bezahlt">Bezahlt</button></form>{% endif %}</li>{% endfor %}</ul>{% endif %}
   <p class="abstand"><a class="knopf" href="/projekte/{{ p.id }}/rechnungen/neu">{{ symbol("plus") }}Rechnung oder Beleg</a></p>
+  {% if p.lage in ("idee", "geplant", "laeuft") %}<div class="knopfleiste abstand-klein"><a class="knopf" href="/projekte/{{ p.id }}/rechnungen/neu?geplant=1">{{ symbol("plus") }}Zahlung planen</a>
+    {% if ohne_plan %}<form method="post" action="/projekte/{{ p.id }}/zahlungsplan"><button class="knopf" type="submit">Abschläge vorschlagen</button></form>{% endif %}</div>
+  {% if ohne_plan %}<p class="leise klein abstand-klein">Aus {{ "dem angenommenen Angebot" if ohne_plan | length == 1 else "den angenommenen Angeboten" }} entstehen je drei Abschläge mit 30, 40 und 30 Prozent. Passt sie an euren Vertrag an.</p>{% endif %}{% endif %}
 </section>
 {% if gewerke or p.stand != "fertig" %}<section class="karte" id="angebote" aria-labelledby="t-angebote">
   <h2 id="t-angebote">Angebote</h2>

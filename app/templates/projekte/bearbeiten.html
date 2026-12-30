@@ -5,17 +5,32 @@
 {% block reiter %}{% endblock %}
 {% block seite %}
 <section class="karte"><form class="formular" method="post" action="/projekte/{{ p.id }}/bearbeiten">
+  {% if von == "plan" %}<input type="hidden" name="von" value="plan">{% endif %}
   {{ m.fehlermeldung(fehler) }}
   {{ f.text("name", "Name", werte.name, pflicht=true) }}
   {% if p.stand == "fertig" %}<div class="paar">{{ f.text("abschluss", "Fertig seit", werte.abschluss, art="date", pflicht=true) }}{{ f.text("gewaehr", "Gewährleistung bis", werte.gewaehr, art="date") }}</div>
   <input type="hidden" name="wunsch" value="{{ werte.wunsch }}">
   {% else %}{{ f.auswahl("stand", "Stand", staende, werte.stand) }}
   {{ f.text("wunsch", "Wann?", werte.wunsch, laenge=60, hilfe="In euren Worten, zum Beispiel Frühjahr 2027") }}{% endif %}
+  {% if p.stand != "fertig" %}<fieldset class="formular planen" id="planen"><legend>Investitionsplan</legend>
+    <div class="paar">{{ f.auswahl("dringend", "Wie dringend?", dringend, werte.dringend) }}{{ f.auswahl("jahr", "In welchem Jahr?", jahre, werte.jahr) }}</div>
+    <div class="paar">{{ g.geld("kosten_von", "Kosten von", werte.kosten_von, pflicht=false) }}{{ g.geld("kosten_bis", "Kosten bis", werte.kosten_bis, pflicht=false) }}</div>
+    <p class="leise klein">Eine grobe Schätzung reicht. Ohne sie rechnet der Plan mit dem Budget. Sind alle Gewerke vergeben, gelten die Angebote.</p></fieldset>{% endif %}
   {{ g.geld("budget", "Budget", werte.budget, "Was es höchstens kosten soll", pflicht=false) }}
+  <details{% if werte.foerderung or werte.fin_betrag %} open{% endif %}><summary>Förderung und Finanzierung</summary><div class="formular">
+    <div class="paar">{{ g.geld("foerderung", "Förderung", werte.foerderung, pflicht=false) }}{{ f.text("foerderung_am", "Auszahlung erwartet", werte.foerderung_am, art="date") }}</div>
+    <p class="leise klein">Sie zählt erst im Jahr der Auszahlung. Bis dahin streckt ihr das Geld vor. Mit Förderung zählt der Lohn nicht für die Steuer.</p>
+    {{ f.text("foerderung_da", "Förderung angekommen am", werte.foerderung_da, art="date") }}
+    <div class="paar">{{ g.geld("fin_betrag", "Kreditbetrag", werte.fin_betrag, pflicht=false) }}{{ f.text("fin_jahre", "Laufzeit in Jahren", werte.fin_jahre, laenge=2) }}</div>
+    <div class="paar">{{ f.text("fin_zins", "Zins in Prozent", werte.fin_zins, laenge=6) }}{{ f.text("fin_da", "Kredit ausgezahlt am", werte.fin_da, art="date") }}</div>
+    <p class="leise klein">Die Rate senkt die Rücklage ab dem Folgejahr. Trägst du den Kredit später unter Finanzen ein, wähle dort dieses Vorhaben, damit die Rate nicht doppelt zählt.</p>
+  </div></details>
   {{ g.notiz("notiz", "Notiz", werte.notiz) }}
   {{ g.notiz("verbaut", "Was verbaut wurde", werte.verbaut, "Farbton, Produkt, Maße, Händler", 5) }}
   {{ g.haken("gefoerdert", "Öffentlich gefördert", werte.gefoerdert == "1", "Mit Zuschuss oder günstigem Kredit. Der Lohn zählt dann nicht für die Steuer.") }}
-  <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button><a class="knopf" href="/projekte/{{ p.id }}">Abbrechen</a></div>
+  <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button><a class="knopf" href="{{ '/projekte/plan' if von == 'plan' else '/projekte/' ~ p.id }}">Abbrechen</a></div>
 </form>
-{{ f.loeschen("/projekte/" ~ p.id ~ "/entfernen", "„" ~ p.name ~ "“ verschwindet mit allen Schritten, Angeboten und Rechnungen. Bezahlte Rechnungen fehlen dann auch unter Steuer.") }}</section>
+{% if not p.verworfen and p.stand != "fertig" %}<details class="loeschen"><summary>Verwerfen</summary>
+  <form method="post" action="/projekte/{{ p.id }}/verwerfen"><p>„{{ p.name }}“ verschwindet aus Plan und Erinnerungen, alle Angaben bleiben erhalten. Offene Rechnungen zählen weiter.</p><button class="knopf" type="submit">Verwerfen</button></form></details>{% endif %}
+{{ f.loeschen("/projekte/" ~ p.id ~ "/entfernen", "„" ~ p.name ~ "“ verschwindet mit allen Schritten, Angeboten und Rechnungen. Bezahlte Rechnungen fehlen dann auch unter Steuer, und ein Sparziel zu diesem Projekt verschwindet mit.") }}</section>
 {% endblock %}

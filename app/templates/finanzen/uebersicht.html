@@ -21,6 +21,7 @@
     <div><dt><a href="/finanzen/budget">Budget für den Alltag</a></dt><dd>{{ -diesmal.budget | euro }}</dd></div>
   </dl>
   {% if sparraten and hat_einnahmen %}<p class="leise">Für die <a href="/finanzen/ziele">Sparziele</a> braucht ihr {{ sparraten | euro }} im Monat. {% if diesmal.verfuegbar >= sparraten %}Danach bleiben {{ (diesmal.verfuegbar - sparraten) | euro }}.{% else %}Das reicht diesen Monat nicht.{% endif %}</p>{% endif %}
+  {% set jetzt = monate[0].vorhaben | sum(attribute="betrag") %}{% if jetzt %}<p class="leise">Für <a href="/finanzen/vorhaben">Vorhaben</a> gehen diesen Monat noch {{ jetzt | euro }} ab. Das zahlt ihr aus dem Ersparten, deshalb steht es nicht in dieser Rechnung.</p>{% endif %}
   <div class="knopfleiste abstand"><a class="knopf{{ ' knopf-haupt' if hat_einnahmen }}" href="/finanzen/budget">Ausgabe eintragen</a><a class="knopf" href="/finanzen/vertraege/neu?rhythmus=einmalig">Größeres planen</a></div>
 </section>
 <section class="karte" aria-labelledby="t-jahr">
@@ -39,11 +40,11 @@
   <ol class="monate" aria-hidden="true">{% for s in saeulen %}<li{% if s.m.teuer %} class="teuer"{% endif %}><svg viewBox="0 0 10 104" preserveAspectRatio="none"><title>{{ s.m.beginn | monat }}: Ausgaben {{ s.m.ausgaben | euro_rund }}, davon große und geplante {{ s.m.extra | euro_rund }}</title><rect class="s-fest" x="1" y="{{ 104 - s.unten }}" width="8" height="{{ s.unten }}"/>{% if s.extra %}<rect class="s-extra" x="1" y="{{ [103 - s.unten - s.extra, 0] | max }}" width="8" height="{{ s.extra }}"/>{% endif %}{% if hat_einnahmen %}<line class="s-ein" x1="0" x2="10" y1="{{ 104 - s.einnahmen }}" y2="{{ 104 - s.einnahmen }}"/>{% endif %}</svg><span>{{ s.kurz }}</span></li>{% endfor %}</ol>
   {% set teure = monate | selectattr("teuer") | list %}
   {% if teure %}<h3>Teure Monate</h3>
-  <ul class="punkte">{% for m in teure %}<li><span class="text"><span>{{ m.beginn | monat }}</span><span class="leise klein">{% for z in m.besonders + m.einmalig %}{{ z.name }} {{ z.betrag | euro_rund }}{{ ", " if not loop.last }}{% endfor %}</span></span><strong>{{ m.extra | euro_rund }}</strong></li>{% endfor %}</ul>{% endif %}
+  <ul class="punkte">{% for m in teure %}<li><span class="text"><span>{{ m.beginn | monat }}</span><span class="leise klein">{% for z in m.besonders + m.einmalig + m.vorhaben %}{{ z.name }} {{ z.betrag | euro_rund }}{{ ", " if not loop.last }}{% endfor %}</span></span><strong>{{ m.extra | euro_rund }}</strong></li>{% endfor %}</ul>{% endif %}
   <details><summary>Alle Monate als Liste</summary>
     <table class="zahlen"><thead><tr><th scope="col">Monat</th><th scope="col">Einnahmen</th><th scope="col">Ausgaben</th><th scope="col">Bleibt</th></tr></thead>
-      <tbody>{% for s in saeulen %}<tr><th scope="row">{{ s.kurz }} {{ s.m.beginn.year % 100 }}</th><td>{{ s.m.einnahmen | euro_rund }}</td><td>{{ s.m.ausgaben | euro_rund }}</td><td>{{ s.m.bleibt | euro_rund }}</td></tr>{% endfor %}</tbody></table>
-    <p class="leise klein">Hier zählen die großen Zahlungen in dem Monat, in dem sie abgehen. Wer die Rücklage hat, spürt sie nicht.</p>
+      <tbody>{% for s in saeulen %}<tr><th scope="row">{{ s.kurz }} {{ s.m.beginn.year % 100 }}</th><td>{{ s.m.zugang | euro_rund }}</td><td>{{ s.m.ausgaben | euro_rund }}</td><td>{{ s.m.bleibt | euro_rund }}</td></tr>{% endfor %}</tbody></table>
+    <p class="leise klein">Hier zählen die großen Zahlungen in dem Monat, in dem sie abgehen. Wer die Rücklage hat, spürt sie nicht.{% if monate | map(attribute="vorhaben") | sum(start=[]) %} Zahlungen für Vorhaben sind dabei, soweit sie einen Termin haben.{% endif %}{% if monate | sum(attribute="foerderung") %} Erwartete Förderung steht bei den Einnahmen.{% endif %}</p>
   </details>
 </section>
 {% endif %}

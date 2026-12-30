@@ -8,9 +8,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
 from app import dokumente, einstellungen
+from app import investition as inv
 from app import projekte as pr
 from app.einstellungen import EingabeFehler
-from app.geld import eingabe, euro, euro_rund
+from app.geld import eingabe, euro, euro_rund, prozent_text
 from app.haushalt import datum, wann
 from app.projekte import Angebot, Projekt, Rechnung, Schritt
 from app.routes.haushalt import eingaben
@@ -60,10 +61,10 @@ def _holen(con, art, nr: int):
 def _uebersicht(request: Request, con, name: str = "", fehler: str = ""):
     schritte, angebote = pr.alle(con, Schritt), pr.alle(con, Angebot)
     rechnungen = pr.alle(con, Rechnung)
-    gruppen = {k: [] for k in pr.STAENDE}
+    gruppen = {k: [] for k in (*pr.STAENDE, "verworfen")}
     for p in pr.alle(con, Projekt):
         eigene = [s for s in schritte if s.projekt_id == p.id]
-        gruppen[p.stand].append(
+        gruppen[p.lage].append(
             {
                 "p": p,
                 "alle": len(eigene),
@@ -147,6 +148,11 @@ def _projekt(request: Request, con, pid: int, fehler: dict | None = None):
         kosten=pr.kosten(p, angebote, rechnungen),
         vorlagen=pr.VORLAGEN,
         fehler=fehler or {},
+        v=next(v for v in inv.vorhaben(con) if v.id == pid),
+        dringend=pr.DRINGEND,
+        spanne=inv.spanne,
+        eingabe=eingabe,
+        ohne_plan=pr.ohne_zahlungsplan(angebote, rechnungen),
     )
 
 
@@ -177,40 +183,102 @@ def vorlage(request: Request, pid: int, w: dict = Depends(eingaben)):
     return _zu(f"/projekte/{pid}")
 
 
-def _bearbeiten(request: Request, p: Projekt, werte=None, fehler=""):
-    tage = ("abschluss", "gewaehr")
+@router.post("/projekte/{pid}/verwerfen")
+def verwerfen(request: Request, pid: int, w: dict = Depends(eingaben)):
+    zurueck = w.get("wieder") == "1"
+    with request.app.state.db.schreiben() as con:
+        p = _holen(con, Projekt, pid)
+        pr.verwerfen(con, p, None if zurueck else heute())
+    text = "ist wieder da" if zurueck else "ist verworfen und zählt nicht mehr im Plan"
+    hinweis(request, f"„{p.name}“ {text}.")
+    return _zu(f"/projekte/{pid}")
+
+
+@router.post("/projekte/{pid}/foerderung")
+def foerderung(request: Request, pid: int, w: dict = Depends(eingaben)):
+    db = request.app.state.db
+    try:
+        with db.schreiben() as con:
+            p = _holen(con, Projekt, pid)
+            if w.get("doch_nicht") == "1":
+                pr.speichern(con, Projekt, pid, foerderung_da=None, foerderung_zeit="")
+            else:
+                pr.foerderung_da(con, p, w, heute())
+    except EingabeFehler as f:
+        with db.lesen() as con:
+            return _projekt(request, con, pid, {"wo": "foerderung", "text": str(f), "werte": w})
+    return _zu(f"/projekte/{pid}#foerderung")
+
+
+@router.post("/projekte/{pid}/zahlungsplan")
+def zahlungsplan(request: Request, pid: int):
+    with request.app.state.db.schreiben() as con:
+        _holen(con, Projekt, pid)
+        neu = pr.zahlungsplan(con, pid, heute())
+    if neu:
+        hinweis(request, "Zahlungsplan angelegt. Trag die Termine aus dem Vertrag nach.")
+    return _zu(f"/projekte/{pid}#kosten")
+
+
+def _bearbeiten(request: Request, p: Projekt, werte=None, fehler="", von=""):
+    tage = ("abschluss", "gewaehr", "foerderung_am", "foerderung_da", "fin_da")
     werte = werte or {
         **vars(p),
         "budget": eingabe(p.budget),
         "gefoerdert": "1" if p.gefoerdert else "",
+        **{k: eingabe(getattr(p, k)) for k in ("kosten_von", "kosten_bis")},
+        **{k: eingabe(getattr(p, k) or None) for k in ("foerderung", "fin_betrag")},
+        "fin_jahre": p.fin_jahre or "",
+        "fin_zins": prozent_text(p.fin_zins) if p.fin_betrag else "",
+        "jahr": p.jahr or "",
         **{k: getattr(p, k).isoformat() if getattr(p, k) else "" for k in tage},
     }
     status = 422 if fehler else 200
     staende = [(k, n) for k, n in pr.STAENDE.items() if k != "fertig"]
-    return _seite(request, "bearbeiten", status, p=p, werte=werte, fehler=fehler, staende=staende)
+    return _seite(
+        request,
+        "bearbeiten",
+        status,
+        p=p,
+        werte=werte,
+        fehler=fehler,
+        staende=staende,
+        dringend=list(pr.DRINGEND.items()),
+        jahre=inv.jahrwahl(p.jahr, heute()),
+        von=von,
+    )
 
 
 @router.get("/projekte/{pid}/bearbeiten")
-def bearbeiten(request: Request, pid: int):
+def bearbeiten(request: Request, pid: int, von: str = ""):
     with request.app.state.db.lesen() as con:
         p = _holen(con, Projekt, pid)
-    return _bearbeiten(request, p)
+    return _bearbeiten(request, p, von="plan" if von == "plan" else "")
+
+
+def _jahr_aendern(con, p: Projekt, w: dict) -> None:
+    """Mit dem Jahr rücken geplante Zahlungen und die Förderung mit, außer jemand hat deren
+    Termin im selben Formular geändert."""
+    if "jahr" not in w or (jahr := pr.jahr_pruefen(w["jahr"])) == p.jahr:
+        return
+    alt = p.foerderung_am.isoformat() if p.foerderung_am else ""
+    if inv.in_jahr(con, p.id, jahr, heute()) and w.get("foerderung_am") == alt:
+        neu = pr.holen(con, Projekt, p.id).foerderung_am
+        w["foerderung_am"] = neu.isoformat() if neu else ""
 
 
 @router.post("/projekte/{pid}/bearbeiten")
 def aendern(request: Request, pid: int, w: dict = Depends(eingaben)):
-    with request.app.state.db.schreiben() as con:
-        p = _holen(con, Projekt, pid)
-        try:
-            pr.aendern(con, p, w)
-        except EingabeFehler as f:
-            fehler = str(f)
-        else:
-            fehler = ""
-    if fehler:
-        return _bearbeiten(request, p, w, fehler)
+    eingegeben = dict(w)
+    try:
+        with request.app.state.db.schreiben() as con:
+            p = _holen(con, Projekt, pid)
+            _jahr_aendern(con, p, w)
+            pr.aendern(con, p, w, heute())
+    except EingabeFehler as f:
+        return _bearbeiten(request, p, eingegeben, str(f), w.get("von", ""))
     hinweis(request, "Gespeichert.")
-    return _zu(f"/projekte/{pid}")
+    return _zu(f"/projekte/plan#v-{pid}" if w.get("von") == "plan" else f"/projekte/{pid}")
 
 
 def _abschluss(request: Request, con, pid: int, werte=None, fehler=""):
@@ -232,6 +300,7 @@ def _abschluss(request: Request, con, pid: int, werte=None, fehler=""):
         fehler=fehler,
         gewaehr=tuple(pr.GEWAEHR.items()),
         offen=sum(1 for s in pr.alle(con, Schritt, pid) if not s.erledigt),
+        geplant=sum(1 for r in pr.alle(con, Rechnung, pid) if r.geplant),
     )
 
 
@@ -325,7 +394,10 @@ def schritt_tun(request: Request, sid: int, tun: str):
 # --- Angebote und Rechnungen -------------------------------------------------------------------
 
 
-def _formular(request: Request, con, art, pid: int, x=None, werte=None, fehler="", aus=None):
+def _formular(
+    request: Request, con, art, pid: int, x=None, werte=None, fehler="", aus=None, planen=False
+):
+    """`planen`: eine Zahlung, zu der es noch keine Rechnung gibt."""
     p = _holen(con, Projekt, pid)
     if werte is None and x:
         werte = {
@@ -338,6 +410,8 @@ def _formular(request: Request, con, art, pid: int, x=None, werte=None, fehler="
         }
         if art is Rechnung and not x.lohn:
             werte["lohn"] = ""
+        if art is Rechnung and x.geplant:
+            werte["datum"] = heute().isoformat()
     elif werte is None and art is Rechnung:
         zusagen = [a.firma for a in pr.alle(con, Angebot, pid) if a.angenommen]
         firma = zusagen[0] if len(zusagen) == 1 else ""
@@ -345,25 +419,49 @@ def _formular(request: Request, con, art, pid: int, x=None, werte=None, fehler="
     if x is None and aus:  # aus einem Dokument übernommen
         werte = {**(werte or {}), "firma": aus["absender"] or aus["titel"], "link": aus["link"]}
         werte |= {"betrag": aus["betrag"]} | ({"datum": aus["datum"]} if art is Rechnung else {})
-    vorlage = "angebot" if art is Angebot else "rechnung"
+    vorlage = "angebot" if art is Angebot else "zahlung" if planen else "rechnung"
+    geplante = [r for r in pr.alle(con, Rechnung, pid) if r.geplant] if x is None else []
     return _seite(
-        request, vorlage, 422 if fehler else 200, p=p, x=x, werte=werte or {}, fehler=fehler
+        request,
+        vorlage,
+        422 if fehler else 200,
+        p=p,
+        x=x,
+        werte=werte or {},
+        fehler=fehler,
+        geplante=geplante,
     )
 
 
+def _zugehoerige(con, pid: int, w: dict) -> Rechnung | None:
+    """Die geplante Zahlung, zu der eine neue Rechnung gehört. Sie wird ersetzt, nicht ergänzt."""
+    nr = w.get("zu", "")
+    if not nr:
+        return None
+    r = pr.holen(con, Rechnung, int(nr)) if nr.isascii() and nr.isdecimal() else None
+    if r is None or r.projekt_id != pid or not r.geplant:
+        raise EingabeFehler("Gehört zu: Diese Zahlung ist nicht mehr offen. Bitte neu wählen.")
+    return r
+
+
 def _formular_speichern(request: Request, art, pid: int, x, w: dict):
-    db = request.app.state.db
+    db, planen = request.app.state.db, art is Rechnung and w.get("geplant") == "1"
     try:
         with db.schreiben() as con:
             _holen(con, Projekt, pid)
             if art is Angebot:
                 pr.angebot_speichern(con, pid, x, w)
+            elif planen:
+                if x and not pr.holen(con, Rechnung, x.id).geplant:
+                    raise EingabeFehler("Dazu gibt es inzwischen eine Rechnung.")
+                pr.zahlung_planen(con, pid, x, w, heute())
             else:
-                pr.rechnung_speichern(con, pid, x, w, heute())
+                pr.rechnung_speichern(con, pid, x or _zugehoerige(con, pid, w), w, heute())
     except EingabeFehler as f:
         with db.lesen() as con:
-            return _formular(request, con, art, pid, x, w, str(f))
-    hinweis(request, "Angebot gespeichert." if art is Angebot else "Rechnung gespeichert.")
+            return _formular(request, con, art, pid, x, w, str(f), planen=planen)
+    was = "Angebot" if art is Angebot else "Zahlung" if planen else "Rechnung"
+    hinweis(request, f"{was} gespeichert.")
     return _zu(f"/projekte/{pid}")
 
 
@@ -377,10 +475,10 @@ def _art(name: str):
 
 
 @router.get("/projekte/{pid}/{name}/neu")
-def neu(request: Request, pid: int, name: str, dokument: int = 0):
+def neu(request: Request, pid: int, name: str, dokument: int = 0, geplant: int = 0):
     with request.app.state.db.lesen() as con:
-        aus = dokumente.uebernahme(con, dokument)
-        return _formular(request, con, _art(name), pid, aus=aus)
+        aus, art = dokumente.uebernahme(con, dokument), _art(name)
+        return _formular(request, con, art, pid, aus=aus, planen=art is Rechnung and geplant == 1)
 
 
 @router.post("/projekte/{pid}/{name}/neu")
@@ -389,10 +487,12 @@ def neu_speichern(request: Request, pid: int, name: str, w: dict = Depends(einga
 
 
 @router.get("/projekte/{name}/{nr}")
-def ansehen(request: Request, name: str, nr: int):
+def ansehen(request: Request, name: str, nr: int, rechnung: int = 0):
+    """`rechnung=1` macht aus einer geplanten Zahlung die Rechnung dazu."""
     with request.app.state.db.lesen() as con:
         x = _holen(con, _art(name), nr)
-        return _formular(request, con, type(x), x.projekt_id, x)
+        planen = isinstance(x, Rechnung) and x.geplant and not rechnung
+        return _formular(request, con, type(x), x.projekt_id, x, planen=planen)
 
 
 @router.post("/projekte/{name}/{nr}")
@@ -422,8 +522,7 @@ def rechnung_tun(request: Request, nr: int, tun: str):
     with request.app.state.db.schreiben() as con:
         r = _holen(con, Rechnung, nr)
         if tun == "bezahlt":
-            if not r.bezahlt:
-                pr.speichern(con, Rechnung, nr, bezahlt=heute())
+            pr.bezahlen(con, r, heute())
         elif tun == "entfernen":
             pr.entfernen(con, Rechnung, nr)
         else:

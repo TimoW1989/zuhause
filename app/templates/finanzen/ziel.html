@@ -7,15 +7,19 @@
   <div class="formular">
   {{ m.fehlermeldung(fehler) }}
   {{ g.text("name", "Name", f.name, pflicht=true) }}
-  <div class="paar">{{ g.geld("betrag", "Zielbetrag", f.betrag) }}{{ g.geld("vorhanden", "Schon gespart", f.vorhanden, pflicht=false) }}</div>
+  {% if projekte %}{{ g.wahl("projekt", "Gehört zu einem Vorhaben?", [("", "nein, eigenes Ziel")] + projekte.items() | list, f.projekt or "") }}
+  <p class="leise klein nur-projekt">Betrag und Jahr kommen dann vom Projekt. Ein eigenes „Schon gespart“ gibt es nicht: Alle Vorhaben teilen sich das freie Geld in eurer Reihenfolge.</p>{% endif %}
+  <div class="formular nur-eigenes">
+  <div class="paar">{{ g.geld("betrag", "Zielbetrag", f.betrag, pflicht=false) }}{{ g.geld("vorhanden", "Schon gespart", f.vorhanden, pflicht=false) }}</div>
   {{ g.text("bis", "Bis wann", f.bis, art="date", hilfe="Ohne Datum gibt es keine nötige Rate.") }}
-  <details{% if f.foerderung or f.laufzeit or f.notiz %} open{% endif %}><summary>Förderung, Finanzierung und Notiz</summary>
+  <details{% if f.foerderung or f.laufzeit %} open{% endif %}><summary>Förderung und Finanzierung</summary>
     <div class="formular">
     {{ g.geld("foerderung", "Förderung oder Zuschuss", f.foerderung, pflicht=false, hilfe="Wird vom Zielbetrag abgezogen.") }}
     <div class="paar">{{ g.text("laufzeit", "Laufzeit in Monaten", f.laufzeit) }}{{ g.text("zins", "Zins in Prozent", f.zins) }}</div>
     <p class="leise klein">Zum Vergleich: was der offene Betrag als Ratenkredit kosten würde.</p>
-    {{ g.text("notiz", "Notiz", f.notiz) }}
     </div></details>
+  </div>
+  {{ g.text("notiz", "Notiz", f.notiz) }}
   <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button><a class="knopf" href="/finanzen/ziele">Abbrechen</a></div>
   </div>
 </form>

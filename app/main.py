@@ -154,6 +154,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
         einstellungen,
         finanzen,
         haushalt,
+        investition,
         lernen,
         menue,
         projekte,
@@ -167,6 +168,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
         haushalt,
         finanzen,
         dokumente,
+        investition,  # vor den Projekten, sonst hielten sie „plan“ für eine Nummer
         projekte,
         lernen,
         astro,

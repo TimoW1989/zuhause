@@ -10,6 +10,8 @@
   <div class="paar">{{ g.geld("rest", "Restschuld", f.rest) }}{{ g.text("stand", "Stand vom", f.stand, art="date", pflicht=true) }}</div>
   <div class="paar">{{ g.text("zins", "Sollzins in Prozent", f.zins, pflicht=true) }}{{ g.geld("rate", "Rate im Monat", f.rate) }}</div>
   <div class="paar">{{ g.text("bindung", "Zinsbindung bis", f.bindung, art="date") }}{{ g.geld("sonder", "Sondertilgung im Jahr", f.sonder, pflicht=false) }}</div>
+  {% if projekte %}{{ g.wahl("projekt", "Finanziert ein Vorhaben?", [("", "nein")] + projekte.items() | list, f.projekt or "") }}
+  <p class="leise klein">Dann ersetzt dieser Kredit die geplante Rate im Investitionsplan, und sein Geld gilt als ausgezahlt.</p>{% endif %}
   <p class="leise klein">Die Restschuld steht im letzten Kontoauszug des Kredits. Sondertilgung nur eintragen, wenn ihr sie jedes Jahr wirklich zahlt. Sie zählt dann zur Rücklage.</p>
   <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button><a class="knopf" href="/finanzen/kredit">Abbrechen</a></div>
   </div>
