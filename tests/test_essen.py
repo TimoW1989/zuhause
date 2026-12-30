@@ -499,7 +499,7 @@ def test_link_mit_rezept_ohne_modell(e, attrappen):
     ort = _holen(e, "rezepte.example/kuerbis")
     seite = e.get(ort).text
     assert "Kürbissuppe" in seite and "umgerechnet auf 2 Portionen" in seite
-    assert "0,5 kg" in seite and "0,25 l" in seite and "Prüfen:" not in seite
+    assert "500 g" in seite and "250 ml" in seite and "Prüfen:" not in seite
     assert not _lesen(e, essen.rezepte, MO), "erst nach dem Prüfen"
     bild = e.get(f"{ort}/bild")
     assert bild.headers["content-type"] == "image/jpeg" and ORT not in bild.content

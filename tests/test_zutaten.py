@@ -76,7 +76,7 @@ def test_lange_und_seltsame_zeilen_kosten_keine_zeit():
         ("1 TL Salz", 1 / 3, "⅓ TL"),
         ("1 EL Öl", 1.2, "1,2 EL"),
         ("2-3 Zehen Knoblauch", 2, "4–6 Zehen"),
-        ("1 kg Mehl", 0.25, "0,25 kg"),
+        ("1 kg Mehl", 0.25, "250 g"),
         ("1 TL Safran", 0.01, "0,1 TL"),
         ("3 Zwiebeln", 1 / 3, "1 Stück"),
         ("Salz", 5, ""),

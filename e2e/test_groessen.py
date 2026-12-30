@@ -14,7 +14,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from app.web import heute
 from tests.attrappe_paperless import PAPERLESS, PDF
-from tests.attrappen import HA, IMMICH, MODELL, TOKEN
+from tests.attrappen import HA, IMMICH, MODELL, PNG, TOKEN
 
 GROESSEN = {
     "handy": (390, 844),
@@ -44,6 +44,24 @@ SEITEN = [
     "/haushalt/geraete/1",
     "/haushalt/geraete/2",
     "/haushalt/nachricht",
+    "/essen",
+    f"/essen?ab={heute() + timedelta(days=7)}",
+    f"/essen/tag/{heute()}",
+    f"/essen/tag/{heute() + timedelta(days=8)}",
+    "/essen/rezepte",
+    "/essen/rezepte?q=pizza",
+    "/essen/rezepte/1?p=3",
+    "/essen/rezepte/2",
+    "/essen/rezepte/1/bearbeiten",
+    "/essen/rezepte/1/planen",
+    "/essen/rezepte/1/kochen",
+    "/essen/rezepte/neu",
+    "/essen/holen",
+    "/essen/holen/2",
+    "/essen/holen/3",
+    "/essen/holen/4",
+    "/essen/einkauf",
+    f"/essen/einkauf?ab={heute() + timedelta(days=7)}",
     "/finanzen",
     "/finanzen/budget",
     "/finanzen/vertraege",
@@ -333,6 +351,84 @@ def haushalt_fuellen(s):
     expect(s.get_by_role("button", name="Abhaken: Milch")).to_be_visible()
 
 
+def essen_fuellen(s):
+    """Vom Link bis zur Einkaufsliste, dazu ein Entwurf vom Sprachmodell und einer vom Foto."""
+    s.goto("/essen")
+    pruefen(s, "handy", "light", "essen-anfang")
+    s.get_by_role("link", name="Rezept per Link holen").click()
+    s.get_by_label("Link zum Rezept").fill("rezepte.example/suppe")
+    s.get_by_role("button", name="Rezept holen").click()
+    expect(s.get_by_text("umgerechnet auf 2 Portionen")).to_be_visible()
+    pruefen(s, "handy", "light", "essen-pruefen")
+    s.get_by_label("Vegetarisch").check()
+    s.get_by_role("button", name="Speichern").click()
+    expect(s.get_by_role("status")).to_contain_text("Rezept gespeichert")
+    s.get_by_role("link", name="Mehr Portionen").click()
+    expect(s.get_by_text("3 Portionen")).to_be_visible()
+    expect(s.get_by_text("900 g")).to_be_visible()
+    lang = "Donaudampfschifffahrtskapitänsfrühstückspfannkuchen"  # darf nichts breiter machen
+    for name, zutaten, dauer in (
+        ("Linsencurry mit Spinat", "200 g Rote Linsen\n1 Zwiebel\n400 ml Kokosmilch", "30"),
+        ("Ofengemüse mit Feta", "500 g Kartoffeln\n2 Paprika\n200 g Feta\n3 EL Öl", "45"),
+        ("Pfannkuchen", "200 g Mehl\n3 Eier\n350 ml Milch", "20"),
+        ("Spaghetti Bolognese", "250 g Spaghetti\n300 g Hackfleisch\n1 Zwiebel", "50"),
+        (lang, f"1 {lang}mischung", ""),
+    ):
+        s.goto("/essen/rezepte/neu")
+        s.get_by_label("Name").fill(name)
+        s.get_by_label("Dauer in Minuten").fill(dauer)
+        s.get_by_label("Zutaten").fill(zutaten)
+        s.get_by_label("Zubereitung").fill(f"Alles schneiden.\n{dauer or 90} Minuten garen.")
+        s.get_by_role("button", name="Speichern").click()
+        expect(s.get_by_role("status")).to_contain_text("Rezept gespeichert")
+    # planen: heute über das Blatt, den Rest direkt
+    s.goto("/essen")
+    s.locator(".plantag-heute").click()
+    blatt = s.get_by_role("dialog", name="Heute")
+    if BILDER:
+        s.wait_for_timeout(350)
+        s.screenshot(path=f"{BILDER}/essen-blatt.png")
+    blatt.get_by_role("button", name="Kartoffelsuppe").click()
+    expect(s.locator(".plantag-heute")).to_contain_text("Kartoffelsuppe")
+    for tage, rezept in ((-1, 5), (1, 3), (2, 2), (7, 4), (9, 6)):
+        ziel = f"/essen/tag/{in_tagen(tage)}"
+        assert s.request.post(ziel, form={"rezept": str(rezept)}).ok
+    assert s.request.post(f"/essen/tag/{in_tagen(3)}", form={"text": "Bei Freunden"}).ok
+    s.goto("/essen/rezepte/2")
+    s.get_by_role("link", name="In den Plan").click()
+    expect(s.get_by_role("dialog", name="Wann gibt es das?")).to_contain_text("ersetzt:")
+    # einkaufen: abwählen, schicken, danach ist nichts mehr offen
+    s.goto("/essen/einkauf")
+    sahne = s.get_by_role("button", name="Sahne")
+    sahne.click()
+    expect(sahne).to_have_attribute("aria-pressed", "false")
+    expect(sahne).to_be_focused()
+    pruefen(s, "handy", "light", "essen-einkauf-auswahl")
+    s.get_by_label("Auf welche Liste?").select_option(label="Drogerie")
+    s.get_by_role("button", name="auf die Einkaufsliste").click()
+    expect(s.get_by_role("status")).to_contain_text("jetzt auf der Liste Drogerie")
+    pruefen(s, "handy", "light", "essen-einkauf-verschickt")
+    s.get_by_role("button", name="Sahne").click()  # doch keine da
+    expect(s.get_by_role("button", name="Ein Artikel auf die")).to_be_enabled()
+    # vom Sprachmodell: die erfundene Menge ist markiert
+    s.goto("/essen/holen")
+    s.get_by_label("Link zum Rezept").fill("https://rezepte.example/text")
+    s.get_by_role("button", name="Rezept holen").click()
+    s.get_by_role("button", name="Vom Sprachmodell lesen lassen").click()
+    expect(s.get_by_text("Das Rezept wird gelesen")).to_be_visible()
+    pruefen(s, "handy", "light", "essen-wird-gelesen")
+    expect(s.get_by_text("Eine Angabe steht so nicht im Original")).to_be_visible(timeout=15000)
+    s.goto("/essen/holen")
+    s.get_by_label("Link zum Rezept").fill("https://rezepte.example/leer")
+    s.get_by_role("button", name="Rezept holen").click()
+    expect(s.get_by_text("kein lesbares Rezept")).to_be_visible()
+    s.goto("/essen/holen")
+    foto = {"name": "zettel.png", "mimeType": "image/png", "buffer": PNG}
+    s.get_by_label("Foto aus dem Kochbuch").set_input_files(foto)
+    s.get_by_role("button", name="Foto lesen lassen").click()
+    expect(s.get_by_text("ohne Gegenprobe")).to_be_visible(timeout=15000)
+
+
 def in_tagen(tage):
     return (heute() + timedelta(days=tage)).isoformat()
 
@@ -536,6 +632,7 @@ def zustand(browser, server):
         "Beispiel",
         "Müllabfuhr",
         "Haushalt",
+        "Essen",
         "Finanzen",
         "Projekte",
         "Dokumente",
@@ -581,6 +678,7 @@ def zustand(browser, server):
     expect(s.get_by_role("status")).to_contain_text("Standort aus Home Assistant")
     lernen(s)
     haushalt_fuellen(s)
+    essen_fuellen(s)
     finanzen_fuellen(s)
     projekte_fuellen(s)
     dokumente(s)
@@ -624,7 +722,7 @@ def test_passt_auf_den_bildschirm(browser, server, zustand, pfad, groesse, schem
             expect(seite.get_by_text("Altglas wegbringen")).to_be_visible()
             expect(seite.get_by_role("button", name="Abhaken: Milch")).to_be_visible()
             einzeln = [t for t in teile if not t.endswith(("/anstehend", "/menue"))]
-            assert len(einzeln) == 8, "jeder Teil wird genau einmal geladen"
+            assert len(einzeln) == 9, "jeder Teil wird genau einmal geladen"
             expect(seite.get_by_role("heading", name="Neue Post")).to_be_visible()
         if pfad == "/haushalt/woche":
             expect(seite.get_by_text("Elternabend")).to_be_visible()
@@ -727,6 +825,85 @@ def test_oberer_rand_ist_fest_und_einfarbig(browser, server, zustand, groesse):
             "e => [getComputedStyle(e).position, getComputedStyle(e).backgroundColor]"
         )
         assert stil[0] == "fixed" and stil[1].startswith("rgb(")
+    finally:
+        kontext.close()
+
+
+@pytest.mark.parametrize(
+    ("groesse", "schema"), [("handy", "light"), ("ipad-quer", "light"), ("ipad-quer", "dark")]
+)
+def test_kochen(browser, server, zustand, groesse, schema):
+    """Schritt für Schritt, der Wecker übersteht das Neuladen und meldet sich."""
+    breite, hoehe = GROESSEN[groesse]
+    kontext = browser.new_context(
+        base_url=server[0],
+        viewport={"width": breite, "height": hoehe},
+        color_scheme=schema,
+        storage_state=zustand,
+    )
+    s, fehler = kontext.new_page(), []
+    s.on("pageerror", lambda e: fehler.append(str(e)))
+    s.on("console", lambda m: fehler.append(m.text) if m.type == "error" else None)
+    s.clock.install()
+    try:
+        s.goto("/essen/rezepte/1/kochen")
+        expect(s.locator(".kochschritt:visible")).to_have_count(1)
+        expect(s.get_by_role("button", name="Zurück")).to_be_disabled()
+        s.get_by_role("button", name="Weiter").click()
+        expect(s.get_by_role("heading", name="Schritt 2 von 3")).to_be_visible()
+        s.get_by_role("button", name="20 Minuten stellen").click()
+        wecker = s.get_by_role("list", name="Wecker")
+        expect(wecker).to_contain_text("Schritt 2: noch 20:00")
+        s.clock.run_for(61_000)
+        expect(wecker).to_contain_text("noch 18:59")
+        if BILDER:
+            s.screenshot(path=f"{BILDER}/essen-kochen-wecker-{groesse}-{schema}.png")
+        s.reload()
+        expect(s.get_by_role("heading", name="Schritt 2 von 3")).to_be_visible()
+        expect(wecker).to_contain_text("noch 18:5")
+        s.get_by_role("button", name="Weiter").click()
+        expect(s.get_by_role("button", name="Weiter")).to_be_hidden()
+        s.clock.run_for(20 * 60_000)
+        expect(s.get_by_role("alert")).to_have_text("Schritt 2: Die Zeit ist um")
+        s.get_by_role("button", name="Wecker für Schritt 2 stoppen").click()
+        expect(wecker).to_be_hidden()
+        s.get_by_role("link", name="Fertig").click()
+        s.wait_for_url("**/essen")
+        assert not fehler
+    finally:
+        kontext.close()
+
+
+def test_essen_handy_ohne_javascript(browser, server, zustand):
+    kontext = browser.new_context(
+        base_url=server[0],
+        viewport={"width": 360, "height": 740},
+        java_script_enabled=False,
+        storage_state=zustand,
+    )
+    s = kontext.new_page()
+    try:
+        s.goto("/essen/rezepte/1/kochen")
+        expect(s.locator(".kochschritt:visible")).to_have_count(3)
+        expect(s.get_by_role("button")).to_have_count(0)
+        s.goto(f"/essen?ab={in_tagen(14)}")
+        s.locator(".plantag").first.click()
+        s.get_by_role("button", name="Wir kochen nicht").click()
+        expect(s.locator(".plantag").first).to_contain_text("Wir kochen nicht")
+        s.locator(".plantag").first.click()
+        s.get_by_role("button", name="Aus dem Plan nehmen").click()
+        expect(s.locator(".plantag").first).to_contain_text("Gericht aussuchen")
+        s.goto(f"/essen/einkauf?ab={in_tagen(7)}")
+        knopf = s.locator(".posten[aria-pressed=true]").first
+        name = knopf.locator(".name").inner_text()
+        knopf.click()
+        aus = s.locator(".posten[aria-pressed=false]", has_text=name)
+        expect(aus).to_be_visible()
+        aus.click()
+        for pfad in ("/essen", "/essen/rezepte", "/essen/rezepte/1", "/essen/holen/2"):
+            s.goto(pfad)
+            breite = s.evaluate("document.documentElement.scrollWidth")
+            assert breite <= 360, pfad
     finally:
         kontext.close()
 

@@ -84,8 +84,11 @@ class Zutat:
     titel: bool = False  # Zwischenüberschrift wie „Für den Teig:“
 
     def mal(self, faktor: float) -> Zutat:
-        if self.menge is None:
+        if self.menge is None or faktor == 1:
             return self
+        klein = {"kg": "g", "l": "ml"}.get(self.einheit)
+        if klein and (self.bis or self.menge) * faktor < 1:  # 600 g liest sich besser als 0,6 kg
+            return replace(self, einheit=klein).mal(faktor * 1000)
         return replace(self, menge=self.menge * faktor, bis=self.bis * faktor if self.bis else None)
 
     @property

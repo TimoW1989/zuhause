@@ -29,6 +29,7 @@ Eine Startseite für den Haushalt, nutzbar auf Handy, iPad und PC, auch als Star
 6. **Finanzen (gebaut):** was im Monat frei bleibt, Vorschau mit Rücklage, Budget, Verträge und Fristen, Sparziele, Kredit, Vermögen, Vorschläge aus dem Kontoauszug
 7. **Hausprojekte (gebaut):** Ideen, Schritte mit Vorlagen, Angebote, Kosten, Lohnanteil für die Steuer, Gewährleistung
 8. **Suche (gebaut)** über alle Bereiche, dazu eine gemeinsame Liste „Steht an“ auf der Startseite
+9. **Essen (gebaut):** ein Gericht je Tag, Rezepte per Link, Text, Foto oder von Hand, Kochansicht mit Wecker, Einkauf auf die Liste in Home Assistant. Bewusst ohne Kalorien, Sterne und Vorratsverwaltung
 
 Jede Stufe ist für sich nutzbar. Die nächste beginnt, wenn die vorige im Alltag benutzt wird.
 
@@ -49,6 +50,16 @@ Themen und Lernstand gehören einer Person. „Steht an“ gilt für beide, desh
 Alles bleibt in Paperless, „Zuhause“ merkt sich nur Nummer, Titel, Absender, Datum und was ein Mensch bestätigt hat. Beträge und Fristen findet `app/fundstellen.py` mit festen Mustern, sie sind Vorschläge mit Textstelle. Regeln schlagen Bereich und Steuerthema vor, abgelegt wird erst mit einem Tipp.
 
 `suche.QUELLEN` durchsucht nur Titel und Absender des Eingeordneten, ohne Netz. Der Volltext läuft über Paperless und steht unter `/dokumente/suche?q=…`.
+
+## Essen
+
+Zutaten stehen als Text im Rezept, eine je Zeile. Gerechnet wird erst beim Anzeigen (`app/zutaten.py`). „Zuletzt gekocht“ ergibt sich aus dem Wochenplan. Das heutige Gericht hat eine eigene Kachel und steht deshalb nicht noch einmal unter „Steht an“; in die Nachricht am Morgen kommt es auf Wunsch.
+
+**Rezept holen** (`app/rezeptauftrag.py`): Zuerst liest das Dashboard, was die Seite maschinenlesbar mitliefert (JSON-LD, sonst Mikrodaten). Fehlt das, liest auf Knopfdruck das Sprachmodell den Text; Monatsgrenze und Zähler teilt es sich mit dem Lernen. Gespeichert wird erst nach dem Prüfschritt. Mengen und Zutaten vom Modell werden dort mit dem Originaltext verglichen und sonst markiert, bei Fotos gibt es keinen Vergleich. Nicht gespeicherte Entwürfe verschwinden, sobald nach sieben Tagen wieder etwas geholt wird.
+
+**Fremde Adressen** (`app/dienste/fremdseite.py`): nur http und https auf den üblichen Ports, nur öffentliche Adressen, verbunden wird genau mit der geprüften, jede Weiterleitung wird neu geprüft. Bilder gehen durch `app/bilder.py`, das alles außer dem Bild und seiner Ausrichtung entfernt.
+
+**Einkauf:** Je Woche und Zutat merkt sich das Dashboard, welcher Bedarf schon verschickt ist. Ein zweiter Tipp schickt nichts, ein neues Gericht nur, was noch fehlt.
 
 ## Startseite und Suche
 
