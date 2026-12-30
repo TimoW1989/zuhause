@@ -490,3 +490,16 @@ def test_verwerfen_und_fremde_augen(router):
     anmelden(router, "Alex")
     router.post(f"{ziel}/verwerfen")
     assert router.get(ziel).status_code == 404
+
+
+def test_lange_anfragen_haben_ihren_eigenen_preis():
+    liste = [
+        {"min_prompt_tokens": 100_000, "prompt": "0.0000005", "completion": "0.0000025"},
+        {"min_prompt_tokens": "viel", "prompt": "1", "completion": "1"},
+        "Unsinn",
+    ]
+    p = Preis(1e-7, 5e-7, 0.01, sprachmodell._stufen(liste))
+    assert p.stufen == ((100_000, 5e-7, 2.5e-6),)
+    assert ki.rechnen(p, 99_999, 1000) == pytest.approx(0.0104999)
+    assert ki.rechnen(p, 100_000, 1000, 2) == pytest.approx(0.0725)
+    assert sprachmodell._stufen(None) == ()

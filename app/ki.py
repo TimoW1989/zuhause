@@ -160,7 +160,7 @@ def abrechnen(con: sqlite3.Connection, bid: int, a: Antwort, p: Preis | None) ->
     if a.kosten is not None:
         betrag, art = a.kosten, "genannt"
     elif a.token and p and (not a.suchen or p.suche is not None):
-        betrag = a.token[0] * p.ein + a.token[1] * p.aus + a.suchen * (p.suche or 0)
+        betrag = rechnen(p, *a.token, a.suchen)
         art = "gerechnet"
     else:
         con.execute("UPDATE ki_kosten SET stand = 'geschaetzt' WHERE id = ?", (bid,))
@@ -203,7 +203,8 @@ def token(nachrichten: list[dict]) -> int:
 def rechnen(p: Preis | None, ein: int, aus: int, suchen: int = 0) -> float | None:
     if p is None or (suchen and p.suche is None):
         return None
-    return ein * p.ein + aus * p.aus + suchen * (p.suche or 0)
+    je_ein, je_aus = p.satz(ein)
+    return ein * je_ein + aus * je_aus + suchen * (p.suche or 0)
 
 
 def schaetzen(

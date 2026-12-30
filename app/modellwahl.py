@@ -345,7 +345,7 @@ def hinweise(
 
 
 def gemerkt(con: sqlite3.Connection) -> dict[str, list]:
-    """Kennung → Preis bei der Auswahl, als [hinein, heraus, Suche]."""
+    """Kennung → Preis bei der Auswahl, als [hinein, heraus, Suche, Stufen]."""
     return einstellungen.lesen(con, "sprachmodell_preise", {})
 
 
@@ -358,7 +358,7 @@ def merken(con: sqlite3.Connection, liste: dict[str, Modell], neu: str = "") -> 
         if k in alt and k != neu:
             aus[k] = alt[k]
         elif m and m.preis:
-            aus[k] = [m.preis.ein, m.preis.aus, m.preis.suche]
+            aus[k] = [m.preis.ein, m.preis.aus, m.preis.suche, m.preis.stufen]
     einstellungen.setzen(con, "sprachmodell_preise", aus)
 
 

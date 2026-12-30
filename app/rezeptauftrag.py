@@ -214,7 +214,7 @@ def _nachrichten(text: str, foto: tuple[str, bytes] | None, kategorien: list[str
 
 def umfang() -> tuple[int, int, int]:
     """Erwartete Token hinein und heraus für das Foto eines Rezepts, Suchen."""
-    return ki.token(_nachrichten("", ("image/jpeg", b""))), ki.ANTWORT_ERWARTET, 0
+    return ki.token(_nachrichten("", ("image/jpeg", b""), [])), ki.ANTWORT_ERWARTET, 0
 
 
 def moeglich(con: sqlite3.Connection, secret_key: str) -> tuple[bool, int]:

@@ -56,6 +56,12 @@ class Preis:
     ein: float
     aus: float
     suche: float | None
+    stufen: tuple[tuple[int, float, float], ...] = ()  # ab so vielen Token hinein: ein, aus
+
+    def satz(self, token: int) -> tuple[float, float]:
+        """Lange Anfragen kosten bei manchen Modellen ein Mehrfaches, ab dem ersten Token."""
+        erreicht = [s for s in self.stufen if token >= s[0]]
+        return max(erreicht)[1:] if erreicht else (self.ein, self.aus)
 
 
 @dataclass(frozen=True)
@@ -121,6 +127,16 @@ def _zahl(wert) -> float | None:
     except ValueError:
         return None
     return z if math.isfinite(z) and z >= 0 else None
+
+
+def _stufen(liste) -> tuple[tuple[int, float, float], ...]:
+    out = []
+    for s in liste[:10] if isinstance(liste, list) else ():
+        if isinstance(s, dict):
+            ab, ein, aus = (_zahl(s.get(k)) for k in ("min_prompt_tokens", "prompt", "completion"))
+            if ab and ein is not None and aus is not None:
+                out.append((int(ab), ein, aus))
+    return tuple(out)
 
 
 def _lesen(daten) -> Antwort:
@@ -248,7 +264,9 @@ def _modell(m: dict) -> Modell | None:
     return Modell(
         kennung,
         _name(m.get("name"), kennung),
-        Preis(ein, aus, _zahl(p.get("web_search"))) if bekannt else None,
+        Preis(ein, aus, _zahl(p.get("web_search")), _stufen(p.get("overrides")))
+        if bekannt
+        else None,
         bilder=_kann(bau.get("input_modalities"), "image"),
         werkzeuge=_kann(m.get("supported_parameters"), "tools"),
         ablauf=_tag(m.get("expiration_date")),
