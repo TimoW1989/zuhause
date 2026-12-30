@@ -10,7 +10,7 @@ import sqlite3
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 
-from app import anstehend, einstellungen, suche, zahlungsbedingungen
+from app import anstehend, dokumente, einstellungen, suche, zahlungsbedingungen
 from app.einstellungen import EingabeFehler
 from app.geld import betrag, euro, plus_monate, prozent, prozent_text
 from app.haushalt import RUECKGAENGIG, datum, name_pruefen, tag_pruefen, wann
@@ -39,6 +39,7 @@ MERKMALE_MAX = 20  # je Gewerk, so viele Reihen kennt projekte.css
 # Der Entwurf für 2027 (15 %, 900 €) war im Dezember 2026 nicht beschlossen.
 STEUER = {2009: (20, 1200_00)}
 STEUER_UNSICHER_AB = 2027
+_SCHLUSS = re.compile(r"\b(schluss|rest)", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -243,8 +244,9 @@ _TABELLEN = {
     Angebot: ("projekte_angebot", "betrag, id"),
     Rechnung: (
         "projekte_rechnung",
-        "COALESCE(faellig, CASE WHEN geplant THEN COALESCE(schritt_fertig, schritt_termin) END,"
-        " datum), id",
+        # Ohne Termin steht hinter allem mit Tag, die Schlussrechnung hinter den Abschlägen
+        "COALESCE(faellig, CASE WHEN geplant THEN COALESCE(schritt_fertig, schritt_termin)"
+        " ELSE datum END) NULLS LAST, schluss, id",
     ),
     Merkmal: ("projekte_merkmal", "id"),
     Nachtrag: ("projekte_nachtrag", "datum, id"),
@@ -671,6 +673,21 @@ def annehmen(con: sqlite3.Connection, a: Angebot) -> None:
             speichern(con, Angebot, x.id, angenommen=x.id == a.id)
 
 
+_VERGLEICHEN = re.compile(r"\bangebote?\b.*\b(vergleichen|beauftragen)\b", re.IGNORECASE)
+
+
+def vergleich_abhaken(con: sqlite3.Connection, pid: int, heute: date) -> str:
+    """Ist jedes Gewerk vergeben, ist der Schritt „Angebote vergleichen und beauftragen“ getan.
+    Liefert seinen Namen."""
+    if not all(liste[0].angenommen for _, liste in gewerke(alle(con, Angebot, pid))):
+        return ""
+    for s in alle(con, Schritt, pid):
+        if not s.erledigt and _VERGLEICHEN.search(s.name):
+            abhaken(con, s, True, heute, datetime.now(UTC))
+            return s.name
+    return ""
+
+
 def gewerke(angebote: list[Angebot]) -> list[tuple[str, list[Angebot]]]:
     """Nach Gewerk zum Vergleichen, das angenommene zuerst, dann nach Preis."""
     gruppen: dict[str, list[Angebot]] = {}
@@ -960,7 +977,14 @@ def rechnung_speichern(
     neu = holen(con, Rechnung, nr)
     _einbehalten(con, neu, behalten, behalten_lohn, w, heute)
     unterlage_merken(con, pid, neu.link, "rechnung", firma, vom)
+    if bezahlt or (r and r.bezahlt):
+        _frist_erledigen(con, neu.link, bezahlt)
     return nr
+
+
+def _frist_erledigen(con: sqlite3.Connection, link: str, tag: date | None) -> None:
+    if (nr := dokumentnummer(link)) is not None:
+        dokumente.bezahlt(con, nr, tag)
 
 
 def _einbehalten(
@@ -1038,6 +1062,15 @@ def zu_verplanen(k: Kosten) -> list[tuple[Auftrag, int]]:
     return out
 
 
+def schlussrest(k: Kosten, r: Rechnung) -> int:
+    """Was zur geplanten Schlussrechnung noch dazukommt, etwa freigegebene Nachträge. Nur, wenn
+    danach nichts mehr geplant ist: Ein Rest kann sonst auch in einem Abschlag stecken."""
+    a = next((a for a in k.auftraege if a.angebot.id == r.angebot_id), None)
+    if a is None or not _SCHLUSS.search(r.was) or sum(x.geplant for x in a.zahlungen) != 1:
+        return 0
+    return next((summe for x, summe in zu_verplanen(k) if x is a), 0)
+
+
 def ratenvorschlag(a: Auftrag) -> list[tuple[int, str]]:
     """Anteil in Tausendstel Prozent und Name. Gibt es schon Zahlungen, bleibt ein Rest."""
     if a.zahlungen:
@@ -1107,6 +1140,8 @@ def bezahlen(con: sqlite3.Connection, r: Rechnung, heute: date, mit_skonto: bool
         werte |= {"betrag": r.betrag - ab, "abzug": ab}
         werte |= {"lohn": r.lohn - ab_lohn, "abzug_lohn": ab_lohn}
     speichern(con, Rechnung, r.id, bezahlt=heute, bezahlt_zeit=jetzt_text(), **werte)
+    if not r.einbehalt_zu:
+        _frist_erledigen(con, r.link, heute)
 
 
 # --- Nachträge ---------------------------------------------------------------------------------
@@ -1215,7 +1250,7 @@ class Steuer:
 
 def steuer(con: sqlite3.Connection, jahr: int, heute: date) -> Steuer:
     """Es zählt das Jahr, in dem überwiesen wurde, nicht das der Rechnung."""
-    satz, hoechstens = STEUER[max(j for j in STEUER if j <= jahr)]
+    satz, hoechstens = STEUER[max((j for j in STEUER if j <= jahr), default=min(STEUER))]
     gefoerdert = {p.id for p in alle(con, Projekt) if p.gefoerdert}
     zaehlt, nicht, offen = [], [], []
     for r in alle(con, Rechnung):
@@ -1343,13 +1378,18 @@ def _anstehend(con: sqlite3.Connection, heute: date) -> list[anstehend.Punkt]:
             out.append(anstehend.Punkt(heute, titel, text, ziel, "werkzeug"))
         elif tag and tag <= bis:
             titel, text = f"Zahlung: {r.titel}", f"{wann(tag, heute)}, {p.name}"
-            out.append(anstehend.Punkt(tag, titel, text, ziel, "werkzeug"))
+            punkt = anstehend.Punkt(tag, titel, text, ziel, "werkzeug")
+            if not (r.geplant or r.einbehalt_zu) and (nr := dokumentnummer(r.link)):
+                punkt = replace(punkt, gleich=f"zahlen-{nr}")
+            out.append(punkt)
     for a in alle(con, Angebot):
         p = projekte[a.projekt_id]
         if not a.angenommen or p.lage == "verworfen":
             continue
         ziel = f"/projekte/{p.id}#abnahme"
-        if a.abnahme and heute <= a.abnahme <= heute + ABNAHME_VORLAUF:
+        # Mit eingetragener Gewährleistung ist sie heute schon gewesen
+        war_schon = a.abnahme == heute and a.gewaehr
+        if a.abnahme and heute <= a.abnahme <= heute + ABNAHME_VORLAUF and not war_schon:
             text = f"{wann(a.abnahme, heute)}, {p.name}"
             out.append(anstehend.Punkt(a.abnahme, f"Abnahme: {a.firma}", text, ziel, "werkzeug"))
         if a.gewaehr and not a.gewaehr_gesehen and _gewaehr_nah(a.gewaehr, heute):

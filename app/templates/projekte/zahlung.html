@@ -7,7 +7,7 @@
 {% block seite %}
 <section class="karte"><form class="formular" method="post" action="/projekte/{{ 'rechnungen/' ~ x.id if x else p.id ~ '/rechnungen/neu' }}">
   <input type="hidden" name="geplant" value="1">
-  {{ m.fehlermeldung(fehler) }}
+  {{ m.fehlermeldung(fehler) }}{{ m.ausgang(werte) }}
   <p class="leise">Für alles, was laut Vertrag noch kommt. Der Investitionsplan rechnet damit im richtigen Jahr.</p>
   {{ f.text("was", "Wofür?", werte.was or "", pflicht=true, laenge=60, hilfe="Zum Beispiel Anzahlung oder Schlussrechnung") }}
   {{ f.text("firma", "An wen?", werte.firma or "", pflicht=true) }}

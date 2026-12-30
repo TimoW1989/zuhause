@@ -1,6 +1,7 @@
 """Dokumente: Textstellen, neue Post, Regeln, Fristen, Steuermappe, Suche, Hochladen."""
 
 import io
+import threading
 import time
 import zipfile
 from datetime import date, timedelta
@@ -10,6 +11,7 @@ import pytest
 
 from app import dokumente as d
 from app import einstellungen, fundstellen, steuermappe, suche
+from app.dienste import paperless
 from app.dienste.paperless import Dok
 from app.einstellungen import EingabeFehler
 from app.web import heute
@@ -281,7 +283,31 @@ def test_aus_wird_nicht_dauernd_gefragt(post, attrappen):
     attrappen.aus.add("paperless.example")
     for _ in range(3):
         post.get("/teile/dokumente/neu")
-    assert len(attrappen.aufrufe) == 1
+    assert len(attrappen.aufrufe) == 2  # Absender und Dokumente zugleich, dann ist Ruhe
+
+
+def test_noch_einmal_versuchen_zeigt_keine_alte_meldung(post, attrappen):
+    attrappen.aus.add("paperless.example")
+    assert "nicht erreichbar" in post.get("/dokumente/neu").text
+    attrappen.aus.clear()
+    speicher = post.app.state.speicher
+    uhr = speicher._uhr
+    speicher._uhr = lambda: uhr() + paperless.FEHLER_S + 0.1
+    seite = post.get("/dokumente/neu").text
+    assert "nicht erreichbar" not in seite and "Abschlag Strom" in seite
+
+
+def test_langsames_paperless_wird_gleichzeitig_gefragt(post, attrappen, monkeypatch):
+    """Absender und Dokumente warten aufeinander: Nacheinander käme nie jemand vorbei."""
+    treffen, echt = threading.Barrier(2, timeout=5), attrappen.paperless.antwort
+
+    def antwort(r):
+        if "/correspondents/" in r.url.path or "id__in" in str(r.url):
+            treffen.wait()
+        return echt(r)
+
+    monkeypatch.setattr(attrappen.paperless, "antwort", antwort)
+    assert "Stadtwerke Beispiel" in post.get("/dokumente/1").text
 
 
 # --- Ein Dokument --------------------------------------------------------------------------------
@@ -514,11 +540,61 @@ def test_mappe_als_zip(post, attrappen, tmp_path):
         f"{ordner}/2026-03-02 Maler =Rechnung Flur (1).pdf",
         "2 Spenden/2026-03-02 Verein Quittung (3).pdf",
         "Übersicht.csv",
+        "Es fehlt etwas.txt",
     ]
     assert z.read(z.namelist()[0]) == PDF
     tabelle = z.read("Übersicht.csv").decode("utf-8-sig")
     assert ";Maler;'=Rechnung/Flur;100,50;" in tabelle and "fehlt in Paperless" in tabelle
     assert not list(tmp_path.glob("tmp*")), "keine Reste"
+
+
+@pytest.mark.parametrize(
+    ("inhalt", "art"),
+    [
+        (b"<!DOCTYPE html><p>Bitte anmelden", "text/html; charset=utf-8"),
+        (b'{"detail": "kaputt"}', "application/json"),
+        (b"", "application/pdf"),
+        (b"<html>Wartung</html>", "application/pdf"),
+    ],
+)
+def test_mappe_nennt_was_keine_datei_ist(post, attrappen, inhalt, art):
+    _mappe(post)
+    antwort = httpx.Response(200, content=inhalt, headers={"content-type": art})
+    attrappen.antworten["/api/documents/2/download/"] = antwort
+    z = zipfile.ZipFile(io.BytesIO(post.get("/dokumente/steuer/2026/mappe.zip").content))
+    assert len([n for n in z.namelist() if n.startswith("1 Handwerker")]) == 1
+    assert "Handwerker und haushaltsnahe Leistungen: Dach, Dachdecker, fehlt: Paperless" in z.read(
+        "Es fehlt etwas.txt"
+    ).decode("utf-8-sig")
+    assert ";Dach;;fehlt: Paperless" in z.read("Übersicht.csv").decode("utf-8-sig")
+
+
+@pytest.mark.parametrize(
+    ("text", "cent"),
+    [
+        ("Im Betrag sind 700,00 € Arbeitskosten.", 70000),
+        ("Lohnanteil inkl. MwSt: 1.234,56 EUR", 123456),
+        ("Arbeitskosten 500,00 € netto", None),
+        ("300,00 € Arbeitskosten Bad, 200,00 € Arbeitskosten Flur", None),
+        ("Gesamtbetrag 90,00 €", None),
+    ],
+)
+def test_lohn_im_text(text, cent):
+    fund = fundstellen.lohn(text)
+    assert (fund and fund.cent) == cent
+
+
+@pytest.mark.parametrize(
+    ("text", "erwartet"),
+    [
+        ("Der Jahresbeitrag wird abgebucht", "jahr"),
+        ("Zahlung vierteljährlich", "quartal"),
+        ("monatlich 5,00 €, jährlich 60,00 €", ""),
+        ("Rechnung", ""),
+    ],
+)
+def test_rhythmus_im_text(text, erwartet):
+    assert fundstellen.rhythmus(text) == erwartet
 
 
 @pytest.mark.parametrize("grenze", ["BYTES_MAX", "DOKUMENTE_MAX"])

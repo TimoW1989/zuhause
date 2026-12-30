@@ -8,7 +8,7 @@
 <div class="zwei">
 <form class="karte" method="post" action="/finanzen/vorhaben">
   <h2>Welches Geld ist dafür da?</h2>
-  {{ m.fehlermeldung(fehler) }}
+  {{ m.fehlermeldung(fehler) }}{{ m.ausgang(f) }}
   {% if konten %}<fieldset><legend>Diese Konten zählen für Vorhaben</legend>
   {% for k in konten %}<label class="wahl"><input type="checkbox" name="konto-{{ k.id }}" value="1"{% if f["konto-" ~ k.id] %} checked{% endif %}><span>{{ k.name }}<br><span class="leise klein">{{ k.betrag | euro }}{% if k.tag %}, Stand vom {{ datum(k.tag) }}{% endif %}</span></span></label>{% endfor %}</fieldset>
   {% else %}<p>Noch gibt es kein Konto. <a href="/finanzen/vermoegen">Legt eines an</a>, zum Beispiel euer Tagesgeld.</p>{% endif %}
@@ -17,6 +17,7 @@
 </form>
 <section class="karte" aria-labelledby="t-frei"><h2 id="t-frei">Heute frei für Vorhaben</h2>
   {% if la.geld.konten %}<p class="grosse-zahl{{ ' minus' if la.geld.frei < 0 }}">{{ kurz(la.geld.frei) }}</p>{% endif %}
+  {{ t.veraltet(la, datum) }}
   {{ t.herkunft(la, kurz, monatsname, datum) }}
   {% if not la.hat_einnahmen %}<p class="abstand-klein">Was jeden Monat dazukommt, steht hier, sobald <a href="/finanzen/vertraege/neu?art=einnahme">Einnahmen</a> und feste Ausgaben eingetragen sind.</p>{% endif %}
 </section>
@@ -26,11 +27,11 @@
   <p class="leise">Gerechnet im teuren Fall. Was fehlt, geht als Minus ins nächste Jahr mit.</p>
   <table class="zahlen"><thead><tr><th scope="col">Jahr</th><th scope="col">Dazu</th><th scope="col">Vorhaben</th><th scope="col">Bleibt</th></tr></thead>
     <tbody>{% for j in la.jahre %}<tr><th scope="row">{{ j.jahr }}</th><td>{{ (j.verfuegbar[1] - j.uebertrag[1]) | euro_rund }}</td><td>{{ -j.summe[1] | euro_rund }}</td><td{% if j.saldo[1] < 0 %} class="minus"{% endif %}>{{ j.saldo[1] | euro_rund }}</td></tr>{% endfor %}</tbody></table>
-  <p class="leise klein abstand-klein">„Dazu“ ist die Rücklage des Jahres nach Raten und einmaligen Ausgaben, dazu Förderung und Kredit im Jahr der Auszahlung. {{ la.jahre[0].jahr }} {{ {0: "bringt keinen vollen Monat mehr", 1: "zählt nur noch ein voller Monat"}.get(la.jahre[0].monate, "zählen nur noch " ~ la.jahre[0].monate ~ " volle Monate") }}.</p></section>
+  <p class="leise klein abstand-klein">„Dazu“ ist die Rücklage des Jahres nach Raten und einmaligen Ausgaben, dazu Förderung und Kredit im Jahr der Auszahlung. {{ la.jahre[0].jahr }} {{ {0: "bringt keinen vollen Monat mehr", 1: "zählt nur noch ein voller Monat"}.get(la.jahre[0].monate, "zählen nur noch " ~ la.jahre[0].monate ~ " volle Monate") }}{% if la.jahre[0].nachtrag %}, {{ "davon einer" if la.jahre[0].nachtrag == 1 else "davon " ~ la.jahre[0].nachtrag }} seit dem Kontostand vom {{ datum(la.geld.stand_bis) }}, geschätzt nach euren Verträgen{% endif %}.</p></section>
 <section class="karte" aria-labelledby="t-monate"><h2 id="t-monate">Die nächsten 12 Monate mit Projektzahlungen</h2>
   <p class="leise">Rechts steht, was am Monatsende für Vorhaben frei ist. Bezahltes zählt nicht mehr.</p>
   <ul class="punkte">{% for x in monate %}<li><span class="text"><span>{{ x.beginn | monat }}</span>
-    <span class="leise klein">{% if loop.first %}Rücklage zählt ab nächstem Monat{% else %}{{ "+ " if x.zugang >= 0 }}{{ kurz(x.zugang) }} Rücklage{% endif %}</span>
+    <span class="leise klein">{% if loop.first and not la.jahre[0].nachtrag %}Rücklage zählt ab nächstem Monat{% elif loop.first %}{{ "+ " if x.zugang >= 0 }}{{ kurz(x.zugang) }} seit dem Kontostand, geschätzt{% else %}{{ "+ " if x.zugang >= 0 }}{{ kurz(x.zugang) }} Rücklage{% endif %}</span>
     {% for n, b in x.zu %}<span class="klein">+ {{ kurz(b) }} {{ n }}</span>{% endfor %}{% for n, b in x.ab %}<span class="klein">{{ kurz(-b) }} {{ n }}</span>{% endfor %}</span>
     <strong{% if x.frei < 0 %} class="minus"{% endif %}>{{ kurz(x.frei) }}</strong></li>{% endfor %}</ul>
   {% if ohne_monat %}<h3>Noch ohne Monat</h3><ul class="punkte">{% for jahr, v, b in ohne_monat %}<li><span class="text"><a href="/projekte/{{ v.id }}">{{ v.name }}</a><span class="leise klein">irgendwann {{ jahr }}, oben nicht abgezogen</span></span><strong>{{ spanne(b) }}</strong></li>{% endfor %}</ul>{% endif %}</section>

@@ -33,6 +33,7 @@
   {% else %}{% if not la.geld.konten or not la.hat_einnahmen %}<div class="karte"><h3>{{ "Damit der Plan rechnen kann" if not la.urteil else "Der Plan ist noch unvollständig" }}</h3>
     <ol class="schrittliste">{% if not la.geld.konten %}<li>{% if hat_konten %}<a href="/finanzen/vorhaben">Wählt die Konten aus</a>, die für Vorhaben zählen{% else %}<a href="/finanzen/vermoegen">Legt ein Konto an</a>, zum Beispiel euer Tagesgeld{% endif %}. Bis dahin beginnt der Plan bei null.</li>{% endif %}
       {% if not la.hat_einnahmen %}<li><a href="/finanzen">Tragt Einnahmen und feste Ausgaben ein</a>. Daraus ergibt sich, was jedes Jahr dazukommt.</li>{% endif %}</ol></div>{% endif %}
+  {{ t.veraltet(la, datum) }}
   {% if la.urteil %}<details class="karte herkunft"{% if not la.geld.konten or la.geld.frei < 0 %} open{% endif %}><summary>Heute frei für Vorhaben: {{ kurz(la.geld.frei) }}</summary>{{ t.herkunft(la, kurz, monat_text, datum) }}<p class="abstand"><a class="knopf" href="/finanzen/vorhaben">In Finanzen ändern</a></p></details>{% endif %}{% endif %}
   {% if im_plan or karten | selectattr("zeilen") | list %}
   {% if karten | selectattr("balken") | list %}<p class="leise klein">Balken: gefüllt sind die Kosten im günstigen Fall, schraffiert der Aufschlag im teuren{% if la.urteil %}, der Strich zeigt das verfügbare Geld{% endif %}.</p>{% endif %}

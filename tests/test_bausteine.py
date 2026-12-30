@@ -59,6 +59,7 @@ def test_baustein_startet_und_endet_mit(app):
 def test_sitzung_bleibt_getrennt(verbunden):
     innen = verbunden.get("/beispiel/umgebung").json()
     assert innen["wer"]["name"] == "Alex"
+    assert innen["wer"]["verwalter"] is True
     assert [m["name"] for m in innen["wer"]["menue"]] == ["Start", "Beispiel", "Einstellungen"]
     assert (innen["adresse"], innen["ordner"]) == ("http://testserver/beispiel/", "beispiel")
     assert verbunden.get("/").status_code == 200  # weiter als Alex angemeldet

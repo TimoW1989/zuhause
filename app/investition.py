@@ -168,7 +168,7 @@ class Lage:
 
     @property
     def veraltet(self) -> bool:
-        return bool(self.geld.stand) and plus_monate(self.geld.stand, 3) <= self.heute
+        return bool(self.geld.stand) and plus_monate(self.geld.stand, 1) <= self.heute
 
     def jahr(self, jahr: int | None) -> Jahr | None:
         return next((j for j in self.jahre if j.jahr == jahr), None)
@@ -203,9 +203,9 @@ def _gruende(posten, kredite, ziele, heute: date) -> dict[int, str]:
 def lage(con: sqlite3.Connection, heute: date, mit_projekten: bool = True) -> Lage:
     posten, kredite, ziele = finanzen.posten(con), finanzen.kredite(con), finanzen.ziele(con)
     budget = sum(finanzen.budgets(con).values())
-    monate = ir.monatsfolge(posten, kredite, budget, ziele, heute)
-    liste = vorhaben(con) if mit_projekten else []
     g = geld(con, mit_projekten)
+    monate = ir.monatsfolge(posten, kredite, budget, ziele, heute, g.stand, g.stand_bis)
+    liste = vorhaben(con) if mit_projekten else []
     return Lage(
         g,
         liste,

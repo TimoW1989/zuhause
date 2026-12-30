@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import date, timedelta
 
 from app.finanzen_rechnen import (
     Kredit,
@@ -26,6 +26,7 @@ from app.finanzen_rechnen import Ruecklage as _Ruecklage
 from app.geld import monatsanfang, monatsende, plus_monate
 
 ANZAHL = 6  # so viele Jahre, das laufende eingeschlossen
+NACHTRAG_MAX = 3  # so viele Monate seit dem Kontostand werden geschätzt, mehr wäre geraten
 Paar = tuple[int, int]
 
 
@@ -231,6 +232,11 @@ class Monat:
     normal: int = 0  # frei in einem normalen Monat
     sparen: int = 0  # geht an andere Sparziele
     einmalig: tuple[tuple[str, int], ...] = ()  # geplante Ausgaben aus den Verträgen
+    nachtrag: int = 0  # nur im laufenden Monat: so viele Monate seit dem Kontostand stecken darin
+
+    @property
+    def nachgeholt(self) -> list[date]:
+        return [monatsanfang(self.beginn, -i) for i in range(self.nachtrag)]
 
     @property
     def ruecklage(self) -> int:
@@ -241,14 +247,42 @@ class Monat:
         return self.ruecklage - sum(b for _, b in self.einmalig)
 
 
-def monatsfolge(
-    posten: list[Posten], kredite: list[Kredit], budget: int, ziele: list[Ziel], heute: date
-) -> list[Monat]:
-    """Vom laufenden Monat bis Dezember des letzten Planjahres.
+def seit_stand(stand: date | None, heute: date) -> int:
+    """Volle Monate nach dem Kontostand, der laufende eingeschlossen, höchstens NACHTRAG_MAX."""
+    if stand is None:
+        return 0
+    monate = (heute.year - stand.year) * 12 + heute.month - stand.month
+    return min(max(monate, 0), NACHTRAG_MAX)
 
-    Der laufende Monat bringt keine Rücklage mehr: Sein Geld steckt ganz oder teilweise schon im
-    Kontostand. Ohne Einnahmen ist nichts über die Rücklage bekannt, sie zählt dann nicht.
+
+def monatsfolge(
+    posten: list[Posten],
+    kredite: list[Kredit],
+    budget: int,
+    ziele: list[Ziel],
+    heute: date,
+    stand: date | None = None,
+    stand_bis: date | None = None,
+) -> list[Monat]:
+    """Vom laufenden Monat bis Dezember des letzten Planjahres. `stand` und `stand_bis` sind der
+    älteste und der neueste Kontostand, mit dem der Plan anfängt.
+
+    Leitregel: Ein Tag, an dem nichts passiert, ändert den Plan nicht. Ein Kontostand vom
+    30. Dezember enthält vom Januar nichts, also zählt der Januar auch am 2. März noch, sonst
+    fehlte seine Rücklage überall. Ist der Stand aus dem laufenden Monat, steckt dessen Geld ganz
+    oder teilweise schon darin und der Monat zählt nicht.
+
+    Damit nichts doppelt zählt und keine Ersparnis erfunden wird:
+    - gezählt wird ab dem neuesten Stand, höchstens NACHTRAG_MAX Monate, mit den Verträgen von
+      heute; das bleibt eine Schätzung und steht so auf der Seite
+    - in „heute frei“ kommt sie nie, dort steht nur, was wirklich auf den Konten war
+    - die Sparraten dieser Monate fehlen nicht: Was am Ziel noch offen ist, verteilt sich schon
+      auf die Monate, die kommen
+    - einmalige Ausgaben seit dem ältesten Stand zählen weiter, wie bezahlte Rechnungen
+
+    Ohne Einnahmen ist nichts über die Rücklage bekannt, sie zählt dann nicht.
     """
+    nachtrag = seit_stand(stand_bis, heute) if any(p.einnahme for p in posten) else 0
     anzahl = ANZAHL * 12 - heute.month + 1
     plaene = [(k, tilgungsplan(k)) for k in kredite]
     hat_einnahmen = any(p.einnahme for p in posten)
@@ -256,20 +290,23 @@ def monatsfolge(
     raten = {i: sparrate(ziele[i], heute) or 0 for i in offen}
     ergebnis = []
     for nr, m in enumerate(vorschau(posten, kredite, budget, heute, anzahl)):
-        ab = max(m.beginn, heute)
+        ab = min(stand + timedelta(days=1), heute) if nr == 0 and stand else max(m.beginn, heute)
         bis = monatsende(m.beginn)
         einmalig = tuple(
             (p.name, p.betrag)
             for p in posten
             if not p.einnahme and not p.monate and zahlungen(p, ab, bis)
         )
-        if nr == 0:
+        if nr == 0 and not nachtrag:
             ergebnis.append(Monat(m.beginn, einmalig=einmalig))
             continue
         normal = 0
         if hat_einnahmen:
             r = _Ruecklage(ruecklage_monatlich(posten, plaene, m.beginn), 0)
             normal = normaler_monat(posten, m, r)
+        if nr == 0:
+            ergebnis.append(Monat(m.beginn, normal * nachtrag, 0, einmalig, nachtrag))
+            continue
         sparen = 0
         for i in offen:
             teil = min(raten[i], offen[i])
@@ -286,6 +323,7 @@ def monatsfolge(
 class Jahr:
     jahr: int
     monate: int = 12  # so viele bringen Rücklage
+    nachtrag: int = 0  # so viele davon liegen zwischen Kontostand und heute, geschätzt
     ruecklage: int = 0
     einmalig: list[tuple[str, int]] = field(default_factory=list)
     raten: int = 0
@@ -325,12 +363,18 @@ def rechne(
     uebertrag, ergebnis = (start, start), []
     for jahr in jahre(heute):
         eigene = [m for m in monate if m.beginn.year == jahr]
+        volle = sum(m.beginn > heute for m in eigene)
+        davor = [tag for m in eigene for tag in m.nachgeholt]
         j = Jahr(
             jahr,
-            monate=(volle := sum(m.beginn > heute for m in eigene)),
+            monate=volle + len(davor),
+            nachtrag=len(davor),
             ruecklage=sum(m.ruecklage for m in eigene),
             einmalig=[e for m in eigene for e in m.einmalig],
-            raten=volle * sum(v.rate(jahr, heute) for v in vorhaben),
+            raten=sum(
+                volle * v.rate(jahr, heute) + sum(v.rate(tag.year, heute) for tag in davor)
+                for v in vorhaben
+            ),
             kosten=[
                 (v, k.get(jahr, (0, 0)))
                 for v, k in kosten
@@ -432,7 +476,8 @@ def monatsstaende(
     ergebnis, frei = [], start
     for i, m in enumerate(monate[:anzahl]):
         bis = monatsende(m.beginn)
-        raten = sum(v.rate(m.beginn.year, heute) for v in vorhaben) if i else 0
+        tage = [m.beginn] if i else m.nachgeholt
+        raten = sum(v.rate(tag.year, heute) for v in vorhaben for tag in tage)
         ab = [
             (f"{z.name}, {v.name}" if z.name else v.name, z.betrag)
             for v in vorhaben

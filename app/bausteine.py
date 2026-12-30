@@ -4,8 +4,8 @@
 `erstellen(basis, data_dir, https, verbindung)` auf. `verbindung("homeassistant")` gibt Adresse und
 Schlüssel aus den Einstellungen oder `None`. Zurück kommt ein Wörterbuch mit den Feldern von
 `Baustein`. Ein Baustein bekommt je Anfrage in `scope["zuhause"]` Name und Menü der angemeldeten
-Person, oder `None`. Er entscheidet selbst, was ohne Anmeldung sichtbar ist. Die Sitzung von
-„Zuhause“ sieht er nie.
+Person und ob sie „Zuhause“ verwaltet, oder `None`. Er entscheidet selbst, was ohne Anmeldung
+sichtbar ist. Die Sitzung von „Zuhause“ sieht er nie.
 """
 
 from __future__ import annotations
@@ -92,7 +92,10 @@ class Einhaengung:
         with state.db.lesen() as con:
             aktive = einstellungen.aktive_bereiche(con, state.bereiche)
         p = aktuelle_person(request)
-        person = {"name": p.name, "menue": menue(aktive, state.bausteine)} if p else None
+        person = None
+        if p:
+            person = {"name": p.name, "menue": menue(aktive, state.bausteine)}
+            person["verwalter"] = p.verwalter
         return self.baustein.kennung in aktive, person
 
     async def __call__(self, scope, receive, send) -> None:

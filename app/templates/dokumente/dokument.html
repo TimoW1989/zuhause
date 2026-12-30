@@ -44,9 +44,11 @@
       <div class="paar"><div class="feld"><label for="projekt">Projekt</label><select id="projekt" name="projekt">{% for x in projekt_wahl %}<option value="{{ x.id }}">{{ x.name }}</option>{% endfor %}</select></div>
       <div class="feld"><label for="projekt-art">Als</label><select id="projekt-art" name="art">{% for k, t in projekt_arten %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></div></div>
       <div><button class="knopf" type="submit">Zuordnen</button></div></form></details>{% endif %}</section>{% endif %}
-  {% if weiter %}<details class="karte weiter"><summary>Übernehmen in einen anderen Bereich</summary>
+  {% macro ziele(liste) %}<ul class="punkte">{% for titel, wege in liste %}<li class="umbruch"><span class="text">{{ titel }}</span><span class="knopfleiste">{% for name, ziel in wege %}<a class="knopf" href="{{ ziel }}">{{ name }}</a>{% endfor %}</span></li>{% endfor %}</ul>{% endmacro %}
+  {% if weiter or andere_projekte %}<details class="karte weiter"><summary>Übernehmen in einen anderen Bereich</summary>
     <p class="leise">Firma, Datum{{ ", Betrag" if e.betrag }} und der Link hierher sind dann schon eingetragen.</p>
-    <ul class="punkte">{% for titel, wege in weiter %}<li class="umbruch"><span class="text">{{ titel }}</span><span class="knopfleiste">{% for name, ziel in wege %}<a class="knopf" href="{{ ziel }}">{{ name }}</a>{% endfor %}</span></li>{% endfor %}</ul></details>{% endif %}
+    {{ ziele(weiter) }}
+    {% if andere_projekte %}<details><summary>{{ "Ein anderes Projekt" if gehoert_zu else "Ein Projekt" }}</summary>{{ ziele(andere_projekte) }}</details>{% endif %}</details>{% endif %}
   {% if e %}<details class="loeschen"><summary>Zuordnung löschen</summary><p>Bereich, Frist und Betrag gehen verloren. Das Dokument bleibt in Paperless.</p><form class="abstand-klein" method="post" action="/dokumente/{{ dok.id }}/vergessen"><button class="knopf" type="submit">Zuordnung löschen</button></form></details>{% endif %}
   </div>
 </div>

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import PurePath
 from urllib.parse import urlencode
@@ -88,17 +89,24 @@ def _oeffnen(request: Request, v: Verbindung | None) -> str:
 def _namen(request: Request, v: Verbindung) -> dict[int, str]:
     state = request.app.state
     return state.speicher.holen(
-        ("paperless-absender", v.adresse), KURZ_S, lambda: paperless.absender(v, state.transport)
+        ("paperless-absender", v.adresse),
+        KURZ_S,
+        lambda: paperless.absender(v, state.transport),
+        paperless.FEHLER_S,
     )
 
 
 def _dokumente(request: Request, v: Verbindung, ids: list[int]) -> list[Dok]:
     state = request.app.state
-    return state.speicher.holen(
-        ("paperless-dokumente", v.adresse, *ids),
-        KURZ_S,
-        lambda: paperless.dokumente(v, ids, _namen(request, v), state.transport),
-    )
+
+    def laden() -> list[Dok]:
+        # Beide Abfragen zugleich: Antwortet Paperless langsam, wartet die Seite nur einmal
+        with ThreadPoolExecutor(1) as nebenher:
+            namen = nebenher.submit(_namen, request, v)
+            return paperless.dokumente(v, ids, namen.result, state.transport)
+
+    schluessel = ("paperless-dokumente", v.adresse, *ids)
+    return state.speicher.holen(schluessel, KURZ_S, laden, paperless.FEHLER_S)
 
 
 def _dokument(request: Request, nr: int) -> Dok | None:
@@ -117,6 +125,7 @@ def _offene(request: Request, v: Verbindung) -> list[int]:
         ("paperless-neu", v.adresse, ab),
         KURZ_S,
         lambda: paperless.kennungen(v, state.transport, added__date__gte=ab),
+        paperless.FEHLER_S,
     )
     return [i for i in ids if i not in bekannt]
 
@@ -135,7 +144,9 @@ def _neu(request: Request, seite: int = 1) -> dict:
     if v is None:
         return ctx
     try:
-        offen = _offene(request, v)
+        with ThreadPoolExecutor(1) as nebenher:
+            nebenher.submit(_namen, request, v)  # liegt gleich bereit; Fehler zeigt die Liste
+            offen = _offene(request, v)
         von = (seite - 1) * JE_SEITE
         liste = _dokumente(request, v, offen[von : von + JE_SEITE])
     except DienstFehler as f:
@@ -333,26 +344,36 @@ def _werte(e: d.Eintrag | None, regel: d.Regel | None, dok: Dok) -> dict:
     return {"bereich": "", "thema": "", "jahr": dok.datum.year, **vorschlag}
 
 
-def _weiter(request: Request, con, nr: int) -> list[tuple[str, list[tuple[str, str]]]]:
-    """Wohin sich ein eingeordnetes Dokument übernehmen lässt, statt es dort neu einzutippen."""
+PROJEKTE_OFFEN = 3  # gehört es zu keinem, stehen so viele gleich da, mehr klappen auf
+Ziele = list[tuple[str, list[tuple[str, str]]]]
+
+
+def _weiter(request: Request, con, nr: int) -> tuple[Ziele, Ziele]:
+    """Wohin sich ein eingeordnetes Dokument übernehmen lässt, statt es dort neu einzutippen:
+    zuerst das Projekt, zu dem es gehört, dann die anderen Bereiche. Übrige Projekte getrennt."""
     aktive = einstellungen.aktive_bereiche(con, request.app.state.bereiche)
-    ziele = []
+    ziele, andere = [], []
     if "projekte" in aktive:
+        eigene = {p.id for p, _ in unterlagen.projekte_zu(con, nr)}
         for p in projekte.alle(con, projekte.Projekt):
-            if p.lage in ("geplant", "laeuft"):
-                basis = f"/projekte/{p.id}"
-                wege = [
-                    ("Rechnung", f"{basis}/rechnungen/neu?dokument={nr}"),
-                    ("Angebot", f"{basis}/angebote/neu?dokument={nr}"),
-                ]
+            basis = f"/projekte/{p.id}"
+            wege = [
+                ("Rechnung", f"{basis}/rechnungen/neu?dokument={nr}"),
+                ("Angebot", f"{basis}/angebote/neu?dokument={nr}"),
+            ]
+            if p.id in eigene and p.lage != "verworfen":
                 ziele.append((f"Projekt {p.name}", wege))
+            elif p.lage in ("geplant", "laeuft"):
+                andere.append((f"Projekt {p.name}", wege))
     if "haushalt" in aktive:
         wege = [("Gerät mit Garantie", f"/haushalt/geraete/neu?dokument={nr}")]
         ziele.append(("Haushalt", wege))
     if "finanzen" in aktive:
         wege = [("Vertrag oder feste Ausgabe", f"/finanzen/vertraege/neu?dokument={nr}")]
         ziele.append(("Finanzen", wege))
-    return ziele
+    if not any(p.startswith("Projekt ") for p, _ in ziele) and len(andere) <= PROJEKTE_OFFEN:
+        return andere + ziele, []
+    return ziele, andere
 
 
 def _dokumentseite(request: Request, nr: int, status=200, werte=None, fehler=None):
@@ -364,7 +385,7 @@ def _dokumentseite(request: Request, nr: int, status=200, werte=None, fehler=Non
         hinweis_, fort = str(f), False
     with request.app.state.db.lesen() as con:
         e, regeln = d.eintrag(con, nr), d.regeln(con)
-        weiter = _weiter(request, con, nr) if e else []
+        weiter, andere_projekte = _weiter(request, con, nr) if e else ([], [])
         gehoert_zu, projekt_wahl = [], []
         if "projekte" in einstellungen.aktive_bereiche(con, request.app.state.bereiche):
             gehoert_zu = unterlagen.projekte_zu(con, nr)
@@ -398,6 +419,7 @@ def _dokumentseite(request: Request, nr: int, status=200, werte=None, fehler=Non
         fristen=fristen,
         fort=fort,
         weiter=weiter,
+        andere_projekte=andere_projekte,
         gehoert_zu=gehoert_zu,
         projekt_wahl=projekt_wahl,
         projekt_arten=list(unterlagen.ARTEN.items()),
@@ -504,13 +526,16 @@ def dokument_speichern(
             art=art,
             erledigt=fertig,
         )
+        bezahlt = ""
         with db.schreiben() as con:
             d.speichern(con, e)
+            if fertig and not alt.erledigt:
+                bezahlt = unterlagen.frist_erledigt(con, nr, heute())
             if immer and e.bereich and e.absender:
                 d.regel_speichern(con, "absender", e.absender, e.bereich, e.thema)
     except (EingabeFehler, DienstFehler) as f:
         return _dokumentseite(request, nr, 422, werte, str(f))
-    hinweis(request, f"„{e.titel}“ ist gespeichert.")
+    hinweis(request, f"„{e.titel}“ ist gespeichert.{_auch_bezahlt(bezahlt)}")
     if weiter:
         try:
             naechste = next((i for i in _offene(request, _noetig(request)) if i != nr), None)
@@ -520,10 +545,21 @@ def dokument_speichern(
     return _zu("/dokumente" if alt is None else f"/dokumente/{nr}")
 
 
+def _auch_bezahlt(projekt: str) -> str:
+    return f" Die Rechnung in „{projekt}“ ist als bezahlt eingetragen." if projekt else ""
+
+
 @router.post("/dokumente/{nr:int}/erledigt")
 def erledigt(request: Request, nr: int):
     with request.app.state.db.schreiben() as con:
+        e = d.eintrag(con, nr)
         d.erledigen(con, nr, heute())
+        offen = e and e.frist and not e.erledigt
+        projekt = unterlagen.frist_erledigt(con, nr, heute()) if offen else ""
+    if projekt:
+        hinweis(request, f"Erledigt.{_auch_bezahlt(projekt)}")
+        if _htmx(request):  # neu laden, sonst bliebe die zweite Wirkung unbemerkt
+            return Response(status_code=204, headers={"HX-Refresh": "true"})
     if _htmx(request):
         return Response(status_code=204, headers={"HX-Trigger": "anstehend"})
     return _zu("/dokumente")
@@ -636,7 +672,9 @@ def regel_entfernen(request: Request, rid: int):
 def steuer(request: Request, jahr: int | None = Query(None, ge=1990, le=2100)):
     jahr = jahr or d.steuerjahr(heute())
     with request.app.state.db.lesen() as con:
+        mit_projekten = "projekte" in einstellungen.aktive_bereiche(con, request.app.state.bereiche)
         ctx = {
+            "lohn": projekte.steuer(con, jahr, heute()).lohn if mit_projekten else 0,
             "themen_liste": d.steuer(con, jahr),
             "erwartet": d.erwartet(con, jahr),
             "jahre": sorted({jahr, *d.steuerjahre(con, heute())}, reverse=True),
@@ -661,13 +699,18 @@ def abhaken(
 def mappe(request: Request, jahr: int):
     state = request.app.state
     with state.db.lesen() as con:
-        themen = d.steuer(con, jahr)
+        themen, lohn = d.steuer(con, jahr), []
+        if "projekte" in einstellungen.aktive_bereiche(con, state.bereiche):
+            lohn = steuermappe.lohntabelle(con, jahr, heute())
     try:
-        if not themen:
+        if not themen and not lohn:
             raise steuermappe.MappeFehler("Für dieses Jahr liegt noch nichts in der Mappe.")
-        v = _noetig(request)
+        v = _noetig(request) if themen else None  # die Lohntabelle allein braucht Paperless nicht
         datei, groesse = steuermappe.packen(
-            themen, lambda nr: paperless.datei(v, nr, state.transport), state.settings.data_dir
+            themen,
+            lambda nr: paperless.datei(v, nr, state.transport),
+            state.settings.data_dir,
+            lohn,
         )
     except (DienstFehler, steuermappe.MappeFehler) as f:
         hinweis(request, str(f), "fehler")

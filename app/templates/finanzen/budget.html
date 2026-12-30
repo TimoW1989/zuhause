@@ -26,7 +26,7 @@
     {% if s.budget %}<progress max="{{ s.budget }}" value="{{ s.aus }}" aria-label="{{ s.name }} ausgegeben"></progress>{% if s.rest < 0 %}<strong class="zuviel">{{ -s.rest | euro }} zu viel</strong>{% endif %}{% endif %}</li>{% endfor %}</ul>
   <details{% if not budget or fehler_budget %} open{% endif %}><summary>Budget festlegen</summary>
     <form method="post" action="/finanzen/budget/festlegen" class="formular">
-      {{ m.fehlermeldung(fehler_budget) }}
+      {{ m.fehlermeldung(fehler_budget) }}{{ m.ausgang(f if fehler_budget else ausgang) }}
       <p class="leise">So viel wollt ihr im Monat höchstens ausgeben. Leer heißt: kein Budget.</p>
       <div class="paar">{% for s in stand %}{{ g.geld(s.kennung, s.name, f[s.kennung] if fehler_budget else (s.budget or none) | eingabe, pflicht=false, kennung="b-" ~ s.kennung) }}{% endfor %}</div>
       <div><button class="knopf" type="submit">Budget speichern</button></div>

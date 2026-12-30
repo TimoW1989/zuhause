@@ -7,14 +7,16 @@
 {% block seite %}
 {% include "projekte/fundstellen.html" %}
 <section class="karte"><form class="formular" method="post" action="/projekte/{{ 'rechnungen/' ~ x.id if x else p.id ~ '/rechnungen/neu' }}">
-  {{ m.fehlermeldung(fehler) }}
+  {{ m.fehlermeldung(fehler) }}{{ m.ausgang(werte) }}
   {% if zu %}{{ f.auswahl("zu", "Gehört zu", [("", zu_leer)] + zu + [("0", "nichts davon, kommt zusätzlich")], werte.zu or "", "Eine geplante Zahlung wird durch die Rechnung ersetzt. So zählt nichts doppelt.") }}{% endif %}
   {{ f.text("firma", "Firma oder Laden", werte.firma or "", pflicht=true) }}
   {{ g.geld("betrag", "Betrag", werte.betrag or "") }}
+  {% if dazu %}<p class="leise klein">Vorbelegt ist alles, was vom Auftrag noch übrig ist: {{ euro(x.betrag) }} waren geplant, {{ euro(dazu) }} standen noch in keiner Zahlung, zum Beispiel aus Nachträgen. Es gilt, was auf der Rechnung steht.</p>{% endif %}
   <div class="paar">{{ f.text("datum", "Rechnung vom", werte.datum or "", art="date", pflicht=true) }}{{ f.text("bezahlt", "Bezahlt am", werte.bezahlt or "", art="date") }}</div>
   <p class="leise klein">Noch nicht bezahlt? Das Feld einfach leer lassen.</p>
   {{ f.text("faellig", "Zahlen bis", werte.faellig or "", art="date", hilfe="Eine Woche vorher kommt eine Erinnerung.") }}
   {{ g.geld("lohn", "Davon Lohn", werte.lohn or "", "Für die Steuer: Arbeit, Fahrt und Maschinen mit Mehrwertsteuer, ohne Material. Steht auf der Rechnung.", pflicht=false) }}
+  {{ g.lohnfund(lohnstelle) }}
   {{ g.haken("ueberweisung", "Per Überweisung", werte.ueberweisung == "1", "Bar bezahlter Lohn zählt nicht für die Steuer.") }}
   {% if zu or werte.skonto or werte.einbehalt %}<details{% if werte.skonto or werte.einbehalt or werte.schluss == "1" %} open{% endif %}><summary>Skonto, Einbehalt, Schlussrechnung</summary><div class="formular">
     {% for firma, text in bedingungen %}<p class="leise klein">Im Angebot von {{ firma }}: {{ text }}</p>{% endfor %}

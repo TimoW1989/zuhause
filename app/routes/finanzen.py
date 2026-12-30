@@ -7,15 +7,17 @@ from datetime import date
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
 
-from app import dokumente, einstellungen, finanzen, geld
+from app import dokumente, einstellungen, finanzen, formstand, fundstellen, geld
 from app import finanzen_rechnen as rechnen
 from app import finanzen_umsaetze as umsaetze
 from app import investition as inv
 from app import investition_rechnen as ir
 from app import projekte as pr
+from app.dienste.abruf import DienstFehler
 from app.einstellungen import EingabeFehler
 from app.finanzen import MONATSNAMEN, monat_text, tag_text
 from app.haushalt import datum
+from app.routes import dokumente as post
 from app.schutz import offen
 from app.web import heute, hinweis, render, templates
 
@@ -170,11 +172,21 @@ def uebersicht(request: Request):
 # --- Budget --------------------------------------------------------------------------------------
 
 
+def _budgetwerte(con) -> dict:
+    return {
+        g["kennung"]: geld.eingabe(g["budget"] or None) for g in finanzen.budgetstand(con, heute())
+    }
+
+
+BUDGETFELDER = {k: (name, formstand.geld) for k, name in finanzen.BUDGETGRUPPEN.items()}
+
+
 def _budgetseite(request: Request, monat: date, status: int = 200, **ctx):
     tag = heute()
     with _lesen(request) as con:
         stand = finanzen.budgetstand(con, monat)
         ausgaben = finanzen.ausgaben(con, monat)
+        ausgang = formstand.mitgeben(_budgetwerte(con), BUDGETFELDER)
     letzter = geld.monatsende(monat)
     return _seite(
         request,
@@ -191,6 +203,7 @@ def _budgetseite(request: Request, monat: date, status: int = 200, **ctx):
         aus=sum(g["aus"] for g in stand),
         ausgaben=ausgaben,
         gruppen=finanzen.BUDGETGRUPPEN,
+        ausgang=ausgang,
         **{"f": {}, "fehler_budget": None, **ctx},
     )
 
@@ -233,15 +246,16 @@ def ausgabe_eintragen(request: Request, f: dict = Formular):
 @router.post("/budget/festlegen")
 def budget_festlegen(request: Request, f: dict = Formular):
     try:
-        werte = {
-            g: geld.betrag(f.get(g, ""), name, leer=0, null=True)
-            for g, name in finanzen.BUDGETGRUPPEN.items()
-        }
+        with _schreiben(request) as con:
+            formstand.abgleichen(f, _budgetwerte(con), BUDGETFELDER)
+            werte = {
+                g: geld.betrag(f.get(g, ""), name, leer=0, null=True)
+                for g, name in finanzen.BUDGETGRUPPEN.items()
+            }
+            finanzen.budgets_setzen(con, werte)
     except EingabeFehler as e:
         monat = geld.monatsanfang(heute())
         return _budgetseite(request, monat, 422, f=f, fehler_budget=str(e))
-    with _schreiben(request) as con:
-        finanzen.budgets_setzen(con, werte)
     hinweis(request, "Budget gespeichert.")
     return _zurueck("budget")
 
@@ -288,7 +302,12 @@ def vertraege(request: Request):
         "vertraege",
         auffrischen=True,
         gruppen=[
-            (name, liste, sum(z["p"].betrag * 12 // z["p"].monate for z in liste) // 12)
+            # gerundet wie die Rücklage in der Übersicht
+            (
+                name,
+                liste,
+                geld.geteilt_auf(sum(z["p"].betrag * 12 // z["p"].monate for z in liste), 12),
+            )
             for name, liste in gruppen
             if liste
         ],
@@ -299,6 +318,22 @@ def vertraege(request: Request):
         raten=[(k, r) for k, r in raten if r],
         rhythmen=rechnen.RHYTHMEN,
     )
+
+
+VERTRAGFELDER = {
+    "art": ("Art", formstand.aus({"ausgabe": "Ausgabe", "einnahme": "Einnahme"})),
+    "name": "Name",
+    "betrag": ("Betrag", formstand.geld),
+    "rhythmus": ("Wie oft", formstand.aus({k: n for k, (n, _) in rechnen.RHYTHMEN.items()})),
+    "naechste": "Nächste Zahlung",
+    "gruppe": ("Gruppe", formstand.aus(finanzen.GRUPPEN)),
+    "anbieter": "Anbieter",
+    "ende": "Vertragsende",
+    "frist": ("Kündigungsfrist", formstand.aus(rechnen.FRISTEN)),
+    "verlaengerung": ("Nach dem Vertragsende", formstand.aus(finanzen.VERLAENGERUNGEN)),
+    "dokument": "Link zum Dokument",
+    "notiz": "Notiz",
+}
 
 
 def _vertragseite(request: Request, f: dict, p: rechnen.Posten | None = None, fehler=None):
@@ -321,6 +356,20 @@ def _vertragseite(request: Request, f: dict, p: rechnen.Posten | None = None, fe
     )
 
 
+GRUPPE_ZU = {"versicherung": "versicherung", "auto": "mobilitaet"}  # Bereich im Dokument
+
+
+def _rhythmus(request: Request, nr: int, titel: str) -> str:
+    """Nennt der Titel oder der Text genau einen, steht er schon da."""
+    if fund := fundstellen.rhythmus(titel):
+        return fund
+    try:
+        dok = post._dokument(request, nr)
+    except DienstFehler:
+        return ""
+    return fundstellen.rhythmus(dok.text) if dok else ""
+
+
 @router.get("/vertraege/neu")
 def vertrag_neu(
     request: Request, art: str = "ausgabe", rhythmus: str = "monatlich", dokument: int = 0
@@ -335,8 +384,11 @@ def vertrag_neu(
     with _lesen(request) as con:
         aus = dokumente.uebernahme(con, dokument)
     if aus:
-        f |= {"name": aus["absender"] or aus["titel"], "betrag": aus["betrag"]}
-        f |= {"dokument": aus["link"]}
+        f |= {"name": aus["titel"], "anbieter": aus["absender"], "betrag": aus["betrag"]}
+        f |= {"dokument": aus["link"], "gruppe": GRUPPE_ZU.get(aus["bereich"], f["gruppe"])}
+        f["rhythmus"] = _rhythmus(request, dokument, aus["titel"]) or f["rhythmus"]
+        if aus["faellig"] >= heute().isoformat():
+            f["naechste"] = aus["faellig"]
     return _vertragseite(request, f)
 
 
@@ -363,7 +415,8 @@ def _vertrag(con, nr: int) -> rechnen.Posten:
 def vertrag(request: Request, nr: int):
     with _lesen(request) as con:
         p = _vertrag(con, nr)
-    return _vertragseite(request, finanzen.posten_formular(p, heute()), p)
+    f = formstand.mitgeben(finanzen.posten_formular(p, heute()), VERTRAGFELDER)
+    return _vertragseite(request, f, p)
 
 
 @router.post("/vertraege/{nr}")
@@ -371,6 +424,7 @@ def vertrag_aendern(request: Request, nr: int, f: dict = Formular):
     with _schreiben(request) as con:
         alt = _vertrag(con, nr)
         try:
+            formstand.abgleichen(f, finanzen.posten_formular(alt, heute()), VERTRAGFELDER)
             neu = finanzen.posten_pruefen(f, heute(), alt)
         except EingabeFehler as e:
             return _vertragseite(request, f, alt, str(e))
@@ -428,6 +482,7 @@ def _zieleseite(request: Request, status: int = 200, **ctx):
         frei=lage["frei"],
         aussichten=[(a, rechnen.finanzierung(a.ziel)) for a in lage["aussichten"]],
         sparraten=sum(a.rate or 0 for a in lage["aussichten"]),
+        vorbei=[a.ziel.name for a in lage["aussichten"] if a.vorbei],
         aus_plan=aus_plan,
         ausgeschaltet=[] if mit_projekten else [(z, namen[z.projekt_id]) for z in verknuepft],
         urteil=plan.urteil,
@@ -451,6 +506,34 @@ def _projektwahl(con, bisher: int | None = None) -> dict[str, str]:
         for p in pr.alle(con, pr.Projekt)
         if p.lage in ("idee", "geplant", "laeuft") or p.id == bisher
     }
+
+
+ZIELFELDER = {
+    "name": "Name",
+    "projekt": "Gehört zu einem Vorhaben?",
+    "betrag": ("Zielbetrag", formstand.geld),
+    "vorhanden": ("Schon gespart", formstand.geld),
+    "bis": "Bis wann",
+    "foerderung": ("Förderung", formstand.geld),
+    "laufzeit": "Laufzeit in Monaten",
+    "zins": "Zins in Prozent",
+    "notiz": "Notiz",
+}
+
+
+def _zielwerte(z: rechnen.Ziel) -> dict:
+    f = {
+        "name": z.name,
+        "betrag": geld.eingabe(z.betrag),
+        "vorhanden": geld.eingabe(z.vorhanden),
+        "bis": z.bis.isoformat() if z.bis else "",
+        "foerderung": geld.eingabe(z.foerderung or None),
+        "zins": geld.prozent_text(z.zins) if z.laufzeit else "",
+        "laufzeit": z.laufzeit or "",
+        "notiz": z.notiz,
+        "projekt": str(z.projekt_id or ""),
+    }
+    return f | {"betrag": "", "vorhanden": ""} if z.projekt_id else f
 
 
 def _zielseite(request: Request, f: dict, z: rechnen.Ziel | None = None, fehler=None):
@@ -481,20 +564,7 @@ def ziel_anlegen(request: Request, f: dict = Formular):
 def ziel(request: Request, nr: int):
     with _lesen(request) as con:
         z = _finden(finanzen.ziele(con), nr)
-    f = {
-        "name": z.name,
-        "betrag": geld.eingabe(z.betrag),
-        "vorhanden": geld.eingabe(z.vorhanden),
-        "bis": z.bis.isoformat() if z.bis else "",
-        "foerderung": geld.eingabe(z.foerderung or None),
-        "zins": geld.prozent_text(z.zins) if z.laufzeit else "",
-        "laufzeit": z.laufzeit or "",
-        "notiz": z.notiz,
-        "projekt": str(z.projekt_id or ""),
-    }
-    if z.projekt_id:
-        f |= {"betrag": "", "vorhanden": ""}
-    return _zielseite(request, f, z)
+    return _zielseite(request, formstand.mitgeben(_zielwerte(z), ZIELFELDER), z)
 
 
 @router.post("/ziele/{nr}")
@@ -502,7 +572,10 @@ def ziel_aendern(request: Request, nr: int, f: dict = Formular):
     with _schreiben(request) as con:
         alt = _finden(finanzen.ziele(con), nr)
         try:
-            neu = finanzen.ziel_pruefen(f, alt, _projektwahl(con, alt.projekt_id))
+            wahl = _projektwahl(con, alt.projekt_id)
+            namen = {"projekt": (ZIELFELDER["projekt"], formstand.aus(wahl))}
+            formstand.abgleichen(f, _zielwerte(alt), ZIELFELDER | namen)
+            neu = finanzen.ziel_pruefen(f, alt, wahl)
         except EingabeFehler as e:
             return _zielseite(request, f, alt, str(e))
         finanzen.ziel_speichern(con, neu)
@@ -601,6 +674,31 @@ def _kredit_da(con, k: rechnen.Kredit) -> None:
         pr.speichern(con, pr.Projekt, p.id, fin_da=k.stand, fin_zeit=pr.jetzt_text())
 
 
+KREDITFELDER = {
+    "name": "Name",
+    "rest": ("Restschuld", formstand.geld),
+    "stand": "Stand vom",
+    "zins": "Sollzins in Prozent",
+    "rate": ("Rate im Monat", formstand.geld),
+    "bindung": "Zinsbindung bis",
+    "sonder": ("Sondertilgung im Jahr", formstand.geld),
+    "projekt": "Finanziert ein Vorhaben?",
+}
+
+
+def _kreditwerte(k: rechnen.Kredit) -> dict:
+    return {
+        "name": k.name,
+        "rest": geld.eingabe(k.rest),
+        "stand": k.stand.isoformat(),
+        "zins": geld.prozent_text(k.zins),
+        "rate": geld.eingabe(k.rate),
+        "bindung": k.bindung.isoformat() if k.bindung else "",
+        "sonder": geld.eingabe(k.sonder or None),
+        "projekt": str(k.projekt_id or ""),
+    }
+
+
 def _kreditformular(request: Request, f: dict, k: rechnen.Kredit | None = None, fehler=None):
     status = 422 if fehler else 200
     with _lesen(request) as con:
@@ -632,17 +730,7 @@ def kredit_anlegen(request: Request, f: dict = Formular):
 def kredit_bearbeiten(request: Request, nr: int):
     with _lesen(request) as con:
         k = _finden(finanzen.kredite(con), nr)
-    f = {
-        "name": k.name,
-        "rest": geld.eingabe(k.rest),
-        "stand": k.stand.isoformat(),
-        "zins": geld.prozent_text(k.zins),
-        "rate": geld.eingabe(k.rate),
-        "bindung": k.bindung.isoformat() if k.bindung else "",
-        "sonder": geld.eingabe(k.sonder or None),
-        "projekt": str(k.projekt_id or ""),
-    }
-    return _kreditformular(request, f, k)
+    return _kreditformular(request, formstand.mitgeben(_kreditwerte(k), KREDITFELDER), k)
 
 
 @router.post("/kredit/{nr}")
@@ -650,7 +738,10 @@ def kredit_aendern(request: Request, nr: int, f: dict = Formular):
     with _schreiben(request) as con:
         alt = _finden(finanzen.kredite(con), nr)
         try:
-            neu = finanzen.kredit_pruefen(f, heute(), alt, _finanzierte(con, alt.projekt_id))
+            wahl = _finanzierte(con, alt.projekt_id)
+            namen = {"projekt": (KREDITFELDER["projekt"], formstand.aus(wahl))}
+            formstand.abgleichen(f, _kreditwerte(alt), KREDITFELDER | namen)
+            neu = finanzen.kredit_pruefen(f, heute(), alt, wahl)
         except EingabeFehler as e:
             return _kreditformular(request, f, alt, str(e))
         finanzen.kredit_speichern(con, neu)
@@ -777,14 +868,24 @@ def konto_entfernen(request: Request, nr: int):
 # --- Vorhaben: was die Projekte vom Geld brauchen ------------------------------------------------
 
 
+def _geldfelder(konten: list[dict]) -> dict:
+    return {"notgroschen": ("Notgroschen", formstand.geld)} | {
+        f"konto-{k['id']}": (k["name"], formstand.ja_nein) for k in konten
+    }
+
+
+def _geldwerte(con, konten: list[dict]) -> dict:
+    f = {"notgroschen": geld.eingabe(einstellungen.lesen(con, inv.NOTGROSCHEN, 0) or None)}
+    return f | {f"konto-{k['id']}": k["zaehlt"] for k in konten}
+
+
 def _vorhabenseite(request: Request, status: int = 200, **ctx):
     tag = heute()
     with _lesen(request) as con:
         mit_projekten = _mit_projekten(request, con)
         la = inv.lage(con, tag, mit_projekten)
         konten = finanzen.konten(con)
-    f = {"notgroschen": geld.eingabe(la.geld.notgroschen or None)}
-    f |= {f"konto-{k['id']}": k["zaehlt"] for k in konten}
+        f = formstand.mitgeben(_geldwerte(con, konten), _geldfelder(konten))
     return _seite(
         request,
         "vorhaben",
@@ -820,14 +921,15 @@ def vorhaben(request: Request):
 @router.post("/vorhaben")
 def vorhaben_festlegen(request: Request, f: dict = Formular):
     try:
-        wert = geld.betrag(f.get("notgroschen", ""), "Notgroschen", leer=0, null=True)
+        with _schreiben(request) as con:
+            konten = finanzen.konten(con)
+            haken = [f"konto-{k['id']}" for k in konten]
+            formstand.abgleichen(f, _geldwerte(con, konten), _geldfelder(konten), haken)
+            wert = geld.betrag(f.get("notgroschen", ""), "Notgroschen", leer=0, null=True)
+            einstellungen.setzen(con, inv.NOTGROSCHEN, wert)
+            finanzen.konten_zaehlen(con, {k["id"] for k in konten if f.get(f"konto-{k['id']}")})
     except EingabeFehler as e:
         return _vorhabenseite(request, 422, f=f, fehler=str(e))
-    with _schreiben(request) as con:
-        einstellungen.setzen(con, inv.NOTGROSCHEN, wert)
-        finanzen.konten_zaehlen(
-            con, {k["id"] for k in finanzen.konten(con) if f.get(f"konto-{k['id']}")}
-        )
     hinweis(request, "Gespeichert. Der Investitionsplan rechnet jetzt damit.")
     return _zurueck("vorhaben")
 

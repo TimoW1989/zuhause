@@ -6,7 +6,7 @@
 <form class="karte" method="post" action="/finanzen/ziele/{{ z.id if z else 'neu' }}">
   <h2>{{ z.name if z else "Neues Sparziel" }}</h2>
   <div class="formular">
-  {{ m.fehlermeldung(fehler) }}
+  {{ m.fehlermeldung(fehler) }}{{ m.ausgang(f) }}
   {{ g.text("name", "Name", f.name, pflicht=true) }}
   {% if projekte %}{{ g.wahl("projekt", "Gehört zu einem Vorhaben?", [("", "nein, eigenes Ziel")] + projekte.items() | list, f.projekt or "") }}
   <p class="leise klein nur-projekt">Betrag und Jahr kommen dann vom Projekt. Ein eigenes „Schon gespart“ gibt es nicht: Alle Vorhaben teilen sich das freie Geld in eurer Reihenfolge.</p>{% endif %}

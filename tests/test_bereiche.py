@@ -62,7 +62,27 @@ def test_nicht_gefunden_ist_eine_seite(c):
     assert r.status_code == 404 and "<h1>Nicht gefunden</h1>" in r.text and 'href="/"' in r.text
     r = c.get("/gibt/es/nicht", headers={"HX-Request": "true"})
     assert r.status_code == 404 and "<html" not in r.text
-    assert "<html" not in c.post("/gibt/es/nicht").text
+    assert "<html" not in c.get("/teile/gibt-es-nicht").text
+
+
+def test_auf_geloeschtes_speichern_ist_eine_seite(c):
+    c.post("/einstellungen/bereiche", data={"bereich": ["projekte", "finanzen", "dokumente"]})
+    c.get("/")
+    for pfad in (
+        "/finanzen/vertraege/99",
+        "/projekte/99/bearbeiten",
+        "/projekte/rechnungen/99/bezahlt",
+    ):
+        r = c.post(pfad, data={})
+        assert r.status_code == 404 and "<h1>Nicht gefunden</h1>" in r.text, pfad
+        assert "detail" not in r.text and "gibt es nicht mehr" in r.text
+        assert f'href="/{pfad.split("/")[1]}"' in r.text  # zurück in den Bereich
+    r = c.post("/projekte/x/bearbeiten")
+    assert r.status_code == 422 and "<h1>" in r.text
+    # Mit htmx lädt die offene Seite neu und sagt, warum
+    r = c.post("/finanzen/vertraege/99", headers={"HX-Request": "true"})
+    assert r.status_code == 404 and r.headers["hx-refresh"] == "true" and "<html" not in r.text
+    assert "gibt es nicht mehr" in c.get("/finanzen").text
 
 
 def test_gruss():

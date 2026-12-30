@@ -39,6 +39,23 @@ def _name(vorgabe: str, zusatz: str) -> str:
     return (zusatz if zusatz[0].isupper() else f"{vorgabe} {zusatz}")[:60].strip()
 
 
+_REST = re.compile(r"\b(?:Rest(?:betrag|zahlung|summe)?)\b([^;,.\n]*)", re.IGNORECASE)
+# „zzgl. 19 % Mehrwertsteuer“ ist keine Rate. Wird der Rest ausgerechnet, muss jeder Satz eine sein
+_IST_RATE = re.compile(
+    r"\s*(?:der|des)?\s*(?:\w*summe|\w*betrags?|\w*preis\w*)?\s*"
+    r"(?:bei|nach|vor|zu[mr]?|mit|ab|als|\w*zahlung|\w*abschlag|\w*rate)\b",
+    re.IGNORECASE,
+)
+
+
+def _mit_rest(text: str, funde: list[tuple[int, str]]) -> list[tuple[int, str]]:
+    """„30 % bei Auftrag, 40 % bei Lieferung, Rest nach Abnahme“: Der Rest ist, was fehlt."""
+    reste, summe = _REST.findall(text), sum(w for w, _ in funde)
+    if len(reste) != 1 or not 0 < summe < HUNDERT or not all(_IST_RATE.match(z) for _, z in funde):
+        return funde
+    return [*funde, (HUNDERT - summe, reste[0])]
+
+
 def raten(text: str) -> list[tuple[int, str]]:
     """Anteile in Tausendstel Prozent mit Namen, zusammen genau 100 Prozent, sonst nichts."""
     for m in _REIHE.finditer(text):
@@ -47,9 +64,12 @@ def raten(text: str) -> list[tuple[int, str]]:
             return list(zip(werte, _namen(len(werte)), strict=True))
     funde = []
     for m in _SATZ.finditer(text):
-        zusatz = re.split(r"[;\n]|,(?!\d)|\d+(?:[.,]\d+)?\s*(?:%|Prozent)", text[m.end() :])[0]
+        zusatz = re.split(r"[;\n]|,(?!\d)|\bRest|\d+(?:[.,]\d+)?\s*(?:%|Prozent)", text[m.end() :])[
+            0
+        ]
         if not re.match(r"\s*Skonto\b", zusatz, re.IGNORECASE):
             funde.append((_tausendstel(m[1]), zusatz))
+    funde = _mit_rest(text, funde)
     if sum(w for w, _ in funde) != HUNDERT or not all(w for w, _ in funde) or len(funde) > 8:
         return []
     namen = _namen(len(funde))

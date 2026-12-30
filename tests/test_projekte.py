@@ -317,7 +317,7 @@ def test_angebote(an):
     assert 'href="/dokumente/7"' in seite and "201\u00a0€ mehr" in seite
     assert 'value="1200,50"' in an.get("/projekte/angebote/1").text
     an.post("/projekte/angebote/1/annehmen")
-    assert "angenommen" in an.get("/projekte/1").text
+    assert "Zuschlag erteilt" in an.get("/projekte/1").text
     an.post("/projekte/angebote/1/zuruecknehmen")
     assert not any(a.angenommen for a in _alle(an, Angebot))
     an.post("/projekte/angebote/1/entfernen")
