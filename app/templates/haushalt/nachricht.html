@@ -1,20 +1,25 @@
 {% extends "haushalt/rahmen.html" %}
-{% block titel %}Nachricht am Morgen{% endblock %}
-{% block ueberschrift %}Nachricht am Morgen{% endblock %}
+{% block titel %}Nachrichten aufs Handy{% endblock %}
+{% block ueberschrift %}Nachrichten aufs Handy{% endblock %}
 {% block seite %}
 <section class="karte">
-  <p>Einmal am Tag das Wichtigste auf dein Handy: Müllabfuhr, Termine, deine Aufgaben und Fristen, höchstens drei Punkte. Steht nichts an, kommt keine Nachricht. Jede Person stellt das für sich ein.</p>
+  <p>Morgens das Wichtigste vom Tag: Müllabfuhr, Termine, deine Aufgaben und Fristen, höchstens drei Punkte. Wenn du magst, sonntags dazu ein Rückblick. Steht nichts an, kommt keine Nachricht. Jede Person stellt das für sich ein.</p>
   {% if verbunden %}
   <form class="formular abstand" method="post" action="/haushalt/nachricht">
     {{ m.fehlermeldung(fehler) }}
     <div class="feld"><label for="handy">Dein Handy</label>
       <select id="handy" name="handy"><option value="">keine Nachricht</option>{% for x in handys %}<option value="{{ x }}"{% if x == werte.handy %} selected{% endif %}>{{ x.removeprefix("mobile_app_") | replace("_", " ") }}</option>{% endfor %}</select>
       {% if not handys and not fehler %}<p class="leise klein">Dafür muss die App von Home Assistant auf dem Handy eingerichtet sein.</p>{% endif %}</div>
-    {{ f.text("uhr", "Uhrzeit", werte.uhr, art="time", pflicht=true) }}
-    {% if mit_lernen %}<label class="wahl"><input type="checkbox" name="lernen" value="1"{% if werte.get("lernen", true) %} checked{% endif %}><span>Auch ans Lernen erinnern</span></label>{% endif %}
+    <input type="hidden" name="morgens" value="0">
+    <label class="wahl"><input type="checkbox" name="morgens" value="1"{% if werte.get("morgens", true) %} checked{% endif %}><span>Jeden Morgen, was ansteht</span></label>
+    {{ f.text("uhr", "Uhrzeit am Morgen", werte.uhr, art="time", pflicht=true) }}
+    {% if mit_lernen %}<label class="wahl"><input type="checkbox" name="lernen" value="1"{% if werte.get("lernen", true) %} checked{% endif %}><span>Morgens auch ans Lernen erinnern</span></label>{% endif %}
+    <label class="wahl"><input type="checkbox" name="rueckblick" value="1"{% if werte.rueckblick %} checked{% endif %}><span>Sonntags ein Rückblick auf die Woche</span></label>
+    {{ f.text("rueckblick_uhr", "Uhrzeit am Sonntag", werte.rueckblick_uhr or rueckblick_uhr, art="time", pflicht=true) }}
     <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button><button class="knopf" type="submit" name="probe" value="1">Speichern und Probe schicken</button></div>
   </form>
   {% else %}<p class="abstand">Dafür fehlt noch die Verbindung zu Home Assistant.</p>{% if person.verwalter %}<p class="abstand"><a class="knopf knopf-haupt" href="/einstellungen/verbindungen">Home Assistant verbinden</a></p>{% endif %}{% endif %}
 </section>
 <section class="karte" aria-labelledby="t-beispiel"><h2 id="t-beispiel">Heute stünde darin</h2><p class="notiz{{ ' leise' if not beispiel }}">{{ beispiel or "Heute steht für dich nichts an, es käme keine Nachricht." }}</p></section>
+{% if werte.rueckblick %}<section class="karte" aria-labelledby="t-rueckblick"><div class="kopfzeile"><h2 id="t-rueckblick">Der Rückblick, Stand jetzt</h2><a href="/haushalt/woche">Eure Woche</a></div><p class="notiz{{ ' leise' if not rueckblick }}">{{ rueckblick or "Noch gibt es nichts zu berichten, es käme keine Nachricht." }}</p></section>{% endif %}
 {% endblock %}

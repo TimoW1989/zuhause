@@ -1,0 +1,27 @@
+{% import "haushalt/makros.html" as f %}
+{% from "teile/haushalt_zeile.html" import zeile with context %}
+<div class="zwei" id="woche">
+{% if von <= diese %}<div class="stapel">
+  <section class="karte" aria-labelledby="t-geschafft"><h2 id="t-geschafft">Geschafft</h2>
+    {% if geschafft %}<p class="leise">{{ "1 Aufgabe" if anzahl == 1 else anzahl ~ " Aufgaben" }}</p>
+    <ul class="punkte geschafft">{% for g in geschafft %}<li><span class="zeichen zeichen-{{ g.symbol }}">{{ symbol(g.symbol) }}</span><span class="text"><strong>{{ g.name }}</strong><span>{% for id, name, mal in g.aufgaben %}{{ name }}{% if mal > 1 %} <span class="leise">{{ mal }} mal</span>{% endif %}{{ ", " if not loop.last }}{% endfor %}</span></span></li>{% endfor %}</ul>
+    {% elif von == diese %}<p>Diese Woche ist noch nichts abgehakt.</p><p class="abstand"><a class="knopf" href="/haushalt">Zu den Aufgaben</a></p>
+    {% else %}<p class="leise">In dieser Woche wurde nichts abgehakt.</p>{% endif %}
+  </section>
+  {% if von == diese %}<section class="karte" aria-labelledby="t-liegen"><h2 id="t-liegen">Liegen geblieben</h2>
+    {% if pause %}<p class="leise">Pause bis {{ datum(pause) }}, so lange bleibt nichts liegen.</p>{% endif %}
+    {% if liegen %}<ul class="punkte">{% for z in liegen[:6] %}{{ zeile(z, "#woche", zurueck="/haushalt/woche") }}{% endfor %}</ul>
+    {% if liegen | length > 6 %}<details class="warten"><summary>{{ liegen | length - 6 }} weitere</summary><ul class="punkte">{% for z in liegen[6:] %}{{ zeile(z, "#woche", zurueck="/haushalt/woche") }}{% endfor %}</ul></details>{% endif %}
+    {% if liegen_anzahl >= verteilen_ab %}<form class="verteilen" method="post" action="/haushalt/verteilen"><input type="hidden" name="zurueck" value="/haushalt/woche"><p class="leise">Alles Überfällige gleichmäßig auf die nächsten sieben Tage legen, das Älteste zuerst.</p><button class="knopf" type="submit">Auf sieben Tage verteilen</button></form>{% endif %}
+    {% elif not pause %}<p class="leise">Nichts, alles ist im Plan.</p>{% endif %}
+  </section>{% endif %}
+</div>{% endif %}
+{% if von >= diese %}<section class="karte" id="kommt" aria-labelledby="t-kommt"{% if laedt %} hx-get="/teile/haushalt/woche?ab={{ von }}" hx-trigger="load" hx-select="#kommt" hx-target="this" hx-swap="outerHTML"{% endif %}><h2 id="t-kommt">Was kommt</h2>
+  {% if laedt %}<p class="leise">Termine werden geladen …</p>{% endif %}
+  {% if stoerung %}<p class="meldung meldung-warnung">Ohne Müllabfuhr und Termine: {{ stoerung }}</p>{% endif %}
+  {% for name, tage in kommt %}<h3>{{ name }}</h3>
+  {% for tag, liste in tage %}<h4>{% if tag == heute %}Heute{% else %}{{ wochentage[tag.weekday()] }}, {{ datum(tag) }}{% endif %}</h4>
+  <ul class="kommt">{% for k in liste %}<li><span class="zeichen zeichen-{{ k.symbol }}">{{ symbol(k.symbol) }}</span><span class="text">{% if k.ziel %}<a href="{{ k.ziel }}">{{ k.titel }}</a>{% else %}<span>{{ k.titel }}</span>{% endif %}{% if k.text %}<span class="leise klein">{{ k.text }}</span>{% endif %}</span></li>{% endfor %}</ul>{% endfor %}
+  {% else %}{% if not laedt %}<p>Bis zum Ende der nächsten Woche steht noch nichts an.</p><p class="abstand"><a class="knopf" href="/haushalt/neu">Neue Aufgabe</a></p>{% endif %}{% endfor %}
+</section>{% endif %}
+</div>

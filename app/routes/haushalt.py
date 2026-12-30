@@ -2,24 +2,27 @@
 
 from __future__ import annotations
 
+from contextlib import suppress
 from datetime import datetime, timedelta
-from urllib.parse import quote
+from urllib.parse import quote, urljoin
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
-from app import dokumente, einstellungen, morgen, personen, suche
+from app import dokumente, einstellungen, morgen, personen, suche, woche
 from app import haushalt as h
 from app.config import TZ
 from app.dienste import homeassistant
 from app.dienste.abruf import DienstFehler
 from app.einstellungen import EingabeFehler
 from app.personen import Person
+from app.routes.start import WOCHENTAGE, termine_holen
 from app.web import angemeldet, heute, hinweis, render, sicheres_ziel
 
 ARTIKEL_MAX = 100
 ARTIKEL_KACHEL = 6
 ZULETZT = 12
+WOCHE = "/haushalt/woche"
 SUCHE_WARTET_S = 2.0  # so lange wartet die Suche höchstens auf die Einkaufslisten
 # Tage → Beschriftung, wenn es heute fällig ist, und wenn es erst noch kommt
 SPAETER = {
@@ -167,7 +170,10 @@ def _erledigt_antwort(request: Request, ziel: str, pid: int, bereich: str = ""):
     if not _htmx(request):
         return _zu(ziel)
     with request.app.state.db.lesen() as con:
-        if bereich.isdecimal() and (
+        if ziel == WOCHE:
+            inhalt = _woche_inhalt(request, con, woche.montag(heute()))
+            antwort = render(request, "teile/haushalt_woche.html", **_datum(), **inhalt)
+        elif bereich.isdecimal() and (
             b := h.bereich(con, int(bereich)) if int(bereich) else _ohne_bereich()
         ):
             inhalt = _bereich_inhalt(con, b)
@@ -234,12 +240,12 @@ def punkt(request: Request, aid: int, w: dict = Depends(eingaben)):
 
 
 @router.post("/haushalt/verteilen")
-def verteilen(request: Request):
+def verteilen(request: Request, w: dict = Depends(eingaben)):
     with request.app.state.db.schreiben() as con:
         anzahl = h.verteilen(con, heute())
     if anzahl:
         hinweis(request, f"{anzahl} Aufgaben auf die nächsten sieben Tage verteilt.")
-    return _zu("/haushalt")
+    return _zu(sicheres_ziel(w.get("zurueck") or "/haushalt"))
 
 
 @router.post("/haushalt/verlauf/{vid}/zurueck")
@@ -286,6 +292,86 @@ def pause(request: Request, w: dict = Depends(eingaben)):
         return _zu("/haushalt")
     hinweis(request, text)
     return _zu("/haushalt")
+
+
+# --- Wochenrückblick ---------------------------------------------------------------------------
+
+
+def _woche_inhalt(request: Request, con, von, warten: bool = False) -> dict:
+    """Wartet nur mit `warten` auf Home Assistant, sonst lädt „Was kommt“ die Termine nach."""
+    jetzt = datetime.now(TZ)
+    tag = jetzt.date()
+    diese, state, stoerung = woche.montag(tag), request.app.state, ""
+    ctx = {
+        "von": von,
+        "diese": diese,
+        "wochentage": WOCHENTAGE,
+        "spaeter": SPAETER,
+        "verteilen_ab": h.VERTEILEN_AB,
+    }
+    if von <= diese:
+        gruppen = woche.geschafft(con, von)
+        ctx |= {"geschafft": gruppen, "anzahl": woche.anzahl(gruppen)}
+    if von < diese:
+        return ctx
+    try:
+        termine, muell = termine_holen(state, tag, woche.TAGE, warten)
+    except DienstFehler as f:
+        termine, muell, stoerung = [], "", str(f)
+    aktive = einstellungen.aktive_bereiche(con, state.bereiche)
+    liste = woche.kommt(con, aktive, jetzt, termine or [], muell)
+    naechste, sonntag = diese + woche.WOCHE, diese + timedelta(days=6)
+    abschnitte = [
+        ("Heute noch" if tag == sonntag else "Noch diese Woche", tag, sonntag),
+        ("Nächste Woche", naechste, naechste + timedelta(days=6)),
+    ]
+    offen = woche.liegen(con, jetzt) if von == diese else []
+    ruhe = h.pause(con)
+    return ctx | {
+        "liegen": offen,
+        "liegen_anzahl": sum(not z.eintrag for z in offen),
+        "pause": ruhe if ruhe and ruhe >= tag else None,
+        "kommt": [
+            (name, tage)
+            for name, ab, bis in abschnitte
+            if ab >= von or von == diese
+            if (tage := woche.nach_tagen(liste, ab, bis))
+        ],
+        "laedt": termine is None,
+        "stoerung": stoerung,
+    }
+
+
+@router.get("/haushalt/woche")
+def wochenrueckblick(request: Request, ab: str = ""):
+    tag = heute()
+    with request.app.state.db.lesen() as con:
+        von = woche.waehlen(con, ab, tag)
+        inhalt = _woche_inhalt(request, con, von)
+        zurueck = von - woche.WOCHE if von > woche.erste(con, tag) else None
+    namen = {-7: "Letzte Woche", 0: "Diese Woche", 7: "Nächste Woche"}
+    vor = von + woche.WOCHE if von <= inhalt["diese"] else None
+    return _seite(
+        request,
+        "woche",
+        reiter="aufgaben",
+        name=namen.get((von - inhalt["diese"]).days, f"Woche vom {h.datum(von, tag)}"),
+        bis=von + timedelta(days=6),
+        zurueck=zurueck,
+        vor=vor,
+        **inhalt,
+    )
+
+
+@router.get("/teile/haushalt/woche")
+def wochenrueckblick_teil(request: Request, ab: str = ""):
+    # Erst die Termine holen, damit dabei keine Verbindung zur Datenbank offen bleibt
+    with suppress(DienstFehler):
+        termine_holen(request.app.state, heute(), woche.TAGE)
+    with request.app.state.db.lesen() as con:
+        von = woche.waehlen(con, ab, heute())
+        inhalt = _woche_inhalt(request, con, von, warten=True)
+    return render(request, "teile/haushalt_woche.html", **_datum(), **inhalt)
 
 
 # --- Bereiche ----------------------------------------------------------------------------------
@@ -897,12 +983,14 @@ def _nachricht_seite(request: Request, ich: Person, werte=None, fehler=None):
     with request.app.state.db.lesen() as con:
         werte = werte or h.nachricht_einstellung(con, ich.id)
         lernen = "lernen" in einstellungen.aktive_bereiche(con, request.app.state.bereiche)
-    beispiel = morgen.text(request.app.state, ich.id, heute())
+    beispiel, rueckblick = morgen.text(request.app.state, ich.id, heute()), ""
     if v:
         try:
             handys = homeassistant.handys(v, request.app.state.transport)
         except DienstFehler as f:
             ha_fehler = str(f)
+    if werte.get("rueckblick"):  # antwortet Home Assistant nicht, wartet die Seite nicht noch mal
+        rueckblick = woche.text(request.app.state, ich.id, datetime.now(TZ), warten=not ha_fehler)
     if werte.get("handy") and werte["handy"] not in handys:
         handys.append(werte["handy"])
     return _seite(
@@ -916,6 +1004,8 @@ def _nachricht_seite(request: Request, ich: Person, werte=None, fehler=None):
         fehler=fehler or ha_fehler,
         beispiel=beispiel,
         mit_lernen=lernen,
+        rueckblick=rueckblick,
+        rueckblick_uhr=h.RUECKBLICK_UHR,
     )
 
 
@@ -930,23 +1020,32 @@ def nachricht_speichern(
 ):
     """Jede Person stellt nur ihre eigene Nachricht ein."""
     handy, uhr, v = w.get("handy", ""), w.get("uhr", ""), _verbindung(request)
-    lernen = w.get("lernen") == "1"
+    werte = {
+        "handy": handy,
+        "uhr": uhr,
+        "lernen": w.get("lernen") == "1",
+        "morgens": w.get("morgens", "1") == "1",
+        "rueckblick": w.get("rueckblick") == "1",
+        "rueckblick_uhr": w.get("rueckblick_uhr") or h.RUECKBLICK_UHR,
+    }
     schema = "https" if request.app.state.settings.https else request.url.scheme
     ziel = f"{schema}://{request.headers['host']}/"
     try:
         with request.app.state.db.schreiben() as con:
-            h.nachricht_speichern(con, ich.id, handy, uhr, datetime.now(TZ), lernen, ziel)
+            h.nachricht_speichern(con, ich.id, jetzt=datetime.now(TZ), adresse=ziel, **werte)
         if "probe" in w:
             if not (handy and v):
                 raise EingabeFehler("Bitte zuerst ein Handy auswählen.")
-            text = morgen.text(request.app.state, ich.id, heute())
-            text = text or f"Die Nachricht kommt ab jetzt um {uhr} Uhr, wenn etwas ansteht."
-            homeassistant.benachrichtigen(
-                v, handy, "Heute zu Hause", text, request.app.state.transport, ziel
-            )
+            if werte["rueckblick"] and not werte["morgens"]:
+                titel, ziel = "Eure Woche", urljoin(ziel, WOCHE)
+                text = woche.text(request.app.state, ich.id, datetime.now(TZ))
+                wann = f"sonntags um {werte['rueckblick_uhr']}"
+            else:
+                titel, text = "Heute zu Hause", morgen.text(request.app.state, ich.id, heute())
+                wann = f"um {uhr}"
+            text = text or f"Die Nachricht kommt ab jetzt {wann} Uhr, wenn etwas ansteht."
+            homeassistant.benachrichtigen(v, handy, titel, text, request.app.state.transport, ziel)
     except (EingabeFehler, DienstFehler) as f:
-        return _nachricht_seite(
-            request, ich, {"handy": handy, "uhr": uhr, "lernen": lernen}, str(f)
-        )
+        return _nachricht_seite(request, ich, werte, str(f))
     hinweis(request, "Gespeichert und Probe verschickt." if "probe" in w else "Gespeichert.")
     return _zu("/haushalt/nachricht")

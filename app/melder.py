@@ -5,8 +5,9 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import datetime, time, timedelta
+from urllib.parse import urljoin
 
-from app import einstellungen, haushalt, morgen, personen
+from app import einstellungen, haushalt, morgen, personen, woche
 from app.config import TZ
 from app.db import TAEGLICH
 from app.dienste import homeassistant
@@ -16,7 +17,7 @@ from app.routes.astro import begruendung, naechte, ueberschrift
 log = logging.getLogger("zuhause")
 TAKT_S = 300
 VON, BIS = 17, 22  # Uhr
-MORGEN = timedelta(hours=3)  # so lange wird die Sammelnachricht nachgeholt
+NACHHOLEN = timedelta(hours=3)  # so lange wird eine Nachricht nachgeholt
 
 
 def astro_melden(state, jetzt: datetime) -> bool:
@@ -45,8 +46,11 @@ def astro_melden(state, jetzt: datetime) -> bool:
     return True
 
 
-def haushalt_melden(state, jetzt: datetime) -> int:
-    """Morgens eine Nachricht je Person, höchstens eine am Tag und nur, wenn etwas fällig ist."""
+def _je_person(state, jetzt: datetime, was: str, uhr, titel: str, text, pfad: str = "") -> int:
+    """Eine Nachricht je Person, höchstens eine am Tag und nur mit Inhalt.
+
+    `uhr` nennt zur Einstellung die Uhrzeit oder nichts, `text` macht aus der Person den Inhalt.
+    """
     lokal = jetzt.astimezone(TZ)
     tag, offen = lokal.date(), []
     with state.db.lesen() as con:
@@ -55,32 +59,65 @@ def haushalt_melden(state, jetzt: datetime) -> int:
             return 0
         for p in personen.alle(con):
             w = haushalt.nachricht_einstellung(con, p.id)
-            ab = datetime.combine(tag, time.fromisoformat(w["uhr"]), TZ)
-            schon = haushalt.gemeldet(con, p.id) == tag.isoformat()
-            if w["handy"] and not schon and ab <= lokal < ab + MORGEN:
-                offen.append((p.id, w["handy"], w.get("adresse", "")))
+            if not (w["handy"] and uhr(w)):
+                continue
+            ab = datetime.combine(tag, time.fromisoformat(uhr(w)), TZ)
+            schon = haushalt.gemeldet(con, p.id, was) == tag.isoformat()
+            if not schon and ab <= lokal < ab + NACHHOLEN:
+                adresse = w.get("adresse", "")
+                offen.append((p.id, w["handy"], adresse and urljoin(adresse, pfad)))
     verschickt = 0
     for pid, handy, ziel in offen:
         try:
-            if text := morgen.text(state, pid, tag):
-                homeassistant.benachrichtigen(
-                    v, handy, "Heute zu Hause", text, state.transport, ziel
-                )
+            if inhalt := text(pid):
+                homeassistant.benachrichtigen(v, handy, titel, inhalt, state.transport, ziel)
                 verschickt += 1
         except KeineAntwort:
-            log.warning("Haushalt-Nachricht ohne Bestätigung, sie wird nicht wiederholt")
+            log.warning("%s: Nachricht ohne Bestätigung, sie wird nicht wiederholt", titel)
         except DienstFehler as e:
-            log.warning("Haushalt-Nachricht nicht verschickt: %s", e)
+            log.warning("%s: Nachricht nicht verschickt: %s", titel, e)
             continue
-        # auch ohne Text: Was später dazukommt, meldet sich erst morgen
+        # auch ohne Text: Was später dazukommt, meldet sich erst beim nächsten Mal
         with state.db.schreiben() as con:
-            haushalt.gemeldet_setzen(con, pid, tag)
+            haushalt.gemeldet_setzen(con, pid, tag, was)
     return verschickt
 
 
+def haushalt_melden(state, jetzt: datetime) -> int:
+    """Morgens, was heute ansteht."""
+    tag = jetzt.astimezone(TZ).date()
+    return _je_person(
+        state,
+        jetzt,
+        "gemeldet",
+        lambda w: w.get("morgens", True) and w["uhr"],
+        "Heute zu Hause",
+        lambda pid: morgen.text(state, pid, tag),
+    )
+
+
+def woche_melden(state, jetzt: datetime) -> int:
+    """Sonntags der Rückblick auf die Woche, für alle, die ihn eingeschaltet haben."""
+    if jetzt.astimezone(TZ).weekday() != woche.SONNTAG:
+        return 0
+    return _je_person(
+        state,
+        jetzt,
+        "rueckblick",
+        lambda w: w.get("rueckblick") and w.get("rueckblick_uhr", haushalt.RUECKBLICK_UHR),
+        "Eure Woche",
+        lambda pid: woche.text(state, pid, jetzt),
+        "/haushalt/woche",
+    )
+
+
 def runde(state, jetzt: datetime) -> None:
-    """Ein Fehler bei der einen Nachricht hält die andere nicht auf."""
-    for name, melden in (("Astro", astro_melden), ("Haushalt", haushalt_melden)):
+    """Ein Fehler bei der einen Nachricht hält die anderen nicht auf."""
+    for name, melden in (
+        ("Astro", astro_melden),
+        ("Haushalt", haushalt_melden),
+        ("Rückblick", woche_melden),
+    ):
         try:
             melden(state, jetzt)
         except DienstFehler as e:
