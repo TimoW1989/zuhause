@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import base64
+import copy
 import json
 import time as uhr
 from datetime import UTC, date, datetime, time, timedelta
+from pathlib import Path
 
 import httpx
 
@@ -86,12 +88,8 @@ STUFENPLAN = {
         for name in ("Ansetzen", "Backen")
     ],
 }
-# Dollar je Token und je Suche, als Text wie in der echten Modellliste
-PREISE = {
-    "anthropic/claude-haiku-5.5": ("0.0000001", "0.0000005", "0.01"),
-    "anthropic/claude-sonnet-5.6": ("0.000002", "0.00001", "0.01"),
-    "anthropic/claude-opus-5.6": ("0.000004", "0.00002", "0.01"),
-}
+# Ein Ausschnitt der echten Modellliste von OpenRouter, Stand 30.12.2026
+MODELLLISTE = json.loads((Path(__file__).parent / "modelle_openrouter.json").read_text("utf-8"))
 
 
 def oembed(titel: str, kanal: str) -> httpx.Response:
@@ -153,6 +151,7 @@ class Attrappen(httpx.MockTransport):
         self.wolken = 5
         self.paperless = Paperless(self.heute, TOKEN)
         self.modell_dauer = 0.0
+        self.modellliste = copy.deepcopy(MODELLLISTE)
         # Ersetzt der Reihe nach, was das Sprachmodell sagt: Text oder fertige Antwort
         self.modell_antworten: list[str | httpx.Response] = []
         self.listen = {
@@ -248,15 +247,11 @@ class Attrappen(httpx.MockTransport):
         )
 
     def _modell(self, r: httpx.Request) -> httpx.Response:
+        bei_openrouter = r.url.host == "openrouter.ai"
+        if r.url.path == "/api/v1/models" and bei_openrouter:  # öffentlich, auch ohne Schlüssel
+            return httpx.Response(200, json=self.modellliste)
         if r.headers.get("authorization") != f"Bearer {TOKEN}":
             return httpx.Response(401)
-        bei_openrouter = r.url.host == "openrouter.ai"
-        if r.url.path == "/api/v1/models" and bei_openrouter:
-            namen = ("prompt", "completion", "web_search")
-            liste = [
-                {"id": k, "pricing": dict(zip(namen, p, strict=True))} for k, p in PREISE.items()
-            ]
-            return httpx.Response(200, json={"data": liste})
         if r.url.path != "/api/v1/chat/completions":
             return httpx.Response(404)
         uhr.sleep(self.modell_dauer)

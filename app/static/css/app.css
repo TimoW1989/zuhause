@@ -324,3 +324,7 @@ progress::-moz-progress-bar { background: var(--farbe-balken); }
 .vonunten .knopf-haupt { width: 100%; justify-content: center; }
 @media (min-width: 1024px) { .vonunten, .schleier { display: none; } }
 @media (prefers-reduced-motion: reduce) { .vonunten, .schleier { transition: none; } }
+
+/* Sprachmodell: Das Textfeld kommt erst mit „Anderes Modell“ */
+.modellfeld:has(option[value="anderes"]:not(:checked)) .anderes { display: none; }
+.modellhinweis { display: grid; gap: 0.5rem; margin-bottom: 1rem; overflow-wrap: anywhere; }

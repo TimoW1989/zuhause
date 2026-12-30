@@ -195,6 +195,11 @@ def _nachrichten(text: str, foto: tuple[str, bytes] | None) -> list[dict]:
     return [{"role": "system", "content": ROLLE}, {"role": "user", "content": frage}]
 
 
+def umfang() -> tuple[int, int, int]:
+    """Erwartete Token hinein und heraus für das Foto eines Rezepts, Suchen."""
+    return ki.token(_nachrichten("", ("image/jpeg", b""))), ki.ANTWORT_ERWARTET, 0
+
+
 def moeglich(con: sqlite3.Connection, secret_key: str) -> tuple[bool, int]:
     """Ist ein Sprachmodell eingerichtet, und wie viele Anfragen gehen in diesem Monat noch?"""
     s = ki.stand(con)

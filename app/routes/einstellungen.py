@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.background import BackgroundTasks
 from starlette.concurrency import run_in_threadpool
 
-from app import dokumente, ki, passkey, personen, schutz
+from app import dokumente, ki, modellwahl, passkey, personen, schutz
 from app import einstellungen as e
 from app.astro import TELESKOPE, Ort
 from app.bausteine import Baustein
@@ -422,6 +422,8 @@ def _verbindungen(
     modell=None,
     link=None,
     rollen=None,
+    texte=None,
+    anbieter: str = "",
 ):
     state = request.app.state
     with state.db.lesen() as con:
@@ -439,6 +441,7 @@ def _verbindungen(
             rollen = ki.modelle(con)
         if link is None:
             link = dokumente.link(con)
+        benutzte, preise = modellwahl.benutzt(con), modellwahl.gemerkt(con)
     kalender, sensoren, kalender_fehler = {}, {}, None
     if ha := stand.get("homeassistant"):
         try:
@@ -465,11 +468,71 @@ def _verbindungen(
         betroffen=dienst,
         eingabe=adresse,
         modell=modell,
-        rollen=[(k, *ki.ROLLEN[k], rollen.get(k, "")) for k in ki.ROLLEN],
-        vorschlag=ki.VORSCHLAG,
+        ki=_modellfelder(
+            state,
+            stand.get("sprachmodell"),
+            anbieter,
+            {"modell": modell, **rollen},
+            texte or {},
+            adresse if dienst == "sprachmodell" else None,
+            (benutzte, preise),
+        )
+        if "sprachmodell" in noetig
+        else None,
         link=link,
         fehler=fehler,
     )
+
+
+def _bei_openrouter(adresse: str) -> bool:
+    try:
+        return sprachmodell.ist_openrouter(e.Verbindung("", e.adresse_pruefen(adresse), ""))
+    except e.EingabeFehler:
+        return False
+
+
+def _modellfelder(state, v, anbieter: str, gewaehlt: dict, texte: dict, eingabe, stand) -> dict:
+    """Bei OpenRouter ein Dropdown je Aufgabe, sonst Textfelder mit Vorschlägen des Anbieters.
+
+    `eingabe` ist die Adresse nach einem Fehler. Welche Felder kommen, richtet sich dann nach ihr,
+    sonst nach `anbieter` und der gespeicherten Verbindung.
+    """
+    if eingabe is not None:
+        openrouter = _bei_openrouter(eingabe)
+    elif anbieter:
+        openrouter = anbieter == "openrouter"
+    else:
+        openrouter = v is None or sprachmodell.ist_openrouter(v)
+    passt = v is not None and sprachmodell.ist_openrouter(v) == openrouter
+    if passt:
+        liste = ki.liste(state, v)
+    elif openrouter:  # noch nicht verbunden: Die Liste ist öffentlich, ein Schlüssel geht nicht mit
+        liste = ki.liste(state, e.Verbindung("sprachmodell", sprachmodell.OPENROUTER, ""))
+    else:
+        liste = {}
+    if not passt and eingabe is None:  # getrennt oder ein anderer Anbieter: nur, was es hier gibt
+        gewaehlt = {k: m for k, m in gewaehlt.items() if openrouter and m in liste}
+    wahl = {k: gewaehlt.get(k, "") for k in modellwahl.AUFGABEN}
+    adresse = eingabe if eingabe is not None else v.adresse if passt else ""
+    if not openrouter:
+        namen = {k: a.name for k, a in modellwahl.AUFGABEN.items()}
+        kennungen = sorted(liste)[:200]
+        return {"openrouter": False, "adresse": adresse, "passt": passt, "liste": kennungen} | {
+            "felder": [(k, n, wahl[k]) for k, n in namen.items()]
+        }
+    # Gespeichertes ohne eigene Wahl nutzt das allgemeine Modell, das steht dann auch da
+    allgemein = "" if wahl["modell"] == modellwahl.ANDERES else wahl["modell"]
+    return {
+        "openrouter": True,
+        "adresse": adresse or sprachmodell.OPENROUTER,
+        "passt": passt,
+        "liste": bool(liste),
+        "felder": [
+            modellwahl.feld(k, liste, heute(), wahl[k] or allgemein, texte.get(k, ""))
+            for k in modellwahl.AUFGABEN
+        ],
+        "hinweise": modellwahl.hinweise(liste, *stand, heute()) if passt else [],
+    }
 
 
 def _verbindung_geaendert(request: Request, dienst: str) -> RedirectResponse:
@@ -484,8 +547,8 @@ def _verbindung_geaendert(request: Request, dienst: str) -> RedirectResponse:
 
 
 @router.get("/verbindungen", dependencies=[Depends(verwalter)])
-def verbindungen_seite(request: Request):
-    return _verbindungen(request)
+def verbindungen_seite(request: Request, anbieter: str = ""):
+    return _verbindungen(request, anbieter=anbieter)
 
 
 @router.post("/verbindungen/kalender", dependencies=[Depends(verwalter)])
@@ -528,6 +591,43 @@ async def energie_speichern(request: Request):
     return _zur("verbindungen")
 
 
+@router.post("/verbindungen/sprachmodell/wechseln", dependencies=[Depends(verwalter)])
+def modell_wechseln(request: Request, von: str = Form(""), auf: str = Form("")):
+    """Der Knopf eines Hinweises. Ohne `auf` ist nur der neue Preis in Ordnung."""
+    state = request.app.state
+    with state.db.lesen() as con:
+        v = e.verbindung(con, "sprachmodell", state.settings.secret_key)
+    liste = ki.liste(state, v) if v else {}
+    with state.db.schreiben() as con:
+        stand = modellwahl.benutzt(con), modellwahl.gemerkt(con)
+        h = next((h for h in modellwahl.hinweise(liste, *stand, heute()) if h.modell == von), None)
+        if h and not auf:
+            modellwahl.merken(con, liste, von)
+            text = "Der neue Preis ist notiert."
+        elif h and h.nachfolger and h.nachfolger.kennung == auf:
+            modellwahl.wechseln(con, von, auf, liste)
+            text = f"Gewechselt auf {h.nachfolger.name}."
+        else:
+            text = ""
+    hinweis(request, text or "Das hat sich inzwischen geändert.", "ok" if text else "warnung")
+    return _zur("verbindungen")
+
+
+def _gewaehlt(aufgabe: str, wert: str, anderes: str, pflicht: bool) -> str:
+    """Die Kennung aus Dropdown oder Textfeld. Leer heißt: das allgemeine Modell."""
+    a = modellwahl.AUFGABEN[aufgabe].name
+    if wert == modellwahl.ANDERES:
+        if not anderes.strip():
+            raise e.EingabeFehler(f"{a}: Bitte die Kennung des Modells eintragen.")
+        wert = anderes
+    if not wert.strip() and not pflicht:
+        return ""
+    try:
+        return sprachmodell.modell_pruefen(wert)
+    except e.EingabeFehler as f:
+        raise e.EingabeFehler(f"{a}: {f}") from None
+
+
 @router.post("/verbindungen/{dienst}", dependencies=[Depends(verwalter)])
 def verbindung_speichern(
     request: Request,
@@ -539,6 +639,10 @@ def verbindung_speichern(
     sammeln: str = Form(""),
     planen: str = Form(""),
     lektion: str = Form(""),
+    modell_anderes: str = Form(""),
+    sammeln_anderes: str = Form(""),
+    planen_anderes: str = Form(""),
+    lektion_anderes: str = Form(""),
 ):
     if dienst not in DIENSTE:
         raise HTTPException(404)
@@ -546,25 +650,32 @@ def verbindung_speichern(
     with state.db.lesen() as con:
         alt = e.verbindung(con, dienst, state.settings.secret_key)
     rollen = {"sammeln": sammeln[:200], "planen": planen[:200], "lektion": lektion[:200]}
+    texte = {
+        "modell": modell_anderes[:200],
+        "sammeln": sammeln_anderes[:200],
+        "planen": planen_anderes[:200],
+        "lektion": lektion_anderes[:200],
+    }
+    wahl, liste = {"modell": modell[:200], **rollen}, {}
     try:
         v = e.verbindung_pruefen(alt, dienst, adresse, schluessel)
         if dienst == "sprachmodell":
-            modell = sprachmodell.modell_pruefen(modell)
-            rollen = {k: sprachmodell.modell_pruefen(m) for k, m in rollen.items() if m.strip()}
-            ki.pruefen(state, v, modell, list(rollen.values()))
+            fertig = {k: _gewaehlt(k, w, texte[k], k == "modell") for k, w in wahl.items()}
+            modell = fertig.pop("modell")
+            rollen = {k: m for k, m in fertig.items() if m}
+            liste = ki.pruefen(state, v, modell, list(rollen.values()))
         else:
             link = dokumente.link_pruefen(link) if dienst == "paperless" else link
             _pruefen(v, state.transport)
     except (e.EingabeFehler, DienstFehler) as f:
-        eingaben = (adresse[:500], str(f), modell[:120] or None)
-        return _verbindungen(request, 422, dienst, *eingaben, link[:500] or None, rollen)
+        eingaben = (adresse[:500], str(f), wahl.pop("modell") or None)
+        return _verbindungen(request, 422, dienst, *eingaben, link[:500] or None, wahl, texte)
     with state.db.schreiben() as con:
         e.verbindung_speichern(con, v, state.settings.secret_key)
         if dienst == "immich":
             e.setzen(con, "foto", None)
         if dienst == "sprachmodell":
-            e.setzen(con, "sprachmodell_modell", modell)
-            e.setzen(con, "sprachmodell_rollen", rollen)
+            modellwahl.speichern(con, modell, rollen, liste)
         if dienst == "paperless":
             dokumente.verbunden(con, link, heute())
     hinweis(request, f"{DIENSTE[dienst][0]} ist verbunden.")

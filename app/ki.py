@@ -17,19 +17,19 @@ from app import einstellungen
 from app.config import TZ
 from app.dienste import sprachmodell
 from app.dienste.abruf import DienstFehler
-from app.dienste.sprachmodell import Antwort, Preis
+from app.dienste.sprachmodell import Antwort, Modell, Preis
 from app.einstellungen import EingabeFehler, Verbindung
 
 GRENZE, GRENZE_MAX = 100, 5000  # Anfragen im Monat
 GELD, GELD_MAX = 500, 100_000  # Cent im Monat
 PREISE_GELTEN_S = 12 * 3600
-# Kennung → (Name, Vorschlag für OpenRouter)
-ROLLEN = {
-    "sammeln": ("Quellen sammeln", "anthropic/claude-haiku-5.5"),
-    "planen": ("Lernplan schreiben", "anthropic/claude-opus-5.6"),
-    "lektion": ("Lektionen und Tutor", "anthropic/claude-sonnet-5.6"),
+PRUEFEN_HILFE = {
+    401: " Bitte noch einmal vollständig kopieren und hier einfügen.",
+    402: " Bitte dort aufladen oder das Limit des Schlüssels erhöhen, dann noch einmal prüfen.",
 }
-VORSCHLAG = "anthropic/claude-haiku-5.5"  # für Rezepte und alles ohne eigene Wahl
+ANTWORT_ERWARTET = 1500  # Token, wenn eine Aufgabe nichts anderes sagt
+# Aufgaben mit eigenem Modell. Rezepte nehmen das allgemeine; die Auswahl steht in modellwahl.py
+ROLLEN = ("sammeln", "planen", "lektion")
 
 
 # --- Zugang und Modelle ------------------------------------------------------------------------
@@ -172,17 +172,22 @@ def abrechnen(con: sqlite3.Connection, bid: int, a: Antwort, p: Preis | None) ->
 # --- Preise und Schätzung ----------------------------------------------------------------------
 
 
-def preis(state, v: Verbindung, modell: str) -> Preis | None:
-    """`None`: Der Anbieter nennt keinen, oder die Liste ist gerade nicht zu haben."""
+def liste(state, v: Verbindung) -> dict[str, Modell]:
+    """Die Modelle des Anbieters. Leer: Er nennt keine, oder die Liste ist gerade nicht zu haben."""
     try:
-        liste = state.speicher.holen(
-            ("ki-preise", v.adresse),
+        return state.speicher.holen(
+            ("ki-modelle", v.adresse),
             PREISE_GELTEN_S,
-            lambda: sprachmodell.preise(v, state.transport),
+            lambda: sprachmodell.modelle(v, state.transport),
         )
     except DienstFehler:
-        return None
-    return liste.get(modell)
+        return {}
+
+
+def preis(state, v: Verbindung, modell: str) -> Preis | None:
+    """`None`: Der Anbieter nennt keinen, oder die Liste ist gerade nicht zu haben."""
+    m = liste(state, v).get(modell)
+    return m.preis if m else None
 
 
 def token(nachrichten: list[dict]) -> int:
@@ -219,7 +224,7 @@ def anfrage(
     nachrichten: list[dict],
     rolle: str = "",
     zweck: str = "Rezept",
-    aus: int = 1500,
+    aus: int = ANTWORT_ERWARTET,
     suchen: int = 0,
     dazu: int = 0,
     **mehr,
@@ -244,27 +249,48 @@ def anfrage(
         return a, abrechnen(con, bid, a, p)
 
 
-def pruefen(state, v: Verbindung, modell: str, rollen: list[str]) -> None:
+def _kennt(modelle: dict[str, Modell], modell: str, openrouter: bool) -> bool:
+    """Zusätze wie „:nitro“ und eigene Vorlagen („@preset/…“) nennt OpenRouter in der Liste nicht,
+    und bei Ollama darf „:latest“ fehlen."""
+    if openrouter:
+        return modell.startswith("@") or modell in modelle or modell.partition(":")[0] in modelle
+    return modell in modelle or f"{modell}:latest" in modelle
+
+
+def _unbekannt(modelle: dict[str, Modell], modell: str, openrouter: bool) -> str:
+    text = f"Das Modell „{modell}“ kennt der Anbieter nicht."
+    if not openrouter:
+        text += f" Er nennt zum Beispiel: {', '.join(list(modelle)[:5])}."
+    return text
+
+
+def pruefen(state, v: Verbindung, modell: str, rollen: list[str]) -> dict[str, Modell]:
     """Neue Verbindung: eine kleine Anfrage. Die Modelle der Rollen stehen kostenlos in der Liste.
 
     Gezählt wird immer, die Grenzen gelten hier nicht: Sonst ließe sich nichts mehr einrichten.
+    Zurück kommt die frische Modellliste, leer, wenn es keine gibt.
     """
+    openrouter = sprachmodell.ist_openrouter(v)
     try:
-        liste = sprachmodell.preise(v, state.transport)
+        modelle = sprachmodell.modelle(v, state.transport)
     except DienstFehler:
-        liste = {}
-    for m in rollen if liste else ():
-        if m not in liste:
-            raise EingabeFehler(f"Das Modell „{m}“ kennt der Anbieter nicht.")
+        modelle = {}
+    for m in rollen if modelle else ():
+        if not _kennt(modelle, m, openrouter):
+            raise EingabeFehler(_unbekannt(modelle, m, openrouter))
+    p = modelle[modell].preis if modell in modelle else None
     with state.db.schreiben() as con:
-        bid = buchen(con, "Verbindung prüfen", modell, rechnen(liste.get(modell), 50, 50))
+        bid = buchen(con, "Verbindung prüfen", modell, rechnen(p, 50, 50))
     try:
         a = sprachmodell.pruefen(v, modell, state.transport)
     except DienstFehler as e:
         _gescheitert(state, bid, e)
-        raise
+        if e.status in (400, 404) and modelle and not _kennt(modelle, modell, openrouter):
+            raise EingabeFehler(_unbekannt(modelle, modell, openrouter)) from None
+        raise DienstFehler(str(e) + PRUEFEN_HILFE.get(e.status, ""), e.status) from None
     with state.db.schreiben() as con:
-        abrechnen(con, bid, a, liste.get(modell))
+        abrechnen(con, bid, a, p)
+    return modelle
 
 
 # --- Was hinausgeht ----------------------------------------------------------------------------

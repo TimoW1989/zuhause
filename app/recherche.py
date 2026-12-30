@@ -172,6 +172,15 @@ def schaetzung(state, a: dict, mit_suche: bool, phase: str = "sammeln") -> list[
     return [*posten, Posten("Lernplan schreiben", wer[t.planer][1], betrag)]
 
 
+def umfang(rolle: str) -> tuple[int, int, int]:
+    """Erwartete Token hinein und heraus und Suchen einer gründlichen Recherche, ohne Thema."""
+    a = {"name": "Thema", "ziel": "Ziel", "vorwissen": next(iter(STUFEN)), "stunden": 3}
+    if rolle == "planen":
+        return ki.token(planauftrag(a, [], None)) + 2000, PLAN_ERWARTET, 0
+    s = _schaetzung_sammeln(TIEFEN["gruendlich"])
+    return ki.token(sammelauftrag(a, [])) + s["dazu"], SAMMELN_ERWARTET, s["suchen"]
+
+
 def summe(posten: list[Posten]) -> float | None:
     return None if any(p.betrag is None for p in posten) else sum(p.betrag for p in posten)
 

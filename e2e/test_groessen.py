@@ -134,6 +134,7 @@ SEITEN = [
     "/einstellungen/personen",
     "/einstellungen/bereiche",
     "/einstellungen/verbindungen",
+    "/einstellungen/verbindungen?anbieter=anderer",
     "/einstellungen/links",
     "/einstellungen/zugang",
 ]
@@ -761,10 +762,9 @@ def zustand(browser, server):
         ("Sprachmodell", OPENROUTER, TOKEN),
     ):
         karte = s.get_by_role("region", name=titel)
-        karte.get_by_label("Adresse", exact=True).fill(adresse)
+        if titel != "Sprachmodell":  # OpenRouter ist schon ausgewählt, die Modelle auch
+            karte.get_by_label("Adresse", exact=True).fill(adresse)
         karte.locator("input[type=password]").fill(schluessel)
-        if titel == "Sprachmodell":
-            karte.get_by_label("Modellname").fill("anthropic/claude-haiku-5.5")
         karte.get_by_role("button", name="Prüfen und speichern").click()
         expect(s.get_by_role("status")).to_contain_text(f"{titel} ist verbunden")
     pruefen(s, "handy", "light", "schritt-verbindungen")
@@ -1105,6 +1105,48 @@ def test_plan_verschieben_am_pc(browser, server, zustand):
         s.get_by_role("button", name="Rückgängig").click()
         expect(meldung).to_contain_text("Zurückgenommen")
         assert s.evaluate("window.geblieben")
+    finally:
+        kontext.close()
+
+
+@pytest.mark.parametrize("schema", ["light", "dark"])
+@pytest.mark.parametrize("groesse", GROESSEN)
+def test_sprachmodell_auswaehlen(browser, server, zustand, groesse, schema):
+    """Auswahl, eigenes Modell und der Hinweis auf den Nachfolger, alles ohne JavaScript."""
+    breite, hoehe = GROESSEN[groesse]
+    kontext = browser.new_context(
+        base_url=server[0],
+        viewport={"width": breite, "height": hoehe},
+        color_scheme=schema,
+        storage_state=zustand,
+        java_script_enabled=False,
+    )
+    s = kontext.new_page()
+
+    def bild(name):
+        if BILDER:
+            karte.screenshot(path=f"{BILDER}/sprachmodell-{name}-{groesse}-{schema}.png")
+
+    try:
+        s.goto("/einstellungen/verbindungen")
+        karte = s.get_by_role("region", name="Sprachmodell")
+        wahl = karte.get_by_label("Lektionen und Tutor")
+        kennung = karte.locator("#sprachmodell-lektion-anderes")
+        expect(wahl).to_have_value("~anthropic/claude-sonnet-latest")
+        expect(kennung).to_be_hidden()
+        bild("auswahl")
+        wahl.select_option("anderes")
+        kennung.fill("anthropic/claude-sonnet-5.5")
+        bild("anderes")
+        karte.get_by_role("button", name="Prüfen und speichern").click()
+        expect(karte.get_by_text("Neuer in derselben Reihe")).to_be_visible()
+        expect(wahl).to_have_value("anthropic/claude-sonnet-5.5")
+        bild("nachfolger")
+        karte.get_by_role("button", name="Auf Claude Sonnet 5.6 wechseln").click()
+        expect(wahl).to_have_value("anthropic/claude-sonnet-5.6")
+        wahl.select_option("~anthropic/claude-sonnet-latest")
+        karte.get_by_role("button", name="Prüfen und speichern").click()
+        expect(s.get_by_role("status")).to_contain_text("Sprachmodell ist verbunden")
     finally:
         kontext.close()
 
