@@ -11,7 +11,7 @@ import math
 import re
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from app import einstellungen
 from app.config import TZ
@@ -27,6 +27,9 @@ PRUEFEN_HILFE = {
     401: " Bitte noch einmal vollständig kopieren und hier einfügen.",
     402: " Bitte dort aufladen oder das Limit des Schlüssels erhöhen, dann noch einmal prüfen.",
 }
+# So viele Fehlschläge hintereinander binnen einer Stunde, dann ist Pause: Sie zählen nicht als
+# Anfragen, endlos wiederholen soll sich trotzdem nichts. Ein gelungenes „Prüfen“ hebt sie auf.
+FEHLSCHLAEGE_MAX = 10
 ANTWORT_ERWARTET = 1500  # Token, wenn eine Aufgabe nichts anderes sagt
 # Aufgaben mit eigenem Modell. Rezepte nehmen das allgemeine; die Auswahl steht in modellwahl.py
 ROLLEN = ("sammeln", "planen", "lektion")
@@ -53,6 +56,9 @@ def kann_suchen(con: sqlite3.Connection, secret_key: str) -> bool:
     return z is not None and sprachmodell.ist_openrouter(z[0])
 
 
+GRENZE_AENDERN = "Ändern kann sie, wer „Zuhause“ verwaltet, unter Lernen, Einstellungen."
+
+
 # --- Buch --------------------------------------------------------------------------------------
 
 
@@ -64,6 +70,7 @@ class Stand:
     geld: float
     geschaetzt: bool  # ein Teil des Betrags ist geschätzt
     unbekannt: int  # Anfragen, deren Preis niemand nennt
+    fehlschlaege: int = 0  # hintereinander in der letzten Stunde
 
     @property
     def frei(self) -> float:
@@ -73,17 +80,26 @@ class Stand:
     def voll(self) -> str:
         """Warum gerade nichts startet, sonst leer."""
         if self.anfragen >= self.grenze:
-            return f"Die Obergrenze von {self.grenze} Anfragen im Monat ist erreicht."
-        if self.betrag >= self.geld:
-            return f"Die Obergrenze von {dollar(self.geld)} im Monat ist erreicht."
+            return (
+                f"Die Obergrenze von {self.grenze} Anfragen im Monat ist erreicht. {GRENZE_AENDERN}"
+            )
+        if round(self.frei, 6) <= 0:  # Summen von Kommazahlen treffen die Null selten genau
+            return f"Die Obergrenze von {dollar(self.geld)} im Monat ist erreicht. {GRENZE_AENDERN}"
+        if self.fehlschlaege >= FEHLSCHLAEGE_MAX:
+            return (
+                f"Die letzten {self.fehlschlaege} Anfragen an das Sprachmodell sind gescheitert."
+                " Bitte in einer Stunde noch einmal, oder unter Einstellungen, Verbindungen neu"
+                " prüfen lassen."
+            )
         return ""
 
     def reicht(self, schaetzung: float | None) -> str:
         if self.voll or schaetzung is None or schaetzung <= self.frei:
             return self.voll
+        rest = "ist fast nichts mehr" if self.frei < 0.01 else f"sind noch {dollar(self.frei)}"
         return (
-            f"Das kostet geschätzt {dollar(schaetzung)}, in diesem Monat sind noch"
-            f" {dollar(self.frei)} frei."
+            f"Das kostet geschätzt {dollar(schaetzung)}, von der Obergrenze"
+            f" ({dollar(self.geld)} im Monat) {rest} frei. {GRENZE_AENDERN}"
         )
 
 
@@ -107,6 +123,13 @@ def stand(con: sqlite3.Connection) -> Stand:
         " FROM ki_kosten WHERE monat = ?",
         (monat,),
     ).fetchone()
+    # „offen“ ist gerade unterwegs und sagt noch nichts
+    seit = (datetime.now(TZ) - timedelta(hours=1)).isoformat(timespec="seconds")
+    fehlschlaege = con.execute(
+        "SELECT COUNT(*) FROM ki_kosten WHERE gescheitert AND zeit > ? AND id > (SELECT"
+        " COALESCE(MAX(id), 0) FROM ki_kosten WHERE NOT gescheitert AND stand != 'offen')",
+        (seit,),
+    ).fetchone()[0]
     return Stand(
         anfragen=z["anzahl"] if z else 0,
         grenze=einstellungen.lesen(con, "sprachmodell_grenze", GRENZE),
@@ -114,6 +137,7 @@ def stand(con: sqlite3.Connection) -> Stand:
         geld=einstellungen.lesen(con, "sprachmodell_geld", GELD) / 100,
         geschaetzt=bool(k["geschaetzt"]),
         unbekannt=k["unbekannt"],
+        fehlschlaege=fehlschlaege,
     )
 
 
@@ -148,11 +172,18 @@ def buchen(con: sqlite3.Connection, zweck: str, modell: str, schaetzung: float |
 
 
 def _gescheitert(state, bid: int, e: DienstFehler) -> None:
-    """Abgelehnt oder nie angekommen kostet nichts. Ohne lesbare Antwort weiß man es nicht."""
+    """Abgelehnt oder nie angekommen kostet nichts und zählt nicht als Anfrage. Ohne lesbare
+    Antwort weiß man es nicht."""
     nichts = type(e) is DienstFehler and e.status != 200
-    satz = "betrag = 0, stand = 'gerechnet'" if nichts else "stand = 'geschaetzt'"
+    satz = "betrag = 0, stand = 'gerechnet', gescheitert = 1" if nichts else "stand = 'geschaetzt'"
     with state.db.schreiben() as con:
         con.execute(f"UPDATE ki_kosten SET {satz} WHERE id = ?", (bid,))  # noqa: S608
+        if nichts:
+            con.execute(
+                "UPDATE lernen_anfragen SET anzahl = MAX(anzahl - 1, 0)"
+                " WHERE monat = (SELECT monat FROM ki_kosten WHERE id = ?)",
+                (bid,),
+            )
 
 
 def abrechnen(con: sqlite3.Connection, bid: int, a: Antwort, p: Preis | None) -> float | None:

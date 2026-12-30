@@ -2,12 +2,13 @@
 
 import json
 import threading
-from datetime import date
+from datetime import date, datetime, timedelta
 
 import httpx
 import pytest
 
 from app import ki, lernen, lernplan, quellenpruefung, recherche
+from app.config import TZ
 from app.dienste import fremdseite, sprachmodell
 from app.dienste.abruf import DienstFehler
 from app.dienste.sprachmodell import Preis
@@ -296,6 +297,28 @@ def test_abrechnen(router, attrappen, antwort, betrag, stand):
     schaetzung = 100 * 0.0000001 + 100 * 0.0000005
     assert z["betrag"] == pytest.approx(schaetzung if betrag == "geschaetzt" else betrag)
     assert z["stand"] == stand
+    umsonst = betrag == 0
+    assert lesen(router, ki.stand).anfragen == (1 if umsonst else 2), "das Verbinden zählt mit"
+
+
+def test_gescheitertes_zaehlt_nicht_endet_aber(router, attrappen):
+    """Zehn vergebliche Versuche, dann ist eine Stunde Ruhe. Gelungenes „Prüfen“ hebt sie auf."""
+    attrappen.modell_antworten = [httpx.Response(503)] * 50
+    nachrichten = [{"role": "user", "content": "x"}]
+    for _ in range(15):
+        with pytest.raises(DienstFehler):
+            ki.anfrage(router.app.state, nachrichten, "lektion")
+    assert len(fragen(attrappen)) == ki.FEHLSCHLAEGE_MAX
+    s = lesen(router, ki.stand)
+    assert s.anfragen == 1 and "gescheitert" in s.voll
+    vorher = (datetime.now(TZ) - timedelta(minutes=61)).isoformat(timespec="seconds")
+    ausfuehren(router, "UPDATE ki_kosten SET zeit = ? WHERE gescheitert", vorher)
+    assert not lesen(router, ki.stand).voll
+    ausfuehren(router, "UPDATE ki_kosten SET zeit = ?", datetime.now(TZ).isoformat())
+    assert lesen(router, ki.stand).voll
+    attrappen.modell_antworten.clear()
+    assert modell_verbinden(router, OPENROUTER).status_code == 303
+    assert not lesen(router, ki.stand).voll
 
 
 def test_unbekannter_preis_heisst_auch_so(modell, attrappen):
