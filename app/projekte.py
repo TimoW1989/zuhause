@@ -852,7 +852,8 @@ def _zuordnung(
         return {"angebot_id": None, "zusatz": True}
     if zu and zu[:1] == "a":
         a = holen(con, Angebot, int(zu[1:])) if zu[1:].isascii() and zu[1:].isdecimal() else None
-        if a is None or a.projekt_id != pid or not a.angenommen:
+        bisher = r is not None and a is not None and r.angebot_id == a.id
+        if a is None or a.projekt_id != pid or not (a.angenommen or bisher):
             raise EingabeFehler("Gehört zu: Diesen Auftrag gibt es nicht mehr. Bitte neu wählen.")
         return {"angebot_id": a.id, "zusatz": False}
     if zu == "" and r and not r.geplant:
@@ -867,15 +868,18 @@ def _zuordnung(
     return {"angebot_id": _auftrag_von(con, pid, firma)}
 
 
-def gehoert_zu(con: sqlite3.Connection, pid: int, geplante: bool = True) -> list[tuple[str, str]]:
-    """Zur Auswahl für `zu`: offene geplante Zahlungen, dann die Aufträge."""
+def gehoert_zu(
+    con: sqlite3.Connection, pid: int, geplante: bool = True, bisher: int | None = None
+) -> list[tuple[str, str]]:
+    """Zur Auswahl für `zu`: offene geplante Zahlungen, dann die Aufträge. `bisher` bleibt
+    wählbar, auch wenn dieses Angebot den Zuschlag nicht mehr hat."""
     out = []
     if geplante:
         for r in alle(con, Rechnung, pid):
             if r.geplant and not r.ruht:
                 out.append((str(r.id), f"{r.was}, {r.firma}, {euro(r.betrag)} geplant"))
     for a in alle(con, Angebot, pid):
-        if a.angenommen:
+        if a.angenommen or a.id == bisher:
             zusatz = f", {a.wofuer}" if a.wofuer else ""
             out.append((f"a{a.id}", f"Auftrag {a.firma}{zusatz}"))
     return out

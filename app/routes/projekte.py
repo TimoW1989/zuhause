@@ -561,7 +561,9 @@ def _formular(
         x=x,
         werte=werte or {},
         fehler=fehler,
-        zu=pr.gehoert_zu(con, pid, geplante=x is None and not planen),
+        zu=pr.gehoert_zu(
+            con, pid, x is None and not planen, x.angebot_id if isinstance(x, Rechnung) else None
+        ),
         zu_leer="Bitte wählen" if x is None or geplant else "noch nicht zugeordnet",
         merkmale=merkmale,
         wertungen=list(pr.WERTUNGEN.items()),

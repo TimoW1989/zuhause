@@ -14,9 +14,9 @@
   {{ f.text("wofuer", "Wofür?", werte.wofuer or "", laenge=40, hilfe="Nur nötig, wenn mehrere Firmen beteiligt sind, zum Beispiel Fliesen. Verglichen wird, was hier gleich heißt.") }}
   {% if merkmale %}<fieldset class="formular punktliste"><legend>Was ist enthalten?</legend>
     {% for x in merkmale %}{% set k = x.id | string %}<div class="punkt" role="group" aria-label="{{ x.name }}"><p><strong>{{ x.name }}</strong></p>
-      <div class="paar">{{ f.auswahl("stand-" ~ k, "Enthalten?", wertungen, werte["stand-" ~ k] or "offen") }}{{ g.geld("aufschlag-" ~ k, "Aufschlag, wenn es fehlt", werte["aufschlag-" ~ k] or "", pflicht=false) }}</div>
+      <div class="paar">{{ f.auswahl("stand-" ~ k, "Enthalten?", wertungen, werte["stand-" ~ k] or "offen") }}{{ g.geld("aufschlag-" ~ k, "Aufschlag", werte["aufschlag-" ~ k] or "", pflicht=false) }}</div>
       {{ f.text("merknotiz-" ~ k, "Anmerkung", werte["merknotiz-" ~ k] or "", laenge=200) }}</div>{% endfor %}
-    <p class="leise klein">Der Aufschlag ist eure Schätzung. Er zählt im Vergleich mit, solange der Punkt nicht mit „ja“ beantwortet ist.</p></fieldset>{% endif %}
+    <p class="leise klein">Der Aufschlag ist eure Schätzung, was die fehlende Leistung kostet. Er zählt im Vergleich mit, solange der Punkt nicht mit „ja“ beantwortet ist.</p></fieldset>{% endif %}
   <details{% if werte.lohn or werte.beginn or werte.bedingungen %} open{% endif %}><summary>Lohn, Termin und Zahlung</summary><div class="formular">
     <div class="paar">{{ g.geld("lohn", "Davon Lohn", werte.lohn or "", pflicht=false) }}{{ f.text("beginn", "Frühester Termin", werte.beginn or "", art="date") }}</div>
     {{ f.text("bedingungen", "Zahlungsbedingungen", werte.bedingungen or "", laenge=300, hilfe="Wie im Angebot, zum Beispiel 30/40/30 oder 2 % Skonto in 10 Tagen. Daraus entsteht später der Vorschlag für den Zahlungsplan.") }}

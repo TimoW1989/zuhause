@@ -261,6 +261,20 @@ def test_zuschlag_zuruecknehmen_laesst_geplantes_ruhen(con):
     assert not pr.alle(con, Rechnung)
 
 
+def test_rechnung_bleibt_beim_angebot_ohne_zuschlag(an):
+    """Wechselt der Zuschlag, darf Speichern die alte Rechnung nicht vom neuen Auftrag abziehen."""
+    with an.app.state.db.schreiben() as con:
+        pid = _projekt(con)
+        _angebot(con, pid, "Alt AG", ja=True)
+        nr = _rechnung(con, pid, "100", "Alt AG")
+        _angebot(con, pid, "Neu AG", ja=True)
+        assert _kosten(con, pid).sicher == 1100_00
+    assert 'value="a1" selected' in an.get(f"/projekte/rechnungen/{nr}").text
+    with an.app.state.db.schreiben() as con:
+        _rechnung(con, pid, "100", "Alt AG", nr, zu="a1")
+        assert _kosten(con, pid).sicher == 1100_00
+
+
 # --- Zahlungsplan --------------------------------------------------------------------------------
 
 

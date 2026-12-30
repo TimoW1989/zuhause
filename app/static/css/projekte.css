@@ -8,7 +8,7 @@
 .laufend h3 { font-size: 1.1875rem; font-weight: 600; overflow-wrap: anywhere; }
 .laufend h3 a { display: inline-flex; align-items: center; min-height: 2.75rem; color: inherit; }
 .fortschritt { display: grid; gap: 0.4rem; }
-.fluss + .fortschritt { margin-top: 1rem; }
+.fluss + .fortschritt, .abstand-klein + .fortschritt { margin-top: 1rem; }
 .abstand-klein { margin-top: 0.75rem; }
 .ideen { margin: 0; padding: 0; list-style: none; }
 .ideen li + li { border-top: 1px solid var(--farbe-rahmen); }
@@ -102,11 +102,13 @@
 .beleg > .text { flex-basis: 12rem; }
 .tagebuch { align-items: start; }
 .eintrag h2 { font-size: 1.125rem; }
+input[type="file"] { padding: 0.6rem 0.875rem; }
 .fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 0.625rem; margin: 0.75rem 0 0; padding: 0; list-style: none; }
 .fotos li { display: grid; gap: 0.5rem; }
 .fotos a { display: block; border-radius: 10px; }
 .fotos img { display: block; width: 100%; aspect-ratio: 1; border-radius: 10px; background: var(--farbe-flaeche-2); object-fit: cover; }
-@media (max-width: 900px) { .rate { grid-template-columns: 6rem minmax(0, 1fr); } }
+@media (max-width: 900px) { .rate { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.anhaengen { flex: 1 0 100%; }
 
 /* Investitionsplan: am PC Reihenfolge und Jahre nebeneinander, sonst eines von beiden */
 .plan { display: grid; gap: 1.125rem; }

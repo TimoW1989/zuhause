@@ -14,6 +14,8 @@
   <div class="paar">{{ f.text("datum", "Rechnung vom", werte.datum or "", art="date", pflicht=true) }}{{ f.text("bezahlt", "Bezahlt am", werte.bezahlt or "", art="date") }}</div>
   <p class="leise klein">Noch nicht bezahlt? Das Feld einfach leer lassen.</p>
   {{ f.text("faellig", "Zahlen bis", werte.faellig or "", art="date", hilfe="Eine Woche vorher kommt eine Erinnerung.") }}
+  {{ g.geld("lohn", "Davon Lohn", werte.lohn or "", "Für die Steuer: Arbeit, Fahrt und Maschinen mit Mehrwertsteuer, ohne Material. Steht auf der Rechnung.", pflicht=false) }}
+  {{ g.haken("ueberweisung", "Per Überweisung", werte.ueberweisung == "1", "Bar bezahlter Lohn zählt nicht für die Steuer.") }}
   {% if zu or werte.skonto or werte.einbehalt %}<details{% if werte.skonto or werte.einbehalt or werte.schluss == "1" %} open{% endif %}><summary>Skonto, Einbehalt, Schlussrechnung</summary><div class="formular">
     {% for firma, text in bedingungen %}<p class="leise klein">Im Angebot von {{ firma }}: {{ text }}</p>{% endfor %}
     <div class="paar">{{ f.text("skonto", "Skonto in Prozent", werte.skonto or "", laenge=6) }}{{ f.text("skonto_bis", "Skonto bis", werte.skonto_bis or "", art="date") }}</div>
@@ -22,8 +24,6 @@
     {{ f.text("einbehalt_bezahlt", "Einbehalt ausgezahlt am", werte.einbehalt_bezahlt or "", art="date", hilfe="Nur, was vereinbart ist, zum Beispiel bis Mängel behoben sind.") }}
     {{ g.haken("schluss", "Das ist die Schlussrechnung", werte.schluss == "1", "Danach kommt zu diesem Auftrag nichts mehr, ein Rest zählt nicht weiter.") }}
   </div></details>{% endif %}
-  {{ g.geld("lohn", "Davon Lohn", werte.lohn or "", "Für die Steuer: Arbeit, Fahrt und Maschinen mit Mehrwertsteuer, ohne Material. Steht auf der Rechnung.", pflicht=false) }}
-  {{ g.haken("ueberweisung", "Per Überweisung", werte.ueberweisung == "1", "Bar bezahlter Lohn zählt nicht für die Steuer.") }}
   {{ f.text("link", "Link", werte.link or "", laenge=500, hilfe="Zum Beispiel zum Dokument") }}
   {{ g.notiz("notiz", "Notiz", werte.notiz or "") }}
   <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Speichern</button>{% if x and x.link %}<a class="knopf" href="{{ x.link }}" rel="noreferrer">Link öffnen</a>{% endif %}<a class="knopf" href="/projekte/{{ p.id }}">Abbrechen</a></div>

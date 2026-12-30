@@ -99,6 +99,23 @@ SEITEN = [
     "/projekte/1/rechnungen/neu?geplant=1",
     "/projekte/4",
     "/projekte/1/rechnungen/neu?dokument=1",
+    "/projekte/10",
+    "/projekte/10/bearbeiten",
+    "/projekte/10/fertig",
+    "/projekte/10/vergleich",
+    "/projekte/zuschlag/7",
+    "/projekte/angebote/4",
+    "/projekte/10/zahlungsplan?angebot=7",
+    "/projekte/rechnungen/6",
+    "/projekte/10/rechnungen/neu?dokument=3",
+    "/projekte/10/rechnungen/neu?geplant=1",
+    "/projekte/10/nachtraege/neu",
+    "/projekte/nachtraege/1",
+    "/projekte/abnahme/4",
+    "/projekte/10/unterlagen",
+    "/projekte/10/unterlagen?q=rechnung",
+    "/projekte/10/tagebuch",
+    "/projekte/eintraege/1",
     "/haushalt/geraete/neu?dokument=1",
     "/projekte/2",
     "/projekte/3",
@@ -614,6 +631,7 @@ def plan_fuellen(s):
     s.get_by_role("link", name="Zahlung planen").click()
     s.get_by_label("Wofür?").fill("Schlussrechnung")
     s.get_by_label("An wen?").fill("Badwerk Beispiel")
+    s.get_by_label("Gehört zu").select_option("a1")
     s.get_by_label("Betrag").fill("3.700")
     s.get_by_label("Wann?").fill(in_tagen(45))
     s.get_by_role("button", name="Speichern").click()
@@ -677,6 +695,7 @@ def projekte_fuellen(s):
         ("Baumarkt", "84,90", "", tag(0)),
     ):
         s.goto("/projekte/1/rechnungen/neu")
+        s.get_by_label("Gehört zu").select_option("a1" if firma != "Baumarkt" else "0")
         s.get_by_label("Firma oder Laden").fill(firma)
         s.get_by_label("Betrag").fill(preis)
         s.get_by_label("Davon Lohn").fill(lohn)
@@ -701,6 +720,118 @@ def projekte_fuellen(s):
     s.get_by_role("button", name=f"{name} erledigt").click()
     s.get_by_role("button", name=f"Rückgängig: {name}").click()
     expect(s.get_by_role("button", name=f"{name} erledigt")).to_be_visible()
+
+
+def grossprojekt(s):
+    """Ein Dach mit drei Angeboten: vergleichen, Zuschlag, Zahlungen, Nachtrag, Akten, Mangel."""
+    r = s.request.post("/projekte", form={"name": "Dach neu decken", "vorlage": ""})
+    assert r.ok
+    s.goto("/projekte/10")
+    pruefen(s, "handy", "light", "gross-anfang")
+    for schritt in ("Dachdecker aussuchen", "Gerüst steht", "Ziegel liefern", "Dach gedeckt"):
+        s.request.post("/projekte/10/schritte", form={"name": schritt})
+    s.request.post("/projekte/10/stand", form={"stand": "laeuft"})
+    skonto = "30/40/30, 2 % Skonto innerhalb von 10 Tagen"
+    for firma, preis, mehr in (
+        ("Dachdeckerei Hochoben", "21.400", {"lohn": "9.800", "bedingungen": skonto}),
+        ("Ziegel und Balken Beispiel GmbH", "19.900", {"gueltig": in_tagen(5)}),
+        ("Zimmerei Muster", "23.150", {"lohn": "11.000", "beginn": in_tagen(60)}),
+    ):
+        form = {"firma": firma, "betrag": preis, "wofuer": "Dach", **mehr}
+        assert s.request.post("/projekte/10/angebote/neu", form=form).ok
+    solar = {"firma": "Solar Beispiel", "betrag": "7.000", "wofuer": "Solar"}
+    assert s.request.post("/projekte/10/angebote/neu", form=solar).ok
+    s.goto("/projekte/10")
+    s.get_by_role("link", name="Vergleichen").click()
+    dach = s.get_by_role("region", name="Dach")
+    dach.get_by_label("Neuer Punkt").fill("Demontage und Entsorgung enthalten?")
+    dach.get_by_role("button", name="Hinzufügen").click()
+    dach.get_by_text("Eigene Punkte").click()
+    dach.get_by_label("Neuer Punkt").fill("Gerüst enthalten?")
+    dach.get_by_role("button", name="Hinzufügen").click()
+    s.get_by_role("link", name="Angebot von Dachdeckerei Hochoben ergänzen").click()
+    s.get_by_role("combobox", name="Enthalten?").first.select_option("ja")
+    s.get_by_role("combobox", name="Enthalten?").last.select_option("nein")
+    s.get_by_label("Aufschlag").last.fill("1.200")
+    s.get_by_label("Anmerkung").last.fill("Bauseits, steht auf Seite 2")
+    pruefen(s, "handy", "light", "gross-angebot-punkte")
+    s.get_by_role("button", name="Speichern").click()
+    s.goto("/projekte/10/vergleich")
+    pruefen(s, "handy", "light", "gross-vergleich-offen")
+    s.get_by_role("link", name="Dachdeckerei Hochoben den Zuschlag erteilen").click()
+    s.get_by_label("Warum dieses?").fill("Demontage dabei, früher Termin")
+    pruefen(s, "handy", "light", "gross-zuschlag")
+    s.get_by_role("button", name="Erteilen und Zahlungen planen").click()
+    expect(s.get_by_text("Vorschlag aus den Zahlungsbedingungen")).to_be_visible()
+    erste = s.get_by_role("group", name="1. Zahlung")
+    expect(erste.get_by_label("Prozent")).to_have_value("30")
+    erste.get_by_label("Termin").fill(in_tagen(3))
+    s.get_by_role("group", name="2. Zahlung").get_by_label("Oder nach Schritt").select_option(
+        "Ziegel liefern"
+    )
+    pruefen(s, "handy", "light", "gross-zahlungsplan")
+    s.get_by_role("button", name="Zahlungen anlegen").click()
+    s.get_by_role("link", name="Rechnung oder Beleg").click()
+    s.get_by_label("Gehört zu").select_option("5")
+    s.get_by_label("Betrag").fill("6.420")
+    s.get_by_label("Davon Lohn").fill("2.900")
+    s.get_by_text("Skonto, Einbehalt, Schlussrechnung").click()
+    s.get_by_label("Skonto in Prozent").fill("2")
+    s.get_by_label("Skonto bis").fill(in_tagen(6))
+    pruefen(s, "handy", "light", "gross-rechnung")
+    s.get_by_role("button", name="Speichern").click()
+    s.goto("/projekte/10")
+    pruefen(s, "handy", "light", "gross-skonto-moeglich")
+    s.get_by_role("button", name="mit Skonto bezahlt").click()
+    expect(s.get_by_text("Skonto ist abgezogen")).to_be_visible()
+    for was, grund, betrag in (
+        ("Morsche Sparren tauschen", "Zeigte sich erst beim Abdecken", "1.850"),
+        ("Dachfenster größer", "", "640"),
+    ):
+        s.goto("/projekte/10/nachtraege/neu")
+        s.get_by_label("Was kommt dazu?").fill(was)
+        s.get_by_label("Warum?").fill(grund)
+        s.get_by_label("Betrag").fill(betrag)
+        s.get_by_role("button", name="Speichern").click()
+    s.get_by_role("button", name="Morsche Sparren tauschen freigeben").click()
+    s.request.post("/projekte/10/bearbeiten", form={
+        "name": "Dach neu decken", "stand": "laeuft", "budget": "25.000",
+        "foerderung": "3.000", "foerderung_am": in_tagen(120),
+    })  # fmt: skip
+    # Unterlagen aus Paperless: suchen, anhängen, hochladen
+    s.goto("/projekte/10/unterlagen")
+    pruefen(s, "handy", "light", "gross-unterlagen-leer")
+    s.get_by_role("searchbox", name="Suchen").fill("rechnung")
+    s.get_by_role("button", name="Suchen").click()
+    s.get_by_label("Art: Rechnung Treppenhaus streichen").select_option("Rechnung")
+    s.get_by_role("button", name="Rechnung Treppenhaus streichen anhängen").click()
+    expect(s.get_by_role("status")).to_contain_text("gehört jetzt zu „Dach neu decken“")
+    pdf = {"name": "statik.pdf", "mimeType": "application/pdf", "buffer": PDF}
+    s.get_by_label("Foto oder PDF").set_input_files(pdf)
+    s.get_by_label("Was ist es?").select_option("Plan")
+    s.get_by_role("button", name="An Paperless schicken").click()
+    expect(s.get_by_role("status")).to_contain_text("An Paperless geschickt")
+    # Tagebuch mit Foto, dann ein Mangel
+    foto = io.BytesIO()
+    Image.linear_gradient("L").resize((1200, 900)).convert("RGB").save(foto, "JPEG")
+    bild = {"name": "dach.jpg", "mimeType": "image/jpeg", "buffer": foto.getvalue()}
+    s.goto("/projekte/10/tagebuch")
+    pruefen(s, "handy", "light", "gross-tagebuch-leer")
+    s.get_by_label("Was war?").fill("Gerüst steht, alte Ziegel sind ab.\nLattung sieht gut aus.")
+    s.get_by_label("Fotos").set_input_files([bild, bild])
+    s.get_by_role("button", name="Eintragen").click()
+    expect(s.get_by_role("status")).to_contain_text("Eintrag gespeichert")
+    s.get_by_label("Was war?").fill("Regenrinne tropft an der Ecke")
+    s.get_by_label("Das ist ein Mangel").check()
+    s.get_by_label("Beheben bis").fill(in_tagen(4))
+    s.get_by_role("button", name="Eintragen").click()
+    expect(s.get_by_role("heading", name="Offene Mängel")).to_be_visible()
+    s.goto("/projekte/abnahme/4")
+    s.get_by_label("Abnahme am").fill(in_tagen(5))
+    s.get_by_label("Gewährleistung ab der Abnahme").select_option("5")
+    s.get_by_role("button", name="Speichern").click()
+    s.get_by_role("button", name="Dachdecker aussuchen erledigt").click()
+    expect(s.get_by_text("1 von 4 erledigt")).to_be_visible()
 
 
 def dokumente(s):
@@ -836,6 +967,7 @@ def zustand(browser, server):
     projekte_fuellen(s)
     plan_fuellen(s)
     dokumente(s)
+    grossprojekt(s)
     stand = kontext.storage_state()
     kontext.close()
     return stand

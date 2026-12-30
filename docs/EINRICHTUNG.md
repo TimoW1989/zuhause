@@ -14,7 +14,7 @@ Vor dem ersten Start steht nur `SECRET_KEY` fest, alles andere fragt der Assiste
 |---|---|
 | Home Assistant | langlebiger Zugriffstoken, am besten von einem eigenen Benutzer ohne Verwalterrechte |
 | Immich | API-Schlüssel mit den Rechten `memory.read`, `asset.read` und `asset.view` |
-| Paperless (nur für Dokumente) | API-Token aus „Mein Profil“, ab Version 2.16. Das Konto braucht Rechte zum Ansehen und Hinzufügen von Dokumenten und zum Ansehen von Korrespondenten und Aufgaben. Öffnen eure Geräte Paperless unter einer anderen Adresse als der Server, trägst du diese als „Adresse für Links“ ein |
+| Paperless (nur für Dokumente) | API-Token aus „Mein Profil“, ab Version 2.16. Das Konto braucht Rechte zum Ansehen und Hinzufügen von Dokumenten und zum Ansehen von Korrespondenten und Aufgaben. Nur wer bei einem Projekt das Schlagwort einschaltet, braucht auch Rechte zum Ansehen und Hinzufügen von Schlagwörtern und zum Ändern von Dokumenten. Öffnen eure Geräte Paperless unter einer anderen Adresse als der Server, trägst du diese als „Adresse für Links“ ein |
 | Sprachmodell (für Lernen und Rezepte, freiwillig) | API-Schlüssel von OpenRouter, am besten mit Ausgabenlimit; passende Modelle sind schon ausgewählt. Über „Anderer Anbieter“ geht auch jede andere OpenAI-kompatible Schnittstelle, zum Beispiel Ollama. Im Netz suchen kann nur OpenRouter. Ein eigener Dienst ohne Anmeldung nimmt irgendein Wort als Schlüssel |
 
 Die Schlüssel liegen verschlüsselt in der Datenbank und werden nach dem Speichern nicht wieder angezeigt.

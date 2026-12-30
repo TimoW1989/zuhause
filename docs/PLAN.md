@@ -27,7 +27,7 @@ Eine Startseite für den Haushalt, nutzbar auf Handy, iPad und PC, auch als Star
 4. **Lernen (gebaut):** Stufenplan je Thema mit geprüften Quellen, Lektionen, Projekten und Prüfungen, Karteikarten nach dem Vorbild von Anki, allein oder zu zweit, auf Wunsch Recherche und Texte vom Sprachmodell
 5. **Dokumente (gebaut):** neue Post aus Paperless einordnen, Regeln, Fristen und Beträge bestätigen, Unterlagen je Bereich, Steuermappe
 6. **Finanzen (gebaut):** was im Monat frei bleibt, Vorschau mit Rücklage, Budget, Verträge und Fristen, Sparziele, Kredit, Vermögen, Vorschläge aus dem Kontoauszug
-7. **Hausprojekte (gebaut):** Ideen, Schritte mit Vorlagen, Angebote, Kosten, Lohnanteil für die Steuer, Gewährleistung, Investitionsplan über sechs Jahre
+7. **Hausprojekte (gebaut):** Ideen, Schritte mit Vorlagen, Angebote, Kosten, Lohnanteil für die Steuer, Gewährleistung, Investitionsplan über sechs Jahre. Für Großes dazu Angebotsvergleich, Zahlungsplan, Nachträge, Unterlagen aus Paperless und ein Tagebuch
 8. **Suche (gebaut)** über alle Bereiche, dazu eine gemeinsame Liste „Steht an“ auf der Startseite
 9. **Essen (gebaut):** ein Gericht je Tag, Rezepte per Link, Text, Foto oder von Hand, in Kategorien und als PDF, Kochansicht mit Wecker, Einkauf auf die Liste in Home Assistant. Bewusst ohne Kalorien, Sterne und Vorratsverwaltung
 
@@ -77,17 +77,30 @@ Was noch nicht eingerichtet ist (Kalender, Sensoren, Standort, Paperless, Immich
 
 Die Suche nimmt die Artikel der Einkaufslisten aus Home Assistant dazu: aus dem kurzen Speicher, sonst mit zwei Sekunden Geduld. Antwortet Home Assistant nicht, sucht der Rest ohne sie.
 
+## Große Projekte
+
+Vergleich, Zahlungsplan, Nachträge, Unterlagen und Tagebuch erscheinen auf der Projektseite erst, wenn es dafür etwas gibt. Ein Regal bleibt eine Schrittliste.
+
+- **Eine Stelle rechnet:** `kosten` in `app/projekte.py` zählt das Geld eines Projekts zusammen, Investitionsplan und Finanzen lesen das Ergebnis. `tests/test_grossprojekt.py` spielt eine Heizung vom ersten Angebot bis zum Abschluss durch und vergleicht nach jedem Schritt Projekt, Plan, Finanzen und Steuer.
+- **Auftrag:** angenommenes Angebot plus freigegebene Nachträge. Angefragte Nachträge und geschätzte Aufschläge für fehlende Leistungen zählen nur im teuren Fall. Die Schlussrechnung schließt den Auftrag, ein Rest zählt dann nicht mehr.
+- **Nichts doppelt:** Eine Rechnung ersetzt ihre geplante Zahlung. Was keinem Auftrag zugeordnet ist, wird gegen den offenen Rest gerechnet, bis es jemand zuordnet oder als zusätzlich markiert.
+- **Rücknahme:** Ohne Zuschlag ruhen die geplanten Zahlungen des Angebots und gelten wieder, sobald es ihn erneut bekommt.
+- **Skonto und Einbehalt:** `betrag` ist immer das, was fließt. Der Einbehalt ist ein eigener Eintrag mit eigenem Termin, sein Lohn zählt im Jahr der Auszahlung.
+- **Unterlagen:** Verweise auf Paperless, die Dateien bleiben dort. Das Schlagwort je Projekt ist aus, bis es jemand einschaltet; entfernt wird nur eines, das „Zuhause“ selbst gesetzt hat. Beträge aus dem Text sind Vorschläge.
+- **Tagebuch:** Fotos liegen verkleinert und ohne Aufnahmeort in der Datenbank und damit in der Sicherung, höchstens 6 je Eintrag und 120 je Projekt.
+- **Fristen** für Abnahme und Gewährleistung trägt ein Mensch ein, übliche Jahre sind nur ein Vorschlag.
+
 ## Investitionsplan
 
 Jeder Betrag hat genau eine Heimat: Das Projekt besitzt Kosten, Förderung und Zahlungstermine, die Finanzen lesen sie nur. Gerechnet wird in `app/investition_rechnen.py` (rein, ohne Datenbank), verbunden in `app/investition.py`.
 
 - **Heute frei** = Konten mit „zählt für Vorhaben“ − Notgroschen − Vorhandenes der übrigen Sparziele. Was seit dem letzten Kontostand bezahlt wurde oder angekommen ist, wird abgeglichen, bis ein neuer Stand eingetragen ist.
 - **Sechs Jahre** ab heute. Dazu kommt die Rücklage der vollen Monate (der laufende bringt nichts mehr), Förderung erst im Jahr der Auszahlung. Ein Minus geht ins nächste Jahr mit.
-- **Kosten:** bezahlte und geplante Zahlungen stecken in der Schätzung und zählen nicht dazu. Sind alle Gewerke vergeben, gelten die Angebote. Fertige und verworfene Vorhaben zählen nur noch mit offenen Rechnungen.
+- **Kosten:** bezahlte und geplante Zahlungen stecken in der Schätzung und zählen nicht dazu. Sind alle Gewerke vergeben, gelten die Aufträge. Fertige und verworfene Vorhaben zählen nur noch mit offenen Rechnungen.
 - **Finanzierung:** Der Kreditbetrag kommt im Jahr des Vorhabens, die Rate senkt die Rücklage ab dem Folgejahr. Ein eingetragener Kredit zum Vorhaben ersetzt sie.
 - Die Reihenfolge bestimmen die Menschen, es gibt keine Punktzahl. Kosten sind ohne zweites Schloss sichtbar, alles aus den Finanzen erst danach.
 
-Später: Angebotsvergleich, Dokumente am Vorhaben, Nachträge, Tagebuch, Folgekosten und Ersparnisse, unregelmäßige Einnahmen, Kredit direkt aus der Finanzierung anlegen.
+Später: Folgekosten und Ersparnisse, unregelmäßige Einnahmen, Kredit direkt aus der Finanzierung anlegen.
 
 ## Zwischen den Bereichen
 
