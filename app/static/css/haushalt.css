@@ -88,9 +88,10 @@ fieldset legend { margin-bottom: 0.35rem; }
 
 /* Auswahl als Reihe von Tippflächen: Wochentage und Symbole */
 .tagewahl > div, .symbolwahl > div { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.35rem; }
+.tagewahl > div { display: grid; grid-template-columns: repeat(7, minmax(0, 2.75rem)); gap: 0.125rem; }
 .tagewahl label, .symbolwahl label { position: relative; cursor: pointer; }
 .tagewahl input, .symbolwahl input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.tagewahl label > span { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--farbe-eingabe-rahmen); border-radius: 50%; font-weight: 600; }
+.tagewahl label > span { display: grid; place-items: center; width: 100%; height: 2.75rem; border: 1px solid var(--farbe-eingabe-rahmen); border-radius: 50%; font-weight: 600; }
 .symbolwahl .zeichen { width: 2.75rem; height: 2.75rem; border: 2px solid transparent; }
 .tagewahl input:checked + span { border-color: var(--farbe-akzent); background: var(--farbe-akzent); color: var(--farbe-flaeche); }
 .symbolwahl input:checked + .zeichen { border-color: var(--farbe-akzent); }

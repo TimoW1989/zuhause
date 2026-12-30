@@ -8,7 +8,7 @@
   <li><a class="bereich-kachel" href="/haushalt/bereiche/{{ s.b.id }}"><span class="zeichen zeichen-{{ s.b.symbol }}">{{ symbol(s.b.symbol) }}</span>
     <span class="text"><strong>{{ s.b.name }}</strong>
       <span class="leise klein">{% if s.ruht %}Pause{% if s.b.pause_bis %} bis {{ datum(s.b.pause_bis) }}{% endif %}{% elif not s.anzahl %}noch leer{% elif s.liegt or s.dran %}{% if s.liegt %}<span class="ueberfaellig">{{ s.liegt }} überfällig</span>{% endif %}{% if s.liegt and s.dran %}, {% endif %}{% if s.dran %}{{ s.dran }} heute{% endif %}{% elif s.naechste %}{{ s.naechste.name }} {{ wann(s.naechste.faellig) }}{% else %}{{ s.anzahl }} ohne Termin{% endif %}</span>
-      {% if not s.ruht %}{{ f.balken(s.frische, zustand) }}{% endif %}</span></a></li>{% endfor %}</ul>
+      {% if not s.ruht %}{{ f.balken(s.frische, s.zustand) }}{% endif %}</span></a></li>{% endfor %}</ul>
 {% else %}<section class="karte"><p>Ein Bereich ist ein Raum oder ein Thema: Küche, Garten, Auto, Haustier, Papierkram. Legt einen an und tragt ein, was dort anfällt.</p></section>{% endif %}
 {% if einsortierbar %}<form class="karte" method="post" action="/haushalt/einsortieren"><p>{{ "Eine Aufgabe passt" if einsortierbar == 1 else einsortierbar ~ " Aufgaben passen" }} in übliche Bereiche wie Küche oder Auto.</p><div class="knopfleiste abstand"><button class="knopf" type="submit">Passend einsortieren</button></div></form>{% endif %}
 <form class="karte" method="post" action="/haushalt/bereiche" aria-labelledby="t-neu"><h2 id="t-neu">Bereich anlegen</h2>

@@ -1503,3 +1503,18 @@ def test_wort_des_bereichs_folgt_dem_dringendsten(con):
     assert haushalt.Stand(b, 3, 0, 1, None, 60, False).zustand[1] == "jetzt dran"
     assert haushalt.Stand(b, 3, 0, 0, None, 60, False).zustand[1] == "in Ordnung"
     assert haushalt.Stand(b, 1, 0, 1, None, None, False).zustand[1] == ""
+
+
+def test_uebersicht_zeigt_das_wort_des_dringendsten(an):
+    r = an.post("/haushalt/bereiche", data={"name": "Garten"})
+    ziel = r.headers["location"].split("?")[0].split("#")[0]
+    bid = ziel.rsplit("/", 1)[1]
+    for name, tage in (("Beete", 0), ("Hecke", 300), ("Zaun", 360)):
+        faellig = (heute() + timedelta(days=tage)).isoformat()
+        an.post(
+            "/haushalt/neu",
+            data={"name": name, "bereich": bid, "faellig": faellig, "anzahl": "1"}
+            | {"einheit": "jahre", "zaehlt": "termin"},
+        )
+    seite = an.get("/haushalt?ansicht=bereiche").text
+    assert "1 heute" in seite and "jetzt dran" in seite and "in Ordnung" not in seite

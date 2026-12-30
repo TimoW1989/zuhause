@@ -43,7 +43,7 @@
   <p class="satz">{% if a.faellig %}{{ wann(a.faellig)[0] | upper }}{{ wann(a.faellig)[1:] }}{% elif a.offen %}Ohne Termin{% else %}Erledigt{% endif %}</p>
   {% set takt = "Einmalig" if a.ohne_termin else a.rhythmus[0] | upper ~ a.rhythmus[1:] %}
   <p class="leise">{{ takt }}{% if a.wer %}, {{ "als Nächstes " if a.zustaendig == "wechsel" }}{{ a.wer }}{% endif %}{% if a.bereich %}, im Bereich <a href="/haushalt/bereiche/{{ a.bereich_id }}">{{ a.bereich }}</a>{% endif %}{% if a.geraet %}, gehört zu <a href="/haushalt/geraete/{{ a.geraet_id }}">{{ a.geraet }}</a>{% endif %}</p>
-  {{ f.balken(a.frische(heute), zustand) }}
+  {{ f.balken(a.frische(heute), zustand(a.frische(heute))) }}
   {% if a.faellig and a.ruht(heute, pause) %}<p class="leise abstand">Pause: Solange steht das nicht unter „Steht an“.</p>{% endif %}
   {% if a.notiz %}<p class="notiz abstand">{{ a.notiz }}</p>{% endif %}
   {% if a.liste and a.offen %}<form id="checkliste" class="abstand" method="post" action="{{ ziel }}/punkt" aria-label="Checkliste"><ul class="artikelliste">{% for i, t, ja in a.liste %}<li><button class="artikel{{ ' fertig' if ja }}" type="submit" name="nr" value="{{ i }}" aria-pressed="{{ 'true' if ja else 'false' }}"><span class="abhaken">{{ symbol("haken") }}</span><span>{{ t }}</span></button></li>{% endfor %}</ul></form>{% endif %}
