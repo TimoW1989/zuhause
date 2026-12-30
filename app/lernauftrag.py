@@ -72,7 +72,7 @@ def zaehlen(con: sqlite3.Connection) -> None:
     )
 
 
-def _anfrage(state, nachrichten: list[dict]) -> str:
+def anfrage(state, nachrichten: list[dict]) -> str:
     with state.db.schreiben() as con:
         z = zugang(con, state.settings.secret_key)
         if z is None:
@@ -87,7 +87,7 @@ def _anfrage(state, nachrichten: list[dict]) -> str:
 # --- Fragen und Antworten ----------------------------------------------------------------------
 
 
-def _json(text: str) -> dict:
+def antwort_json(text: str) -> dict:
     text = text.strip()
     if text.startswith("```"):  # viele Modelle packen JSON trotzdem in einen Codeblock
         text = text.removeprefix("```").removeprefix("json").removesuffix("```")
@@ -130,12 +130,12 @@ def plan_lesen(text: str) -> list[tuple[str, list[str]]]:
             _text(_feld(e, "name"), 2, lernen.TITEL_MAX),
             [_text(t, 3, lernen.TITEL_MAX) for t in _liste(_feld(e, "lektionen"), 1, 8)],
         )
-        for e in _liste(_feld(_json(text), "etappen"), 1, 5)
+        for e in _liste(_feld(antwort_json(text), "etappen"), 1, 5)
     ]
 
 
 def lektion_lesen(text: str) -> tuple[str, list[tuple[str, str]]]:
-    daten = _json(text)
+    daten = antwort_json(text)
     return (
         _text(_feld(daten, "inhalt"), 200, lernen.INHALT_MAX, zeilen=True),
         [
@@ -184,7 +184,7 @@ def _zweimal(state, nachrichten: list[dict], lesen):
     """Ist die Antwort unbrauchbar, ein zweiter Versuch, dann ist Schluss."""
     for _ in range(2):
         try:
-            return lesen(_anfrage(state, nachrichten))
+            return lesen(anfrage(state, nachrichten))
         except Unbrauchbar:
             continue
     raise DienstFehler(KEINE_BRAUCHBARE)

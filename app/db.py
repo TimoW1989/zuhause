@@ -311,6 +311,55 @@ MIGRATIONEN = (
         zuletzt TEXT NOT NULL DEFAULT ''
     );
     """,
+    # Essen
+    """
+    CREATE TABLE essen_rezept (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        portionen INTEGER NOT NULL,
+        minuten INTEGER,
+        vegetarisch INTEGER NOT NULL CHECK (vegetarisch IN (0, 1)),
+        zutaten TEXT NOT NULL,  -- eine je Zeile, wie geschrieben
+        anleitung TEXT NOT NULL,  -- ein Schritt je Zeile
+        link TEXT NOT NULL
+    );
+    CREATE TABLE essen_bild (
+        rezept_id INTEGER PRIMARY KEY REFERENCES essen_rezept (id) ON DELETE CASCADE,
+        marke TEXT NOT NULL,  -- ändert sich mit dem Bild
+        art TEXT NOT NULL,
+        inhalt BLOB NOT NULL
+    );
+    CREATE TABLE essen_plan (
+        tag TEXT PRIMARY KEY,
+        rezept_id INTEGER REFERENCES essen_rezept (id) ON DELETE CASCADE,
+        portionen INTEGER NOT NULL,
+        text TEXT NOT NULL,  -- ohne Rezept, zum Beispiel „Wir kochen nicht“
+        CHECK (rezept_id IS NOT NULL OR text != '')
+    );
+    CREATE INDEX essen_plan_rezept ON essen_plan (rezept_id);
+    CREATE TABLE essen_einkauf (
+        woche TEXT NOT NULL,  -- Montag
+        zutat TEXT NOT NULL,
+        an INTEGER CHECK (an IN (0, 1)),  -- leer: Vorräte sind abgewählt, alles andere nicht
+        gedeckt REAL NOT NULL DEFAULT 0,  -- so viel vom Bedarf der Woche ist verschickt
+        versuch TEXT NOT NULL DEFAULT '',  -- hinausgegangen, Antwort noch offen
+        PRIMARY KEY (woche, zutat)
+    );
+    CREATE TABLE essen_import (  -- geholt, noch nicht geprüft
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        art TEXT NOT NULL CHECK (art IN ('seite', 'text', 'foto')),
+        link TEXT NOT NULL,
+        text TEXT NOT NULL,  -- Original zum Vergleichen, bei Fotos leer
+        beginn REAL NOT NULL,
+        kennung TEXT NOT NULL DEFAULT '',  -- gesetzt, solange das Sprachmodell liest
+        fehler TEXT NOT NULL DEFAULT '',
+        modell INTEGER NOT NULL DEFAULT 0 CHECK (modell IN (0, 1)),
+        rezept TEXT NOT NULL DEFAULT '',  -- JSON
+        bild_link TEXT NOT NULL DEFAULT '',
+        bild_art TEXT NOT NULL DEFAULT '',
+        bild BLOB
+    );
+    """,
 )
 
 TAEGLICH, VOR_MIGRATION = 7, 3  # so viele Sicherungen bleiben

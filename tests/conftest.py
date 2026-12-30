@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from app import personen
 from app.config import Settings
+from app.dienste import fremdseite
 from app.main import create_app
 from tests.attrappen import HA, IMMICH, TOKEN, Attrappen
 
@@ -15,6 +16,14 @@ sys.path.append(str(Path(__file__).parent))  # für den Baustein „beispiel“
 
 SCHLUESSEL = "nur-fuer-tests-" + "x" * 32
 PASSWORT = "drei zufällige wörter"
+
+
+@pytest.fixture(autouse=True)
+def namen(monkeypatch) -> dict[str, list[str]]:
+    """Kein Test fragt das echte Namensverzeichnis. Unbekanntes hat eine öffentliche Adresse."""
+    bekannt: dict[str, list[str]] = {}
+    monkeypatch.setattr(fremdseite, "aufloesen", lambda n: bekannt.get(n, ["93.184.215.14"]))
+    return bekannt
 
 
 @pytest.fixture

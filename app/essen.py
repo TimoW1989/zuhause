@@ -1,0 +1,428 @@
+"""Essen: Rezepte, Wochenplan mit einem Gericht je Tag und der Einkauf daraus."""
+
+from __future__ import annotations
+
+import re
+import sqlite3
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date, timedelta
+
+from app import suche
+from app import zutaten as zt
+from app.dienste.abruf import DienstFehler
+from app.einstellungen import EingabeFehler, adresse_pruefen
+from app.rezeptseite import (
+    MINUTEN_MAX,
+    NAME_MAX,
+    PORTIONEN_MAX,
+    SCHRITT_MAX,
+    SCHRITTE_MAX,
+    ZEILE_MAX,
+    ZUTATEN_MAX,
+    zeilen,
+)
+from app.zutaten import Zutat
+
+NORMAL = 2  # so viele Portionen, wenn niemand etwas anderes sagt
+KURZ_MINUTEN = 30
+LANGE_TAGE = 60
+TEXT_MAX = 80
+KEIN_KOCHEN = "Wir kochen nicht"
+TAGE = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+
+
+@dataclass(frozen=True)
+class Rezept:
+    id: int
+    name: str
+    portionen: int
+    minuten: int | None
+    vegetarisch: bool
+    zutaten: str
+    anleitung: str
+    link: str
+    bild: str = ""  # Marke des Bildes
+    zuletzt: date | None = None
+
+    @property
+    def schritte(self) -> list[str]:
+        return self.anleitung.splitlines()
+
+    def fuer(self, portionen: int) -> list[Zutat]:
+        return [z.mal(portionen / self.portionen) for z in zt.liste(self.zutaten)]
+
+
+@dataclass(frozen=True)
+class Gericht:
+    tag: date
+    portionen: int
+    text: str = ""
+    rezept: Rezept | None = None
+
+    @property
+    def name(self) -> str:
+        return self.rezept.name if self.rezept else self.text
+
+
+# --- Rezepte -----------------------------------------------------------------------------------
+
+_LESEN = """
+    SELECT r.*, COALESCE(b.marke, '') AS bild,
+        (SELECT MAX(tag) FROM essen_plan p WHERE p.rezept_id = r.id AND p.tag <= ?) AS zuletzt
+    FROM essen_rezept r LEFT JOIN essen_bild b ON b.rezept_id = r.id
+"""
+
+
+def _rezept(z: sqlite3.Row) -> Rezept:
+    zuletzt = date.fromisoformat(z["zuletzt"]) if z["zuletzt"] else None
+    return Rezept(**{**z, "vegetarisch": bool(z["vegetarisch"]), "zuletzt": zuletzt})
+
+
+def rezepte(con: sqlite3.Connection, heute: date) -> list[Rezept]:
+    alle = [_rezept(z) for z in con.execute(_LESEN, (heute.isoformat(),))]
+    return sorted(alle, key=lambda r: (r.name.casefold(), r.id))
+
+
+def rezept(con: sqlite3.Connection, rid: int, heute: date) -> Rezept | None:
+    z = con.execute(f"{_LESEN} WHERE r.id = ?", (heute.isoformat(), rid)).fetchone()
+    return _rezept(z) if z else None
+
+
+def zuletzt_text(tag: date | None, heute: date) -> str:
+    if tag is None:
+        return "noch nie"
+    tage = (heute - tag).days
+    if tage < 2:
+        return "gestern" if tage == 1 else "heute"
+    if tage < 7:
+        return f"vor {tage} Tagen"
+    if tage < 14:
+        return "letzte Woche"
+    return f"vor {tage // 7} Wochen" if tage < LANGE_TAGE else f"vor {tage // 30} Monaten"
+
+
+def lange_nicht(r: Rezept, heute: date) -> bool:
+    return r.zuletzt is None or (heute - r.zuletzt).days >= LANGE_TAGE
+
+
+def filtern(alle: list[Rezept], heute: date, wahl: str, text: str) -> list[Rezept]:
+    worte = text.casefold().split()
+    return [
+        r
+        for r in alle
+        if (wahl != "kurz" or (r.minuten and r.minuten <= KURZ_MINUTEN))
+        and (wahl != "lange" or lange_nicht(r, heute))
+        and (wahl != "vegetarisch" or r.vegetarisch)
+        and all(w in f"{r.name}\n{r.zutaten}".casefold() for w in worte)
+    ]
+
+
+def zahl(roh: str, name: str, hoechstens: int) -> int:
+    roh = roh.strip()
+    if not (roh.isascii() and roh.isdigit() and len(roh) < 6 and 1 <= int(roh) <= hoechstens):
+        raise EingabeFehler(f"{name}: Bitte eine ganze Zahl von 1 bis {hoechstens} eingeben.")
+    return int(roh)
+
+
+def _mehrzeilig(roh: str, name: str, laenge: int, anzahl: int) -> str:
+    text = zeilen(roh)
+    alle = text.splitlines()
+    if len(alle) > anzahl:
+        raise EingabeFehler(f"{name}: höchstens {anzahl} Zeilen.")
+    if any(len(z) > laenge for z in alle):
+        raise EingabeFehler(f"{name}: Eine Zeile darf höchstens {laenge} Zeichen haben.")
+    return text
+
+
+def pruefen(w: dict[str, str]) -> dict:
+    """Felder eines Rezepts aus einem Formular."""
+    name = " ".join(zeilen(w.get("name", "")).split())
+    if not 0 < len(name) <= NAME_MAX:
+        raise EingabeFehler(f"Bitte einen Namen mit höchstens {NAME_MAX} Zeichen eingeben.")
+    zutaten = _mehrzeilig(w.get("zutaten", ""), "Zutaten", ZEILE_MAX, ZUTATEN_MAX)
+    if not any(not z.titel for z in zt.liste(zutaten)):
+        raise EingabeFehler("Bitte mindestens eine Zutat eingeben, je Zeile eine.")
+    link = w.get("link", "").strip()
+    return {
+        "name": name,
+        "portionen": zahl(w.get("portionen", ""), "Portionen", PORTIONEN_MAX),
+        "minuten": zahl(m, "Dauer in Minuten", MINUTEN_MAX)
+        if (m := w.get("minuten", ""))
+        else None,
+        "vegetarisch": int(w.get("vegetarisch") == "1"),
+        "zutaten": zutaten,
+        "anleitung": _mehrzeilig(w.get("anleitung", ""), "Zubereitung", SCHRITT_MAX, SCHRITTE_MAX),
+        "link": adresse_pruefen(link) if link else "",
+    }
+
+
+def speichern(con: sqlite3.Connection, rid: int | None, werte: dict) -> int:
+    if rid is None:
+        cur = con.execute(
+            "INSERT INTO essen_rezept"
+            " (name, portionen, minuten, vegetarisch, zutaten, anleitung, link)"
+            " VALUES (:name, :portionen, :minuten, :vegetarisch, :zutaten, :anleitung, :link)",
+            werte,
+        )
+        return cur.lastrowid
+    con.execute(
+        "UPDATE essen_rezept SET name = :name, portionen = :portionen, minuten = :minuten,"
+        " vegetarisch = :vegetarisch, zutaten = :zutaten, anleitung = :anleitung, link = :link"
+        " WHERE id = :id",
+        {**werte, "id": rid},
+    )
+    return rid
+
+
+def loeschen(con: sqlite3.Connection, rid: int) -> None:
+    con.execute("DELETE FROM essen_rezept WHERE id = ?", (rid,))
+
+
+def bild_setzen(con: sqlite3.Connection, rid: int, marke: str, art: str, inhalt: bytes) -> None:
+    con.execute("INSERT OR REPLACE INTO essen_bild VALUES (?, ?, ?, ?)", (rid, marke, art, inhalt))
+
+
+def bild_entfernen(con: sqlite3.Connection, rid: int) -> None:
+    con.execute("DELETE FROM essen_bild WHERE rezept_id = ?", (rid,))
+
+
+def bild(con: sqlite3.Connection, rid: int) -> sqlite3.Row | None:
+    return con.execute("SELECT * FROM essen_bild WHERE rezept_id = ?", (rid,)).fetchone()
+
+
+# --- Kochen ------------------------------------------------------------------------------------
+
+
+def _worte(text: str) -> set[str]:
+    return {zt.stamm(w) for w in re.findall(r"[^\W\d_]+", text)}
+
+
+def gebraucht(schritt: str, zutaten: list[Zutat]) -> list[Zutat]:
+    """Die Zutaten, die in diesem Schritt vorkommen, auch „Lachs“ für „Lachsfilet“."""
+    im_schritt = _worte(schritt)
+
+    def dabei(z: Zutat) -> bool:
+        for teil in re.split(r" (?:und|oder) ", zt.artikel(z.name)):
+            worte = re.findall(r"[^\W\d_]+", teil)
+            if not worte:
+                continue
+            k = zt.stamm(worte[-1])
+            if k in im_schritt:
+                return True
+            if len(k) > 3 and any(
+                len(w) > 3 and (k.startswith(w) or k.endswith(w) or w.startswith(k))
+                for w in im_schritt
+            ):
+                return True
+        return False
+
+    return [z for z in zutaten if not z.titel and dabei(z)]
+
+
+# --- Wochenplan --------------------------------------------------------------------------------
+
+
+def montag(tag: date) -> date:
+    return tag - timedelta(days=tag.weekday())
+
+
+def plan(con: sqlite3.Connection, von: date, bis: date, heute: date) -> dict[date, Gericht]:
+    zeilen_ = con.execute(
+        "SELECT * FROM essen_plan WHERE tag BETWEEN ? AND ? ORDER BY tag",
+        (von.isoformat(), bis.isoformat()),
+    ).fetchall()
+    alle = {r.id: r for r in rezepte(con, heute)} if zeilen_ else {}
+    out = {}
+    for z in zeilen_:
+        tag = date.fromisoformat(z["tag"])
+        out[tag] = Gericht(tag, z["portionen"], z["text"], alle.get(z["rezept_id"]))
+    return out
+
+
+def gericht(con: sqlite3.Connection, tag: date, heute: date) -> Gericht | None:
+    return plan(con, tag, tag, heute).get(tag)
+
+
+def planen(
+    con: sqlite3.Connection,
+    tag: date,
+    rezept_id: int | None = None,
+    portionen: int = NORMAL,
+    text: str = "",
+) -> None:
+    text = "" if rezept_id else " ".join(zeilen(text).split())
+    if len(text) > TEXT_MAX:
+        raise EingabeFehler(f"Bitte höchstens {TEXT_MAX} Zeichen.")
+    if not (rezept_id or text):
+        raise EingabeFehler("Bitte ein Gericht auswählen oder etwas eintragen.")
+    con.execute(
+        "INSERT OR REPLACE INTO essen_plan (tag, rezept_id, portionen, text) VALUES (?, ?, ?, ?)",
+        (tag.isoformat(), rezept_id, portionen, text),
+    )
+
+
+def leeren(con: sqlite3.Connection, tag: date) -> None:
+    con.execute("DELETE FROM essen_plan WHERE tag = ?", (tag.isoformat(),))
+
+
+def vorschlaege(con: sqlite3.Connection, tag: date, heute: date) -> list[Rezept]:
+    """Was in dieser Woche noch nicht vorkommt, lange nicht Gekochtes zuerst."""
+    von = montag(tag)
+    geplant = {
+        g.rezept.id for g in plan(con, von, von + timedelta(days=6), heute).values() if g.rezept
+    }
+    frei = [r for r in rezepte(con, heute) if r.id not in geplant]
+    return sorted(frei, key=lambda r: r.zuletzt or date.min)
+
+
+# --- Einkauf -----------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Zeile:
+    schluessel: str
+    name: str
+    menge: str  # was noch fehlt, als Text
+    tage: str
+    abteilung: str
+    an: bool
+    fertig: bool  # schon auf der Einkaufsliste
+    bedarf: float  # der ganzen Woche, gilt nach dem Schicken als gedeckt
+    versuch: str
+
+    @property
+    def kennung(self) -> str:
+        return f"{self.name}|{self.menge}"
+
+
+def _und(worte: list[str]) -> str:
+    return " und ".join([", ".join(worte[:-1]), worte[-1]] if len(worte) > 1 else worte)
+
+
+def _rest(einheit: str, ab_heute: float, woche: float, gedeckt: float) -> float:
+    """Was noch zu kaufen ist. Gerechnet wird mit der ganzen Woche, sonst gälte ein Einkauf vom
+    Montag am Donnerstag als Vorrat für ein neues Gericht am Samstag."""
+    if einheit in zt.GANZE:
+        ab_heute, woche, gedeckt = (zt.ganz(x, einheit) for x in (ab_heute, woche, gedeckt))
+    return max(0.0, min(ab_heute, woche - gedeckt))
+
+
+def einkauf(con: sqlite3.Connection, woche: date, heute: date) -> list[Zeile]:
+    """Alles ab heute Geplante dieser Woche, gleiche Zutaten zusammengezählt."""
+    gerichte = [
+        (tag, g.rezept.fuer(g.portionen))
+        for tag, g in plan(con, woche, woche + timedelta(days=6), heute).items()
+        if g.rezept
+    ]
+    ganze = zt.zusammenzaehlen(gerichte)
+    offen = zt.zusammenzaehlen([(t, z) for t, z in gerichte if t >= heute])
+    merker = {
+        z["zutat"]: z
+        for z in con.execute("SELECT * FROM essen_einkauf WHERE woche = ?", (woche.isoformat(),))
+    }
+    out = []
+    for k, p in offen.items():
+        m = merker.get(k)
+        bedarf, abteilung = ganze[k].menge, zt.abteilung(p.name)
+        rest = _rest(p.einheit, p.menge, bedarf, m["gedeckt"] if m else 0.0)
+        fertig = rest < 1e-6
+        an = m["an"] if m and m["an"] is not None else abteilung != zt.VORRAT
+        out.append(
+            Zeile(
+                schluessel=k,
+                name=p.name,
+                menge=zt.kauf_text(p.menge if fertig else rest, p.einheit),
+                tage=_und([TAGE[t.weekday()] for t in p.tage]),
+                abteilung=abteilung,
+                an=bool(an),
+                fertig=fertig,
+                bedarf=bedarf,
+                versuch=m["versuch"] if m else "",
+            )
+        )
+    return sorted(out, key=lambda z: z.name.casefold())
+
+
+def _merken(con: sqlite3.Connection, woche: date, zutat: str, spalte: str, wert) -> None:
+    con.execute(
+        f"INSERT INTO essen_einkauf (woche, zutat, {spalte}) VALUES (?, ?, ?)"  # noqa: S608
+        f" ON CONFLICT (woche, zutat) DO UPDATE SET {spalte} = excluded.{spalte}",
+        (woche.isoformat(), zutat, wert),
+    )
+
+
+def auswaehlen(con: sqlite3.Connection, woche: date, zutat: str, an: bool) -> None:
+    _merken(con, woche, zutat, "an", int(an))
+
+
+def wieder_anbieten(con: sqlite3.Connection, woche: date, zutat: str) -> None:
+    """Jemand hat den Artikel von der Liste genommen und braucht ihn doch."""
+    _merken(con, woche, zutat, "gedeckt", 0.0)
+
+
+class Abgebrochen(DienstFehler):
+    """Ein Teil ist angekommen, der Rest geht beim nächsten Versuch hinaus."""
+
+    def __init__(self, text: str, geschafft: int, alle: int):
+        super().__init__(text)
+        self.geschafft, self.alle = geschafft, alle
+
+
+# Zwei Tipps kurz nacheinander, auch von zwei Handys: Der zweite wartet und findet nichts mehr
+_schickt = threading.Lock()
+
+
+def verschicken(
+    db,
+    woche: date,
+    heute: date,
+    schicken: Callable[[Zeile], None],
+    steht_schon: Callable[[list[Zeile]], set[str]],
+) -> int:
+    """Schickt, was angekreuzt ist und noch fehlt, und merkt sich jeden Artikel einzeln.
+
+    Blieb beim letzten Mal eine Antwort aus, kann der Artikel trotzdem angekommen sein. Dann fragt
+    `steht_schon` vorher nach und nennt die Kennungen, die auf der Liste stehen.
+    """
+    with _schickt:
+        with db.lesen() as con:
+            offen = [z for z in einkauf(con, woche, heute) if z.an and not z.fertig]
+        geschafft = 0
+        try:
+            unklar = [z for z in offen if z.versuch == z.kennung]
+            da = steht_schon(unklar) if unklar else set()
+            for z in offen:
+                if z.kennung not in da:
+                    with db.schreiben() as con:
+                        _merken(con, woche, z.schluessel, "versuch", z.kennung)
+                    schicken(z)
+                with db.schreiben() as con:
+                    _merken(con, woche, z.schluessel, "gedeckt", z.bedarf)
+                    _merken(con, woche, z.schluessel, "versuch", "")
+                geschafft += 1
+        except DienstFehler as e:
+            raise Abgebrochen(str(e), geschafft, len(offen)) from None
+        return geschafft
+
+
+# --- Suche -------------------------------------------------------------------------------------
+
+
+def _suche(con: sqlite3.Connection, text: str) -> list[suche.Treffer]:
+    muster = suche.muster(text)
+    out = []
+    for z in con.execute(
+        "SELECT id, name, minuten, zutaten FROM essen_rezept WHERE name LIKE ? ESCAPE '!'"
+        " OR zutaten LIKE ? ESCAPE '!' ORDER BY name LIKE ? ESCAPE '!' DESC, name LIMIT ?",
+        (muster, muster, muster, suche.JE_BEREICH),
+    ):
+        klein = text.casefold()
+        zutat = next((x for x in z["zutaten"].splitlines() if klein in x.casefold()), "")
+        info = f"mit {zutat}" if zutat and klein not in z["name"].casefold() else "Rezept"
+        out.append(suche.Treffer(z["name"], info, f"/essen/rezepte/{z['id']}", "Essen"))
+    return out
+
+
+suche.QUELLEN["essen"] = _suche

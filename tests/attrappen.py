@@ -48,6 +48,18 @@ LEKTION = {
         {"frage": "Was kommt hinein?", "antwort": "Mehl und Wasser."},
     ],
 }
+REZEPT = {
+    "name": "Linsensuppe",
+    "portionen": 4,
+    "minuten": 40,
+    "zutaten": ["250 g Tellerlinsen", "2 Möhren", "1 EL Öl"],
+    "schritte": ["Möhren schneiden und im Öl anbraten.", "Mit den Linsen 30 Minuten kochen."],
+}
+
+
+def strom(a: httpx.Response) -> httpx.Response:
+    """Wie aus dem Netz: Der Inhalt kommt in Stücken und ist noch nicht gelesen."""
+    return httpx.Response(a.status_code, headers=a.headers, content=iter([a.content]))
 
 
 class Attrappen(httpx.MockTransport):
@@ -83,11 +95,18 @@ class Attrappen(httpx.MockTransport):
             "todo.baumarkt": [],
         }
         self.listennamen = {"todo.einkauf": "Supermarkt"}
+        # Fremde Webseiten: „name/pfad“ → Antwort oder Funktion. Verbunden wird mit einer Nummer,
+        # der Name steht wie im Netz nur in der Kopfzeile.
+        self.seiten: dict[str, httpx.Response] = {}
+        self.notiz = {"todo.einkauf"}  # diese Listen nehmen eine Menge als eigenes Feld
 
     def _antwort(self, r: httpx.Request) -> httpx.Response:
         self.aufrufe.append(r)
         if r.url.host in self.aus:
             raise httpx.ConnectError("aus", request=r)
+        if (seite := f"{r.headers['host']}{r.url.path}") in self.seiten:
+            a = self.seiten[seite]
+            return a(r) if callable(a) else strom(a)
         if r.url.path in self.antworten:
             return self.antworten[r.url.path]
         teil = {
@@ -97,7 +116,7 @@ class Attrappen(httpx.MockTransport):
             "api.open-meteo.com": self._wetter,
             "modell.example": self._modell,
         }
-        return teil[r.url.host](r)
+        return teil[r.url.host](r) if r.url.host in teil else httpx.Response(404)
 
     def _ha(self, r: httpx.Request) -> httpx.Response:
         if r.headers.get("authorization") != f"Bearer {TOKEN}":
@@ -128,8 +147,7 @@ class Attrappen(httpx.MockTransport):
                 }
                 for k, (wert, einheit) in MESSWERTE.items()
             ] + [
-                {"entity_id": k, "state": "2", "attributes": {"friendly_name": self._listenname(k)}}
-                for k in self.listen
+                {"entity_id": k, "state": "2", "attributes": self._merkmale(k)} for k in self.listen
             ]
             if r.url.path == "/api/states":
                 return httpx.Response(200, json=liste)
@@ -158,6 +176,8 @@ class Attrappen(httpx.MockTransport):
         uhr.sleep(self.modell_dauer)
         frage = json.loads(r.content)["messages"][-1]["content"]
         text = json.dumps(LERNPLAN if '"etappen"' in frage else LEKTION)
+        if '"zutaten"' in str(frage):
+            text = json.dumps({"rezept": REZEPT})
         if self.modell_antworten:
             text = self.modell_antworten.pop(0)
         if isinstance(text, httpx.Response):
@@ -166,6 +186,10 @@ class Attrappen(httpx.MockTransport):
 
     def _listenname(self, kennung: str) -> str:
         return self.listennamen.get(kennung) or kennung.split(".")[1].capitalize()
+
+    def _merkmale(self, kennung: str) -> dict:
+        kann = 1 + 2 + 4 + 64 * (kennung in self.notiz)
+        return {"friendly_name": self._listenname(kennung), "supported_features": kann}
 
     def _todo(self, r: httpx.Request) -> httpx.Response:
         daten, dienst = json.loads(r.content), r.url.path.rsplit("/", 1)[1]
@@ -184,6 +208,10 @@ class Attrappen(httpx.MockTransport):
             return httpx.Response(400)
         if dienst == "add_item":
             neu = {"uid": f"n{len(liste)}", "summary": daten["item"], "status": "needs_action"}
+            if "description" in daten:
+                if daten["entity_id"] not in self.notiz:
+                    return httpx.Response(400)
+                neu["description"] = daten["description"]
             liste.append(neu)
             return httpx.Response(200, json=[])
         treffer = [x for x in liste if daten["item"] in (x["uid"], x["summary"])]
