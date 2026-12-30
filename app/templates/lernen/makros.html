@@ -1,8 +1,10 @@
-{% macro textfeld(name, titel, wert="", zeilen=4, hilfe="", pflicht=true, hoechstens=none) %}<div class="feld">
-  <label for="{{ name }}">{{ titel }}</label>
-  <textarea id="{{ name }}" name="{{ name }}" rows="{{ zeilen }}"{% if hoechstens %} maxlength="{{ hoechstens }}"{% endif %}{% if pflicht %} required{% endif %}{% if hilfe %} aria-describedby="{{ name }}-hilfe"{% endif %}>
+{% macro minuten(n) %}{{ n }} {{ "Minute" if n == 1 else "Minuten" }}{% endmacro %}
+
+{% macro textfeld(name, titel, wert="", zeilen=4, hilfe="", pflicht=true, hoechstens=none, kennung=none) %}{% set id = kennung or name %}<div class="feld">
+  <label for="{{ id }}">{{ titel }}</label>
+  <textarea id="{{ id }}" name="{{ name }}" rows="{{ zeilen }}"{% if hoechstens %} maxlength="{{ hoechstens }}"{% endif %}{% if pflicht %} required{% endif %}{% if hilfe %} aria-describedby="{{ id }}-hilfe"{% endif %}>
 {{ wert or "" }}</textarea>
-  {% if hilfe %}<p class="leise klein" id="{{ name }}-hilfe">{{ hilfe }}</p>{% endif %}
+  {% if hilfe %}<p class="leise klein" id="{{ id }}-hilfe">{{ hilfe }}</p>{% endif %}
 </div>{% endmacro %}
 
 {% macro auswahl(name, titel, werte, wert) %}<div class="feld"><label for="{{ name }}">{{ titel }}</label>
@@ -12,9 +14,12 @@
 
 {% macro angebote(liste) %}{% for a in liste %}<li class="umbruch"><span class="text"><span>{{ a.name }}</span><span class="leise klein">{{ a.von }} lernt das und teilt es mit dir. {{ a.ziel }}</span></span><form method="post" action="/lernen/themen/{{ a.id }}/mitlernen"><button class="knopf" type="submit" aria-label="{{ a.name }} mitlernen">Mitlernen</button></form></li>{% endfor %}{% endmacro %}
 
-{% macro recherchen(liste) %}{% for r in liste %}<li><span class="text"><a href="/lernen/recherche/{{ r.id }}">{{ r.angaben.name }}</a><span class="leise klein">{{ "Der Lernplan wartet auf deine Freigabe" if r.fertig else "Der Lernplan entsteht gerade" if r.laeuft else "Der Lernplan ist hängen geblieben" }}</span></span><span class="marke{{ ' marke-gut' if r.fertig else ' marke-knapp' if not r.laeuft }}">{{ "fertig" if r.fertig else "läuft" if r.laeuft else "unterbrochen" }}</span></li>{% endfor %}{% endmacro %}
+{% macro recherchen(liste) %}{% for r in liste %}<li><span class="text"><a href="/lernen/recherche/{{ r.id }}">{{ r.angaben.name }}</a><span class="leise klein">{{ "Der Lernplan wartet auf deine Freigabe" if r.fertig else "Der Lernplan entsteht gerade" if r.laeuft else r.meldung }}</span></span><span class="marke{{ ' marke-gut' if r.fertig else ' marke-knapp' if not r.laeuft }}">{{ "fertig" if r.fertig else "läuft" if r.laeuft else "nicht fertig" }}</span></li>{% endfor %}{% endmacro %}
 
 {% macro loeschen(ziel, frage, knopf, titel="Löschen") %}<details class="loeschen"><summary>{{ titel }}</summary><p>{{ frage }}</p><form class="abstand" method="post" action="{{ ziel }}"><button class="knopf" type="submit">{{ knopf }}</button></form></details>{% endmacro %}
+
+{% macro rueckstand(s) %}{% if s.rueckstand %}<section class="karte"><p>{{ s.rueckstand }} Wiederholungen sind fällig. Neue Karten kommen erst wieder, wenn du aufgeholt hast.</p>
+  <form class="abstand" method="post" action="/lernen/karten/neue"><button class="knopf" type="submit">Trotzdem neue lernen</button></form></section>{% endif %}{% endmacro %}
 
 {% macro bestand(b) %}<dl class="bestand"><div><dt>sitzt</dt><dd>{{ b.sitzt }}</dd></div><div><dt>im Aufbau</dt><dd>{{ b.aufbau }}</dd></div><div><dt>wackelt</dt><dd>{{ b.wackelt }}</dd></div><div><dt>neu</dt><dd>{{ b.neu }}</dd></div>{% if b.ausgesetzt %}<div><dt>ausgesetzt</dt><dd>{{ b.ausgesetzt }}</dd></div>{% endif %}</dl>{% endmacro %}
 
@@ -26,7 +31,7 @@
 {% endif %}{% endfor %}</div></div>{% endfor %}
 </details>{% endmacro %}
 
-{% macro von_selbst(wann) %}{% if modell %}<p class="leise klein">{{ wann }} schreibt die KI von selbst die nächste Lektion, falls sie noch fehlt: {{ betrag(naechste) }}.{% if ki_stand.voll %} {{ ki_stand.voll }} Deshalb startet gerade nichts.{% endif %}</p>{% endif %}{% endmacro %}
+{% macro von_selbst(wann) %}{% if modell %}<p class="leise klein">{{ wann }} schreibt die KI von selbst die nächste Lektion, falls sie noch fehlt: {{ betrag(naechste) }}.{% if ki_stand.voll %} Gerade startet nichts: {{ ki_stand.voll }}{% endif %}</p>{% endif %}{% endmacro %}
 
 {% macro monat() %}<p class="leise klein">In diesem Monat: {{ dollar(ki_stand.betrag) }} von {{ dollar(ki_stand.geld) }}{% if ki_stand.geschaetzt %}, zum Teil geschätzt{% endif %}, {{ ki_stand.anfragen }} von {{ ki_stand.grenze }} Anfragen{% if ki_stand.unbekannt %}. {{ ki_stand.unbekannt }} {{ "Anfrage" if ki_stand.unbekannt == 1 else "Anfragen" }} ohne bekannten Preis{% endif %}.</p>{% endmacro %}
 

@@ -13,9 +13,9 @@ import re
 import secrets
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 
-from app import hintergrund, ki, lernen, lernplan, quellenpruefung
+from app import anstehend, hintergrund, ki, lernen, lernplan, quellenpruefung
 from app.config import TZ
 from app.dienste import sprachmodell
 from app.dienste.abruf import DienstFehler
@@ -185,6 +185,13 @@ def summe(posten: list[Posten]) -> float | None:
     return None if any(p.betrag is None for p in posten) else sum(p.betrag for p in posten)
 
 
+def summe_gezeigt(posten: list[Posten]) -> float | None:
+    """Wie sie sich aus den gezeigten, auf Cent gerundeten Posten nachrechnen lässt."""
+    if any(p.betrag is None or p.betrag < 0.01 for p in posten):
+        return summe(posten)
+    return sum(round(p.betrag, 2) for p in posten)
+
+
 # --- Antworten lesen ---------------------------------------------------------------------------
 
 
@@ -235,6 +242,7 @@ class Auftrag:
     sammlung: dict | None
     quellen: list[dict] | None
     plan: dict | None
+    fertig_am: str = ""
 
     @property
     def laeuft(self) -> bool:
@@ -256,7 +264,7 @@ def _aus(z: sqlite3.Row) -> Auftrag:
         return json.loads(z[name]) if z[name] else None
 
     kopf = (z["id"], z["person"], lesen("angaben"), z["phase"], z["kennung"], z["fehler"])
-    return Auftrag(*kopf, lesen("sammlung"), lesen("quellen"), lesen("plan"))
+    return Auftrag(*kopf, lesen("sammlung"), lesen("quellen"), lesen("plan"), z["fertig"])
 
 
 def alle(con: sqlite3.Connection, person: int) -> list[Auftrag]:
@@ -266,6 +274,24 @@ def alle(con: sqlite3.Connection, person: int) -> list[Auftrag]:
             "SELECT * FROM lernen_recherche WHERE person = ? ORDER BY id", (person,)
         )
     ]
+
+
+def _steht_an(con: sqlite3.Connection, tag: date) -> list[anstehend.Punkt]:
+    """Fertige Pläne und angehaltene Aufträge, nur bei der Person, die sie bestellt hat. Karten
+    stehen in der Kachel."""
+    aus = []
+    for r in alle(con, anstehend.PERSON.get() or 0):
+        if r.laeuft:
+            continue
+        name, ziel = r.angaben["name"], f"/lernen/recherche/{r.id}"
+        titel = f"Lernplan „{name}“ {'prüfen' if r.fertig else 'ist nicht fertig'}"
+        text = "wartet auf deine Freigabe" if r.fertig else r.meldung
+        seit = date.fromisoformat(r.fertig_am) if r.fertig else tag
+        aus.append(anstehend.Punkt(seit, titel, text, ziel, "buch"))
+    return aus
+
+
+anstehend.QUELLEN["lernen"] = _steht_an
 
 
 def holen(con: sqlite3.Connection, person: int, rid: int) -> Auftrag | None:

@@ -370,6 +370,12 @@ def fragen(
                 " VALUES (?, ?, ?, ?, ?, ?)",
                 (person, lid, kid, art, frage, kennung),
             ).lastrowid
+            # Gescheitertes hilft später niemandem mehr
+            con.execute(
+                "DELETE FROM lernen_tutor WHERE person = ? AND lektion IS ? AND karte IS ?"
+                " AND antwort = '' AND id != ?",
+                (person, lid, kid, tut),
+            )
             con.execute(
                 "DELETE FROM lernen_tutor WHERE person = ? AND lektion IS ? AND karte IS ?"
                 " AND id NOT IN (SELECT id FROM lernen_tutor WHERE person = ? AND lektion IS ?"

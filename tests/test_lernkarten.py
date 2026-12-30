@@ -206,6 +206,38 @@ def test_grenzen_getrennt_fuer_neue_und_wiederholungen(an, uhr):
     assert heute(an, uhr).stapel.offen == 4
 
 
+def test_im_rueckstand_keine_neuen_karten(an, uhr):
+    thema(an)
+    karten(an, 13)
+    daten = {"karten": "4", "neu": "3", "behalten": "90"}
+    assert an.post("/lernen/einstellungen", data=daten | {"grenze": "9", "geld": "5"}).is_redirect
+
+    def faellig(n):
+        ausfuehren(an, "UPDATE lernen_stapel SET stabil = NULL, schwer = NULL, faellig = ''")
+        ausfuehren(
+            an,
+            "UPDATE lernen_stapel SET stabil = id, schwer = 5, faellig = '2026-12-20',"
+            " zuletzt = '2026-12-10' WHERE id <= ?",
+            n,
+        )
+        return heute(an, uhr).stapel
+
+    s = faellig(8)  # genau zwei Tagesmengen
+    assert (s.offen, s.rueckstand) == (7, 0)
+    assert "Trotzdem neue lernen" not in an.get("/lernen/karten").text
+    s = faellig(10)
+    assert (s.offen, s.rueckstand, s.neu_warten) == (4, 10, 0)
+    seite = an.get("/lernen/karten").text
+    assert "10 Wiederholungen sind fällig" in seite and "Trotzdem neue lernen" in seite
+    bewerten(an, uhr, 3)  # mitten in der Runde kommen sie nicht zurück
+    assert heute(an, uhr).stapel.rueckstand == 10
+    assert an.post("/lernen/karten/neue").status_code == 303
+    s = heute(an, uhr).stapel
+    assert (s.offen, s.rueckstand) == (6, 0), "drei Wiederholungen, drei neue"
+    uhr["jetzt"] += timedelta(days=1)
+    assert heute(an, uhr).stapel.rueckstand, "der Knopf gilt nur einen Tag"
+
+
 def test_neue_karten_abschalten(an, uhr):
     thema(an)
     karten(an, 2)

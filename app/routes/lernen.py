@@ -11,7 +11,16 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
-from app import einstellungen, ki, lernauftrag, lernen, lernkarten, lernplan, recherche
+from app import (
+    einstellungen,
+    ki,
+    lernauftrag,
+    lernen,
+    lernkarten,
+    lernplan,
+    modellwahl,
+    recherche,
+)
 from app.config import TZ
 from app.einstellungen import EingabeFehler
 from app.personen import Person
@@ -51,6 +60,14 @@ def _seite(request: Request, vorlage: str, status: int = 200, **ctx):
         ctx["ki_stand"] = ki.stand(con)
     ctx = {"dollar": ki.dollar, "arten": lernplan.ARTEN, "sprachen": lernplan.SPRACHEN} | ctx
     return render(request, f"lernen/{vorlage}.html", status, modell=modell, pfad="/lernen", **ctx)
+
+
+def _modellnamen(state):
+    """Kennung → Name, wie er auch in den Einstellungen steht."""
+    with state.db.lesen() as con:
+        z = ki.zugang(con, state.settings.secret_key)
+    liste = ki.liste(state, z[0]) if z else {}
+    return lambda kennung: modellwahl.name(liste, kennung)
 
 
 def _naechste(request: Request) -> dict:
@@ -195,7 +212,8 @@ def thema_anlegen(
         "rechercheform",
         werte=werte,
         posten=posten,
-        summe=recherche.summe(posten),
+        summe=recherche.summe_gezeigt(posten),
+        modelle=_modellnamen(state),
         auftraege=auftraege,
         tiefe=recherche.TIEFEN[tiefe],
         kann_suchen=suche,
@@ -281,6 +299,11 @@ def thema_aendern(
     ich: int = Ich,
 ):
     t = _thema(request, ich, tid)
+    if t["person"] != ich:  # Name, Ziel und Zeit gelten für alle, die Pause nur für mich
+        with request.app.state.db.schreiben() as con:
+            lernen.pausieren(con, ich, tid, bool(pause))
+        hinweis(request, "Gespeichert.")
+        return _zu(f"/lernen/themen/{tid}")
     try:
         a = lernen.angaben_pruefen(name, ziel, vorwissen, stunden)
         with request.app.state.db.schreiben() as con:
@@ -529,7 +552,7 @@ def lektion_seite(request: Request, lid: int, schritt: str = "", ich: int = Ich)
         minuten=lernen.lesezeit(x),
         lesbar=lernen.lesbar(x),
         geschrieben=lernen.geschrieben(x),
-        karten=karten,
+        karten=[(k, lernkarten.ohne_luecken(k["frage"])) for k in karten],
         schritte=[(k, SCHRITTE[k]) for k in schritte],
         schritt=schritt,
         danach=(*schritte, "")[schritte.index(schritt) + 1],

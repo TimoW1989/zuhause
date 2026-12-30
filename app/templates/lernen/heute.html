@@ -28,7 +28,7 @@
 </section>{% elif h.schritt == "leer" %}<section class="karte"><h2>Heute ist nichts fällig</h2><p class="leise">{{ "Alle Themen sind pausiert." if h.wege | rejectattr("thema.pause") | list | length == 0 else "Füge eine Lektion oder Karten hinzu, oder such dir ein weiteres Thema aus." }}</p></section>{% endif %}
 {% for w, s in h.vorschlaege %}{% set erste = h.schritt == "weiter" and (w, s) == h.weiter %}{% set a = auftraege.get(w.thema.id) %}
 <section class="karte" aria-label="{{ s.titel }}">
-  <div class="kopfzeile"><span class="leise klein">{{ w.thema.name }}</span><span class="leise klein">{{ l.art(s.art) }}{% if s.minuten %}, {{ s.minuten }} Minuten{% endif %}</span></div>
+  <div class="kopfzeile"><span class="leise klein">{{ w.thema.name }}</span><span class="leise klein">{{ l.art(s.art) }}{% if s.minuten %}, {{ l.minuten(s.minuten) }}{% endif %}</span></div>
   <h2 class="gross">{{ s.titel }}</h2>
   {% if s.art == "lektion" and kerne[s.nr] %}<p class="kern">{{ kerne[s.nr] }}</p>{% endif %}
   {% if s.art == "lektion" and a and a.lektion == s.nr and a.laeuft %}<p class="leise">Der Text entsteht gerade.</p>{% elif not s.lesbar %}<p class="leise">Geplant, aber noch nicht geschrieben.</p>{% endif %}

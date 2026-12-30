@@ -3,7 +3,7 @@
 {% block zurueck %}<a class="zurueck" href="/lernen/themen/{{ x.thema }}{% if x.stufe_nr %}#s-lektion-{{ x.id }}{% endif %}">{{ x.thema_name }}</a>{% endblock %}
 {% block ueberschrift %}{{ x.titel }}{% endblock %}
 {% block seite %}
-<p class="leise">{% if x.stufe_nr %}Stufe {{ x.stufe_nr }}: {{ x.stufe_name }}{% else %}{{ x.etappe }}{% endif %}, etwa {{ minuten }} Minuten</p>
+<p class="leise">{% if x.stufe_nr %}Stufe {{ x.stufe_nr }}: {{ x.stufe_name }}{% else %}{{ x.etappe }}{% endif %}, etwa {{ l.minuten(minuten) }}</p>
 {% if lesbar %}<nav class="reiter schrittleiste" aria-label="Schritte"><ul>{% for k, n in schritte %}<li><a href="?schritt={{ k }}"{% if k == schritt %} aria-current="step"{% endif %}>{{ n }}</a></li>{% endfor %}</ul></nav>{% endif %}
 {% set pfad_zurueck = "/lernen/lektion/" ~ x.id %}
 {% set mit_tutor = modell and geschrieben %}
@@ -36,7 +36,7 @@
 {% elif schritt == "karten" %}
 <section class="karte" aria-labelledby="t-karten"><h2 id="t-karten">Karten zur Lektion</h2>
   <p class="leise">{{ "Sie sind im Stapel." if x.gelernt else "Sie kommen in deinen Stapel, sobald du die Lektion abschließt. Ändere oder streiche, was nicht passt." }}</p>
-  <ul class="punkte">{% for k in karten %}<li><span class="text"><a href="/lernen/karte/{{ k.id }}">{{ k.frage }}</a><span class="leise klein">{{ k.antwort }}</span></span></li>{% else %}<li class="leise">Noch keine.</li>{% endfor %}</ul>
+  <ul class="punkte">{% for k, frage in karten %}<li><span class="text"><a href="/lernen/karte/{{ k.id }}">{{ frage }}</a><span class="leise klein">{{ k.antwort }}</span></span></li>{% else %}<li class="leise">Noch keine.</li>{% endfor %}</ul>
   <div class="knopfleiste abstand"><a class="knopf" href="/lernen/themen/{{ x.thema }}/karte?lektion={{ x.id }}">{{ symbol("plus") }}Eigene Karte</a></div>
 </section>
 <p><a class="knopf knopf-haupt breit" href="?schritt=fertig">Weiter</a></p>

@@ -361,6 +361,28 @@ def test_vorschau_zeigt_kosten_und_wortlaut_ohne_zu_fragen(router, attrappen):
     assert fragen(attrappen) == [] and ausfuehren(router, "SELECT * FROM lernen_recherche") == []
 
 
+def test_kosten_mit_namen_und_nachrechenbarer_summe(router, monkeypatch):
+    posten = [
+        recherche.Posten("Quellen suchen", "~anthropic/claude-haiku-latest", 0.384),
+        recherche.Posten("Lernplan schreiben", "eigenes/modell", 0.124),
+    ]
+    monkeypatch.setattr(recherche, "schaetzung", lambda *a: posten)
+    seite = router.post("/lernen/themen", data=ANGABEN | {"wie": "ansehen"}).text
+    assert "~anthropic/" not in seite and "eigenes/modell" in seite
+    assert "etwa 0,38 $" in seite and "etwa 0,12 $" in seite and "etwa 0,50 $" in seite
+    assert recherche.summe(posten) == pytest.approx(0.508), "geprüft wird genau"
+    kleine = [recherche.Posten("a", "m", 0.004), recherche.Posten("b", "m", 0.12)]
+    assert recherche.summe_gezeigt(kleine) == pytest.approx(0.124)
+
+
+@pytest.mark.parametrize("ausgegeben", [5.0, 4.9999999999, 4.996])
+def test_text_an_der_grenze(router, ausgegeben):
+    ausfuehren(router, "UPDATE ki_kosten SET betrag = ?", ausgegeben)
+    text = lesen(router, ki.stand).reicht(0.5)
+    assert "noch unter 0,01" not in text and "5,00 $ im Monat" in text.replace("(", "")
+    assert "unter Lernen, Einstellungen" in text
+
+
 def test_vom_thema_bis_zum_ersten_text(router, attrappen, uhr):
     ziel = _starten(router, gemeinsam="1", ziel="Backen wie Alex")
     warten()
@@ -468,6 +490,13 @@ def test_doppeltipp_und_abbrechen(router, attrappen):
         router.post(f"{ziel}/abbrechen")
         assert "Du hast abgebrochen" in router.get(ziel).text
         assert router.get(f"/teile{ziel}").headers["hx-refresh"] == "true"
+        # überall derselbe Text, auch auf der Startseite
+        for pfad in ("/teile/anstehend", "/lernen", "/lernen/themen"):
+            assert "Du hast abgebrochen" in router.get(pfad).text
+        assert "Lernplan „Brot“ ist nicht fertig" in router.get("/teile/anstehend").text
+        anmelden(router, "Kim")
+        assert "Lernplan „Brot“" not in router.get("/teile/anstehend").text
+        anmelden(router, "Alex")
     finally:
         weiter.set()
     warten()

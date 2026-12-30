@@ -33,6 +33,14 @@ def _tag():
 # --- Abfragen ----------------------------------------------------------------------------------
 
 
+@router.post("/lernen/karten/neue")
+def neue_trotzdem(request: Request, ich: int = Ich):
+    """Gilt nur heute."""
+    with request.app.state.db.schreiben() as con:
+        lernkarten.neue_trotzdem(con, ich, _tag())
+    return _zu("/lernen/karten")
+
+
 @router.get("/lernen/karten")
 def karten(request: Request, ich: int = Ich):
     tag = _tag()
@@ -135,7 +143,7 @@ def alle(request: Request, stand: str = "", q: str = "", thema: int | None = Non
         heute=_tag(),
         behalten=behalten,
         sorten=[(k, n, sorten[k]) for k, n in lernanki.SORTEN.items() if k in sorten],
-        reiter="karten",
+        reiter="" if t else "karten",  # im Thema stehen dessen eigene Reiter
         blatt="karten",
     )
 

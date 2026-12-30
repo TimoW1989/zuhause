@@ -49,6 +49,21 @@ def test_lernen_zeigt_nur_eigenes(c):
     assert namen == ["Sauerteig"]
 
 
+def test_karten_nur_aus_dem_eigenen_stapel(c):
+    _an(c, "lernen")
+    c.post("/lernen/themen", data={"name": "Brot", "ziel": "x", "vorwissen": "neu"})
+    c.post("/lernen/themen/1/karte", data={"frage": "Hinein kommen {{c1::Mehl}} und Ösen."})
+    c.post("/lernen/themen/1/karte", data={"frage": "Was ruht?", "antwort": "Der Teigling"})
+    seite = c.get("/suche", params={"q": "MEHL UND ö"}).text
+    assert "Hinein kommen Mehl und Ösen." in seite and 'href="/lernen/karte/1"' in seite
+    assert 'href="/lernen/karte/2"' in c.get("/suche?q=teigling").text
+    assert "Nichts gefunden" in c.get("/suche?q=c1::").text
+    with c.app.state.db.schreiben() as con:
+        assert lernen.suchen(con, "teigling", 1) and not lernen.suchen(con, "teigling", 2)
+        con.execute("UPDATE lernen_stapel SET weg = 1")
+        assert not lernen.suchen(con, "teigling", 1)
+
+
 def test_muster():
     assert suche.muster("50 %_!") == "%50 !%!_!!%"
 

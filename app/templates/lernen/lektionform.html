@@ -9,7 +9,7 @@
   {{ m.fehlermeldung(fehler) }}
   {{ m.feld("titel", "Titel", werte.titel) }}
   {{ m.feld("link", "Link", werte.link, pflicht=false, hilfe="Ein Artikel oder Video. Link oder Text genügt.") }}
-  {{ l.textfeld("inhalt", "Text", werte.inhalt, 12, "Leerzeile für einen neuen Absatz, - für Listen, **fett**, `Code`.", pflicht=false) }}
+  {{ l.textfeld("inhalt", "Text", werte.inhalt, 12, "Leerzeile für einen neuen Absatz, - für Listen, **fett**, `Code`.", pflicht=false, kennung="lektionstext") }}
   {{ l.textfeld("uebung", "Übung", werte.uebung, 3, "Freiwillig: etwas zum Ausprobieren.", pflicht=false) }}
   <div><button class="knopf knopf-haupt" type="submit">Speichern</button></div>
   </div>

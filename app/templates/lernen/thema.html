@@ -3,7 +3,7 @@
 {% block zurueck %}<a class="zurueck" href="/lernen/themen">Themen</a>{% endblock %}
 {% block ueberschrift %}{{ t.name }}{% endblock %}
 {% block neben %}<a class="tippen" href="/lernen/themen/{{ t.id }}/bearbeiten">Bearbeiten</a>{% endblock %}
-{% macro detail(s) %}<div class="kopfzeile"><span class="leise klein">{{ l.art(s.art) }}{% if s.minuten %}, {{ s.minuten }} Minuten{% endif %}</span><span class="marke{{ ' marke-gut' if s.erledigt and s.stand != 'wackelt' else ' marke-knapp' if s.stand == 'wackelt' }}">{{ l.stand(s, w.dran == s) }}</span></div>
+{% macro detail(s) %}<div class="kopfzeile"><span class="leise klein">{{ l.art(s.art) }}{% if s.minuten %}, {{ l.minuten(s.minuten) }}{% endif %}</span><span class="marke{{ ' marke-gut' if s.erledigt and s.stand != 'wackelt' else ' marke-knapp' if s.stand == 'wackelt' }}">{{ l.stand(s, w.dran == s) }}</span></div>
   <h2 class="gross">{{ s.titel }}</h2>
   {% if x %}{% if x.kern %}<p class="kern">{{ x.kern }}</p>{% endif %}{% if quellen %}<p class="leise klein">Quellen: {{ quellen | map(attribute="titel") | join("; ") }}</p>{% endif %}
   {% elif projekt %}<p class="kern">{{ projekt.projekt.auftrag if s.art == "projekt" else projekt.pruefung | length ~ " Fragen, du schätzt dich selbst ein." }}</p>{% endif %}

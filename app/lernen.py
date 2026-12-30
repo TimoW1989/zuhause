@@ -11,7 +11,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from app import anstehend, lernkarten, suche
+from app import lernkarten, suche
 from app.einstellungen import EingabeFehler, adresse_pruefen
 from app.lernplan import ARTEN, PLAENE, SPRACHEN, STUNDEN, VORWISSEN
 from app.lerntext import eingabe, formatiert  # noqa: F401
@@ -84,11 +84,18 @@ def thema_anlegen(
     return tid
 
 
+def pausieren(con: sqlite3.Connection, person: int, tid: int, pause: bool) -> None:
+    con.execute(
+        "UPDATE lernen_weg SET pause = ? WHERE person = ? AND thema = ?", (pause, person, tid)
+    )
+
+
 def thema_aendern(
     con: sqlite3.Connection, person: int, t: sqlite3.Row, a: dict, pause: bool, gemeinsam: bool
 ) -> None:
+    """Nur, wer das Thema angelegt hat. Mitlernende können es für sich `pausieren`."""
     if t["person"] != person:
-        gemeinsam = bool(t["gemeinsam"])
+        raise EingabeFehler("Das Thema ändert nur, wer es angelegt hat.")
     if not gemeinsam and (andere := mitlernende(con, person, t["id"])):
         raise EingabeFehler(
             f"{andere[0]['name']} lernt hier mit. Das Thema bleibt so lange gemeinsam."
@@ -98,9 +105,7 @@ def thema_aendern(
         " WHERE id = ?",
         (a["name"], a["ziel"], a["vorwissen"], a["stunden"], gemeinsam, t["id"]),
     )
-    con.execute(
-        "UPDATE lernen_weg SET pause = ? WHERE person = ? AND thema = ?", (pause, person, t["id"])
-    )
+    pausieren(con, person, t["id"], pause)
 
 
 def mitlernen(con: sqlite3.Connection, person: int, tid: int) -> bool:
@@ -428,7 +433,15 @@ def lektion_speichern(
     titel = eingabe(titel, "Titel", TITEL_MAX)
     inhalt = eingabe(inhalt, "Text", INHALT_MAX, pflicht=False, zeilen=True)
     uebung = eingabe(uebung, "Übung", UEBUNG_MAX, pflicht=False, zeilen=True)
-    link = adresse_pruefen(link) if link.strip() else ""
+    if link.strip():
+        try:
+            link = adresse_pruefen(link)
+        except EingabeFehler:
+            raise EingabeFehler(
+                "Link: Bitte eine Adresse wie https://seite.example/artikel eingeben."
+            ) from None
+    else:
+        link = ""
     if not (inhalt or link or (x and x["kern"])):
         raise EingabeFehler("Bitte einen Text oder einen Link eingeben.")
     if x is None:
@@ -676,7 +689,8 @@ def woche(con: sqlite3.Connection, person: int, ab: date) -> Woche:
 
 
 def suchen(con: sqlite3.Connection, text: str, person: int) -> list[suche.Treffer]:
-    """Eigene Themen, Lektionen und Quellen. Der Text zählt erst, wenn die Lektion gelernt ist."""
+    """Eigene Themen, Lektionen, Quellen und Karten. Der Text einer Lektion zählt erst, wenn sie
+    gelernt ist, eine Karte erst, wenn sie im eigenen Stapel liegt."""
     m = suche.muster(text)
     out = [
         suche.Treffer(z["name"], "Thema", f"/lernen/themen/{z['id']}", "Lernen")
@@ -698,7 +712,7 @@ def suchen(con: sqlite3.Connection, text: str, person: int) -> list[suche.Treffe
             (person, m, m),
         )
     ]
-    return out + [
+    out += [
         suche.Treffer(
             z["titel"], f"Quelle, {z['name']}", f"/lernen/themen/{z['thema']}/quellen", "Lernen"
         )
@@ -710,26 +724,20 @@ def suchen(con: sqlite3.Connection, text: str, person: int) -> list[suche.Treffe
             (person, m, m),
         )
     ]
+    # In Python: Die Klammern der Lückentexte stehen mitten im Satz
+    klein = text.casefold()
+    for k in con.execute(
+        "SELECT k.id, k.frage, k.antwort, t.name FROM lernen_karte k"
+        " JOIN lernen_thema t ON t.id = k.thema WHERE EXISTS (SELECT 1 FROM lernen_stapel s"
+        " WHERE s.karte = k.id AND s.person = ? AND NOT s.weg) ORDER BY k.id",
+        (person,),
+    ):
+        frage = " ".join(lernkarten.ohne_luecken(k["frage"]).split())
+        if klein in frage.casefold() or klein in k["antwort"].casefold():
+            kurz = frage if len(frage) <= 100 else f"{frage[:99].rstrip()}…"
+            ziel = f"/lernen/karte/{k['id']}"
+            out.append(suche.Treffer(kurz, f"Karte, {k['name']}", ziel, "Lernen"))
+    return out
 
 
 suche.PERSOENLICH["lernen"] = suchen
-
-
-def _freigaben(con: sqlite3.Connection, tag: date) -> list[anstehend.Punkt]:
-    """Fertige Pläne warten auf die Person, die sie bestellt hat. Karten stehen in der Kachel."""
-    return [
-        anstehend.Punkt(
-            date.fromisoformat(z["fertig"]),
-            f"Lernplan „{json.loads(z['angaben'])['name']}“ prüfen",
-            "wartet auf deine Freigabe",
-            f"/lernen/recherche/{z['id']}",
-            "buch",
-        )
-        for z in con.execute(
-            "SELECT * FROM lernen_recherche WHERE phase = 'fertig' AND person = ?",
-            (anstehend.PERSON.get(),),
-        )
-    ]
-
-
-anstehend.QUELLEN["lernen"] = _freigaben

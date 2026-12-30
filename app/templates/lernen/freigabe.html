@@ -11,7 +11,7 @@
 {% for s in r.plan.stufen %}{% set si = loop.index0 %}<section class="karte" aria-labelledby="t-s{{ s.nr }}">
   <div class="kopfzeile"><h2 id="t-s{{ s.nr }}">Stufe {{ s.nr }}: {{ s.name }}</h2>{% if s.wochen %}<span class="leise klein">etwa {{ s.wochen }} {{ "Woche" if s.wochen == 1 else "Wochen" }}</span>{% endif %}</div>
   <p>{{ s.koennen }}</p>
-  {% for x in s.lektionen %}<label class="wahl"><input type="checkbox" name="lektion" value="{{ si }}.{{ loop.index0 }}" checked><span>{{ x.titel }}<br><span class="leise klein">{{ x.min }} Minuten{% if x.quellen %}, {{ x.quellen | length }} {{ "Quelle" if x.quellen | length == 1 else "Quellen" }}{% endif %}. {{ x.kern }}</span></span></label>{% endfor %}
+  {% for x in s.lektionen %}<label class="wahl"><input type="checkbox" name="lektion" value="{{ si }}.{{ loop.index0 }}" checked><span>{{ x.titel }}<br><span class="leise klein">{{ l.minuten(x.min) }}{% if x.quellen %}, {{ x.quellen | length }} {{ "Quelle" if x.quellen | length == 1 else "Quellen" }}{% endif %}. {{ x.kern }}</span></span></label>{% endfor %}
   {% if s.projekt %}<p class="abstand"><strong>Praxisprojekt: {{ s.projekt.titel }}</strong><br><span class="leise">{{ s.projekt.auftrag }}</span></p>{% endif %}
 </section>{% endfor %}
 {% if r.quellen %}<section class="karte" aria-labelledby="t-q"><h2 id="t-q">Quellen</h2>

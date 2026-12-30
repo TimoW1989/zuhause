@@ -7,11 +7,12 @@
 <form class="karte" method="post" action="{{ '/lernen/themen/' ~ thema.id ~ '/bearbeiten' if thema else '/lernen/themen' }}">
   <div class="formular">
   {{ m.fehlermeldung(fehler) }}
-  {{ m.feld("name", "Thema", werte.name, hilfe="Je enger, desto besser, zum Beispiel „Brot mit Sauerteig“.") }}
+{% if thema and thema.person != ich %}  <p class="leise">Name, Ziel, Vorwissen und Zeit gelten für alle, die mitlernen. Ändern kann sie nur, wer das Thema angelegt hat.</p>
+{% else %}  {{ m.feld("name", "Thema", werte.name, hilfe="Je enger, desto besser, zum Beispiel „Brot mit Sauerteig“.") }}
   {{ m.feld("ziel", "Was willst du danach können?", werte.ziel, hilfe="Ein Satz genügt.") }}
   {{ l.auswahl("vorwissen", "Was kannst du schon?", vorwissen.items(), werte.vorwissen) }}
   <div class="feld"><label for="stunden">Zeit pro Woche</label><select id="stunden" name="stunden">{% for n in stunden %}<option value="{{ n }}"{% if n | string == werte.stunden | string %} selected{% endif %}>{{ n }} {{ "Stunde" if n == 1 else "Stunden" }}</option>{% endfor %}</select></div>
-  {% if andere and (not thema or thema.person == ich) %}<label class="wahl"><input type="checkbox" name="gemeinsam" value="1"{% if werte.gemeinsam %} checked{% endif %}><span>Gemeinsam lernen<br><span class="leise klein">{% if mit %}{{ mit | map(attribute="name") | join(" und ") }} lernt schon mit.{% else %}Andere hier können mitlernen. Lernstand und Notizen bleiben bei jedem selbst.{% endif %}</span></span></label>{% endif %}
+  {% if andere and (not thema or thema.person == ich) %}<label class="wahl"><input type="checkbox" name="gemeinsam" value="1"{% if werte.gemeinsam %} checked{% endif %}><span>Gemeinsam lernen<br><span class="leise klein">{% if mit %}{{ mit | map(attribute="name") | join(" und ") }} lernt schon mit.{% else %}Andere hier können mitlernen. Lernstand und Notizen bleiben bei jedem selbst.{% endif %}</span></span></label>{% endif %}{% endif %}
   {% if thema %}<label class="wahl"><input type="checkbox" name="pause" value="1"{% if werte.pause %} checked{% endif %}><span>Pausieren<br><span class="leise klein">Für dich keine Lektionen und keine Wiederholungen aus diesem Thema.</span></span></label>
   <div><button class="knopf knopf-haupt" type="submit">Speichern</button></div>
   {% elif modell %}<fieldset><legend>{{ "Recherche" if kann_suchen else "Lernplan" }}</legend>

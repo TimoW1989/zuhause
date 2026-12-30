@@ -19,6 +19,7 @@ from datetime import UTC, date, datetime, time, timedelta
 import fsrs
 from markupsafe import Markup
 
+from app import einstellungen
 from app.einstellungen import EingabeFehler
 from app.lerntext import eingabe
 
@@ -29,6 +30,7 @@ ABSTAND_MAX = 3650
 FRAGE_MAX, ANTWORT_MAX = 500, 2000
 KARTEN, KARTEN_GRENZEN = 30, (0, 500)  # Wiederholungen am Tag
 NEU, NEU_GRENZEN = 10, (0, 100)
+RUECKSTAND_AB = 2  # Tagesmengen; ist mehr fällig, bleiben neue Karten von selbst weg
 BEHALTEN, BEHALTEN_GRENZEN = 90, (80, 95)  # Prozent
 TAGE_VORAUS = 7
 TAGE_ZURUECK = 30
@@ -389,6 +391,7 @@ class Stapel:
     wiederholt: int  # heute beantwortet, jede Karte einmal gezählt
     warten: int  # fällig, aber über der Grenze für heute
     neu_warten: int
+    rueckstand: int = 0  # so viele sind fällig; über 0 bleiben neue Karten von selbst weg
 
     @property
     def offen(self) -> int:
@@ -416,6 +419,11 @@ def heute(con: sqlite3.Connection, person: int, tag: date) -> Stapel:
     wieder = sorted((z for z in rest if z["stabil"] is not None), key=lambda z: z["stabil"])
     neu = [z for z in rest if z["stabil"] is None]
     schon = beantwortet | {z["karte"] for z in gleich}
+    # Heute schon Beantwortetes zählt mit, sonst kämen mitten in der Runde wieder neue dazu
+    faellig = zahlen.get("wieder", 0) + len({z["karte"] for z in wieder} - schon)
+    trotzdem = einstellungen.lesen(con, f"lernen_neue_{person}") == t
+    if not (neu and w.neu and w.karten) or trotzdem or faellig <= RUECKSTAND_AB * w.karten:
+        faellig = 0
 
     def nehmen(liste: list[sqlite3.Row], platz: int) -> tuple[list[sqlite3.Row], int]:
         """Zwei Abfragen derselben Karte nie am selben Tag: Eine verriete die andere."""
@@ -431,10 +439,13 @@ def heute(con: sqlite3.Connection, person: int, tag: date) -> Stapel:
         return aus, zu_viel
 
     a, warten = nehmen(wieder, w.karten - zahlen.get("wieder", 0))
-    b, neu_warten = nehmen(neu, w.neu - zahlen.get("neu", 0))
-    return Stapel(
-        a + b + gleich, zahlen.get("wieder", 0) + zahlen.get("neu", 0), warten, neu_warten
-    )
+    b, neu_warten = ([], 0) if faellig else nehmen(neu, w.neu - zahlen.get("neu", 0))
+    geschafft = zahlen.get("wieder", 0) + zahlen.get("neu", 0)
+    return Stapel(a + b + gleich, geschafft, warten, neu_warten, faellig)
+
+
+def neue_trotzdem(con: sqlite3.Connection, person: int, tag: date) -> None:
+    einstellungen.setzen(con, f"lernen_neue_{person}", tag.isoformat())
 
 
 def bestand(con: sqlite3.Connection, person: int, tid: int | None = None) -> dict[str, int]:

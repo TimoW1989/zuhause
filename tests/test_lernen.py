@@ -548,6 +548,37 @@ def test_obergrenze_im_monat(modell, attrappen):
     assert "2 von 2 Anfragen" in modell.get("/lernen/einstellungen").text
 
 
+def test_mitlernende_aendern_das_thema_nicht(an):
+    an.post("/lernen/plan", data={"plan": ASTRO})
+    t = {"name": "Sterne", "ziel": "Fotos", "vorwissen": "neu", "stunden": "2"}
+    an.post("/lernen/themen/1/bearbeiten", data=t | {"gemeinsam": "1"})
+    vorher = dict(lesen(an, lernen.thema, 1, 1))
+    anmelden(an, "Kim")
+    an.post("/lernen/themen/1/mitlernen")
+    seite = an.get("/lernen/themen/1/bearbeiten").text
+    assert 'name="ziel"' not in seite and 'name="pause"' in seite and "Thema verlassen" in seite
+    neu = {"name": "Meins", "ziel": "X", "vorwissen": "grundlagen", "stunden": "5", "pause": "1"}
+    assert an.post("/lernen/themen/1/bearbeiten", data=neu).status_code == 303
+    assert dict(lesen(an, lernen.thema, 1, 1)) == vorher, "auch Alex’ Pause bleibt, wie sie war"
+    assert _weg(an, 2).thema["pause"] and _weg(an, 2).thema["name"] == "Sterne"
+
+
+def test_texte_der_lektion(an):
+    """Einzahl, Beschriftung des Textfelds, Fehler beim Link, lesbarer Lückentext."""
+    thema(an)
+    seite = an.get("/lernen/themen/1/lektion").text
+    assert '<label for="lektionstext">Text</label>' in seite and seite.count('id="inhalt"') == 1
+    r = an.post("/lernen/themen/1/lektion", data={"titel": "Kurz", "link": "http://a b"})
+    assert r.status_code == 422 and "Link: Bitte" in r.text and "8123" not in r.text
+    an.post("/lernen/themen/1/lektion", data={"titel": "Kurz", "inhalt": "Ein Satz."})
+    seite = an.get("/lernen/lektion/1").text
+    assert "etwa 1 Minute<" in seite and "1 Minuten" not in an.get("/lernen/themen/1").text
+    daten = {"frage": "Hinein kommen {{c1::Mehl}} und {{c2::Wasser}}.", "lektion": "1"}
+    assert an.post("/lernen/themen/1/karte", data=daten).status_code == 303
+    seite = an.get("/lernen/lektion/1?schritt=karten").text
+    assert "Hinein kommen Mehl und Wasser." in seite and "{{c1" not in seite
+
+
 def test_nur_verwalter_aendern_die_grenzen(modell):
     modell.post("/lernen/einstellungen", data=EINSTELLUNGEN | {"grenze": "7", "geld": "3"})
     anmelden(modell, "Kim")
@@ -673,6 +704,10 @@ def test_tutor_doppeltipp_neustart_und_ausfall(lektion, attrappen):
     lektion.post("/lernen/lektion/1/tutor", data={"art": "beispiel"})
     warten()
     assert "nicht erreichbar" in lektion.get("/lernen/lektion/1").text
+    lektion.post("/lernen/lektion/1/tutor", data={"art": "beispiel"})
+    warten()
+    assert len(ausfuehren(lektion, "SELECT * FROM lernen_tutor")) == 1, "Gescheitertes geht"
+    assert "Frühere Antworten" not in lektion.get("/lernen/lektion/1").text
 
 
 def test_karte_vom_tutor_aufteilen(lektion, attrappen, uhr):
