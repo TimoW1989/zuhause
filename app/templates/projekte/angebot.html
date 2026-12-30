@@ -19,6 +19,7 @@
     <p class="leise klein">Der Aufschlag ist eure Schätzung, was die fehlende Leistung kostet. Er zählt im Vergleich mit, solange der Punkt nicht mit „ja“ beantwortet ist.</p></fieldset>{% endif %}
   <details{% if werte.lohn or werte.beginn or werte.bedingungen %} open{% endif %}><summary>Lohn, Termin und Zahlung</summary><div class="formular">
     <div class="paar">{{ g.geld("lohn", "Davon Lohn", werte.lohn or "", pflicht=false) }}{{ f.text("beginn", "Frühester Termin", werte.beginn or "", art="date") }}</div>
+    {{ g.lohnfund(lohnstelle) }}
     {{ f.text("bedingungen", "Zahlungsbedingungen", werte.bedingungen or "", laenge=300, hilfe="Wie im Angebot, zum Beispiel 30/40/30 oder 2 % Skonto in 10 Tagen. Daraus entsteht später der Vorschlag für den Zahlungsplan.") }}
   </div></details>
   {% if x and x.angenommen %}{{ f.text("grund", "Warum dieses?", werte.grund or "", laenge=200) }}{% endif %}

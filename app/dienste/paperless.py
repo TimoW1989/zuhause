@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import html
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 
@@ -17,7 +18,10 @@ from app.einstellungen import Verbindung
 NAME = "Paperless"
 VERSION = 9  # `created` ist ab hier ein Datum; Paperless-ngx ab 2.16
 BILDER = ("image/webp", "image/png", "image/jpeg")
-LANGE_S = 8.0  # wo Paperless den ganzen Bestand durchsucht, sonst die Hälfte
+LANGE_S = 6.0  # wo Paperless den ganzen Bestand durchsucht, sonst die Hälfte
+# So lange bleibt ein Fehler stehen: genug für die Abfragen einer Seite, aber „Noch einmal
+# versuchen“ soll wirklich fragen und nicht die alte Meldung zeigen
+FEHLER_S = 3.0
 _FELDER = "id,title,correspondent,created"
 
 
@@ -36,7 +40,7 @@ class Seite:
     gesamt: int
 
 
-def _abruf(v: Verbindung, transport=None, zeit: float = 4.0) -> Abruf:
+def _abruf(v: Verbindung, transport=None, zeit: float = LANGE_S / 2) -> Abruf:
     kopf = {
         "Authorization": f"Token {v.schluessel}",
         "Accept": f"application/json; version={VERSION}",
@@ -101,9 +105,15 @@ def _dok(z: dict, namen: dict[int, str]) -> Dok:
 
 
 def dokumente(
-    v: Verbindung, ids: list[int], namen: dict[int, str], transport=None, text=True, **filter_
+    v: Verbindung,
+    ids: list[int],
+    namen: dict[int, str] | Callable[[], dict[int, str]],
+    transport=None,
+    text=True,
+    **filter_,
 ) -> list[Dok]:
-    """In der Reihenfolge von `ids`; was es nicht mehr gibt, fehlt."""
+    """In der Reihenfolge von `ids`; was es nicht mehr gibt, fehlt. `namen` darf noch unterwegs
+    sein und wird erst nach der Antwort gebraucht."""
     if not ids:
         return []
     with _abruf(v, transport) as a:
@@ -114,6 +124,8 @@ def dokumente(
             fields=_FELDER + (",content" if text else ""),
             **filter_,
         )
+    if callable(namen):
+        namen = namen()
     da = {k.id: k for k in (_dok(z, namen) for z in d["results"])}
     return [da[i] for i in ids if i in da]
 
@@ -149,11 +161,22 @@ def bild(v: Verbindung, nr: int, transport=None) -> tuple[bytes, str]:
     return r.content, art
 
 
+class KeineDatei(DienstFehler):
+    """Paperless hat geantwortet, aber nicht mit einer Datei."""
+
+
 def datei(v: Verbindung, nr: int, transport=None) -> tuple[bytes, str]:
-    """Die archivierte Fassung, meist ein PDF, sonst das Original."""
+    """Die archivierte Fassung, meist ein PDF, sonst das Original. Eine Webseite oder Daten statt
+    der Datei, etwa von einem Vorschalter, sind keine."""
     with _abruf(v, transport, 30.0) as a:
         r = a.antwort("GET", f"/api/documents/{nr}/download/", "Dokumente ansehen")
-    return r.content, r.headers.get("content-type", "").split(";")[0].strip().lower()
+    art = r.headers.get("content-type", "").split(";")[0].strip().lower()
+    anfang = r.content[:1024].lstrip().lower()
+    if not anfang or art in ("text/html", "application/xhtml+xml", "application/json"):
+        raise KeineDatei(f"{NAME} liefert keine Datei.")
+    if art == "application/pdf" and b"%pdf" not in anfang:
+        raise KeineDatei(f"{NAME} liefert kein lesbares PDF.")
+    return r.content, art
 
 
 def hochladen(

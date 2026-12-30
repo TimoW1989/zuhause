@@ -7,15 +7,17 @@ from datetime import date
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
 
-from app import dokumente, einstellungen, finanzen, formstand, geld
+from app import dokumente, einstellungen, finanzen, formstand, fundstellen, geld
 from app import finanzen_rechnen as rechnen
 from app import finanzen_umsaetze as umsaetze
 from app import investition as inv
 from app import investition_rechnen as ir
 from app import projekte as pr
+from app.dienste.abruf import DienstFehler
 from app.einstellungen import EingabeFehler
 from app.finanzen import MONATSNAMEN, monat_text, tag_text
 from app.haushalt import datum
+from app.routes import dokumente as post
 from app.schutz import offen
 from app.web import heute, hinweis, render, templates
 
@@ -300,7 +302,12 @@ def vertraege(request: Request):
         "vertraege",
         auffrischen=True,
         gruppen=[
-            (name, liste, sum(z["p"].betrag * 12 // z["p"].monate for z in liste) // 12)
+            # gerundet wie die Rücklage in der Übersicht
+            (
+                name,
+                liste,
+                geld.geteilt_auf(sum(z["p"].betrag * 12 // z["p"].monate for z in liste), 12),
+            )
             for name, liste in gruppen
             if liste
         ],
@@ -349,6 +356,20 @@ def _vertragseite(request: Request, f: dict, p: rechnen.Posten | None = None, fe
     )
 
 
+GRUPPE_ZU = {"versicherung": "versicherung", "auto": "mobilitaet"}  # Bereich im Dokument
+
+
+def _rhythmus(request: Request, nr: int, titel: str) -> str:
+    """Nennt der Titel oder der Text genau einen, steht er schon da."""
+    if fund := fundstellen.rhythmus(titel):
+        return fund
+    try:
+        dok = post._dokument(request, nr)
+    except DienstFehler:
+        return ""
+    return fundstellen.rhythmus(dok.text) if dok else ""
+
+
 @router.get("/vertraege/neu")
 def vertrag_neu(
     request: Request, art: str = "ausgabe", rhythmus: str = "monatlich", dokument: int = 0
@@ -363,8 +384,11 @@ def vertrag_neu(
     with _lesen(request) as con:
         aus = dokumente.uebernahme(con, dokument)
     if aus:
-        f |= {"name": aus["absender"] or aus["titel"], "betrag": aus["betrag"]}
-        f |= {"dokument": aus["link"]}
+        f |= {"name": aus["titel"], "anbieter": aus["absender"], "betrag": aus["betrag"]}
+        f |= {"dokument": aus["link"], "gruppe": GRUPPE_ZU.get(aus["bereich"], f["gruppe"])}
+        f["rhythmus"] = _rhythmus(request, dokument, aus["titel"]) or f["rhythmus"]
+        if aus["faellig"] >= heute().isoformat():
+            f["naechste"] = aus["faellig"]
     return _vertragseite(request, f)
 
 
@@ -458,6 +482,7 @@ def _zieleseite(request: Request, status: int = 200, **ctx):
         frei=lage["frei"],
         aussichten=[(a, rechnen.finanzierung(a.ziel)) for a in lage["aussichten"]],
         sparraten=sum(a.rate or 0 for a in lage["aussichten"]),
+        vorbei=[a.ziel.name for a in lage["aussichten"] if a.vorbei],
         aus_plan=aus_plan,
         ausgeschaltet=[] if mit_projekten else [(z, namen[z.projekt_id]) for z in verknuepft],
         urteil=plan.urteil,

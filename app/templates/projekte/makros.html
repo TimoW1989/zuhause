@@ -16,3 +16,6 @@
 <form class="knopfleiste" method="post" action="{{ ziel }}">{% for k, v in vorlagen.items() %}<button class="knopf" type="submit" name="vorlage" value="{{ k }}">{{ v[0] }}</button>{% endfor %}</form>
 {% endmacro %}
 {% macro fehlt(text="fehlt noch") %}<span class="marke marke-knapp">{{ text }}</span>{% endmacro %}
+{# Aus einem Angebot oder einer Rechnung in den Unterlagen den Eintrag machen, solange es keinen gibt #}
+{% macro eintragen(p, u, benutzt) %}{% if u.art in ("angebot", "rechnung") and u.nr not in benutzt %}<a class="knopf" href="/projekte/{{ p.id }}/{{ 'angebote' if u.art == 'angebot' else 'rechnungen' }}/neu?dokument={{ u.nr }}" aria-label="{{ u.titel }} als {{ 'Angebot' if u.art == 'angebot' else 'Rechnung' }} eintragen">{{ "Angebot" if u.art == "angebot" else "Rechnung" }} eintragen</a>{% endif %}{% endmacro %}
+{% macro lohnfund(stelle) %}{% if stelle %}<p class="leise klein">Der Lohn ist aus dem Dokument gelesen, bitte prüfen: „{{ stelle.vor }}<strong>{{ stelle.treffer }}</strong>{{ stelle.nach }}“</p>{% endif %}{% endmacro %}

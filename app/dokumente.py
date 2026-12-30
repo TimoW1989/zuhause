@@ -211,6 +211,10 @@ def uebernahme(con: sqlite3.Connection, nr: int) -> dict[str, str]:
         "datum": e.datum.isoformat(),
         "betrag": eingabe(e.betrag) if e.betrag else "",
         "link": f"/dokumente/{nr}",
+        "bereich": e.bereich,
+        # Nur beim Zahlen sagt die Frist etwas über eine Rechnung
+        "faellig": e.frist.isoformat() if e.art == "zahlen" and e.frist else "",
+        "bezahlt": (e.erledigt or "") if e.art == "zahlen" and e.frist else "",
     }
 
 
@@ -252,6 +256,17 @@ def erledigen(con: sqlite3.Connection, nr: int, heute: date) -> None:
         " WHERE id = ? AND frist IS NOT NULL AND erledigt IS NULL",
         (heute.isoformat(), nr),
     )
+
+
+def bezahlt(con: sqlite3.Connection, nr: int, tag: date | None) -> None:
+    """Die Rechnung dazu ist bezahlt, also ist auch die Frist zum Zahlen erledigt. Ohne `tag` war
+    es ein Irrtum, sie ist wieder offen. Eine andere Frist, etwa für einen Widerspruch, bleibt."""
+    e = eintrag(con, nr)
+    if e and e.art == "zahlen":
+        if tag:
+            erledigen(con, nr, tag)
+        else:
+            con.execute("UPDATE dokumente_dokument SET erledigt = NULL WHERE id = ?", (nr,))
 
 
 def offene_fristen(con: sqlite3.Connection, bis: date = date.max) -> list[Eintrag]:
@@ -441,6 +456,7 @@ def _anstehend(con: sqlite3.Connection, heute: date) -> list[anstehend.Punkt]:
             f"/dokumente/{e.id}",
             "dokument",
             f"/dokumente/{e.id}/erledigt",
+            gleich=f"zahlen-{e.id}" if e.art == "zahlen" else "",
         )
         for e in offene_fristen(con, heute + timedelta(days=VORLAUF))
     ]

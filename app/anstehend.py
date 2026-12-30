@@ -21,6 +21,7 @@ class Punkt:
     symbol: str = "haken"
     erledigen: str = ""  # Adresse für POST, dann lässt es sich auf der Startseite abhaken
     zuruecknehmen: str = ""  # gerade erledigt: Adresse für POST, die es rückgängig macht
+    gleich: str = ""  # Kennt ein anderer Bereich dieselbe Sache, steht hier bei beiden dasselbe
 
 
 # Wer gerade hinsieht, falls eine Quelle für jede Person anders auswählt
@@ -30,4 +31,7 @@ QUELLEN: dict[str, Callable[[sqlite3.Connection, date], list[Punkt]]] = {}
 
 
 def alle(con: sqlite3.Connection, heute: date, aktive: list[str]) -> list[Punkt]:
-    return sorted(p for k, quelle in QUELLEN.items() if k in aktive for p in quelle(con, heute))
+    punkte = sorted(p for k, quelle in QUELLEN.items() if k in aktive for p in quelle(con, heute))
+    # Von zweien bleibt das, was sich hier abhaken lässt
+    abhakbar = {p.gleich for p in punkte if p.gleich and p.erledigen}
+    return [p for p in punkte if p.erledigen or p.gleich not in abhakbar]

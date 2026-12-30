@@ -11,6 +11,7 @@ from app import anstehend, finanzen, geld, schutz, suche
 from app import finanzen_rechnen as r
 from app import finanzen_umsaetze as u
 from app.einstellungen import EingabeFehler
+from app.geld import plus_monate
 from app.web import heute
 from tests.conftest import PASSWORT
 
@@ -1016,3 +1017,27 @@ def test_kontoauszug_abbuchung_nach_dem_wochenende():
 
 def test_endlose_zahl_ist_kein_betrag():
     assert geld.cent("9" * 5000) is None
+
+
+def test_gruppensumme_wie_in_der_uebersicht(f):
+    """606,40 im Jahr sind 50,5333 im Monat, zurückgelegt werden überall 50,54."""
+    daten = {"art": "ausgabe", "name": "Hausrat", "betrag": "606,40", "rhythmus": "jahr"}
+    daten |= {"naechste": plus_monate(heute(), 3).isoformat(), "gruppe": "versicherung"}
+    f.post("/finanzen/vertraege/neu", data=daten | {"verlaengerung": "12"})
+    for seite in ("/finanzen", "/finanzen/vertraege"):
+        text = f.get(seite).text
+        assert "50,54" in text and "50,53" not in text, seite
+
+
+def test_abgelaufenes_ziel_zaehlt_nicht_mit(f):
+    gestern = (heute() - timedelta(days=1)).isoformat()
+    bald = plus_monate(heute(), 10).isoformat()
+    lohn = {"art": "einnahme", "name": "Gehalt", "betrag": "1000", "rhythmus": "monatlich"}
+    lohn |= {"naechste": plus_monate(heute(), 1).isoformat(), "verlaengerung": "12"}
+    f.post("/finanzen/vertraege/neu", data=lohn)
+    f.post("/finanzen/ziele/neu", data={"name": "Rad", "betrag": "9000", "bis": gestern})
+    seite = f.get("/finanzen/ziele").text
+    assert "Termin neu setzen" in seite and "Es reicht" not in seite
+    f.post("/finanzen/ziele/neu", data={"name": "Reise", "betrag": "500", "bis": bald})
+    seite = f.get("/finanzen/ziele").text
+    assert "Es reicht für die übrigen Ziele" in seite and "vorbei ist: Rad" in seite

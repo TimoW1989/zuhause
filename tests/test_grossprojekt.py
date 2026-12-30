@@ -182,6 +182,31 @@ def test_raten_aus_bedingungen(text, erwartet):
     assert zb.raten(text) == erwartet
 
 
+def test_raten_mit_rest():
+    text = "30 % bei Auftrag, 40 % bei Lieferung, Rest nach Abnahme"
+    raten = [
+        (30_000, "Anzahlung bei Auftrag"),
+        (40_000, "Abschlag bei Lieferung"),
+        (30_000, "Schlussrechnung nach Abnahme"),
+    ]
+    assert zb.raten(text) == raten
+    assert zb.raten(f"{text}, 2 % Skonto in 10 Tagen") == raten
+    assert zb.raten("50 % Anzahlung und Restzahlung bei Lieferung")[1][0] == 50_000
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "30 % bei Auftrag, Rest nach Abnahme, zzgl. 19 % Mehrwertsteuer",
+        "30 % bei Auftrag, Rest nach Einbau, Rest nach Abnahme",
+        "Rest nach Abnahme",
+        "30 % Rabatt, Rest nach Abnahme",
+    ],
+)
+def test_rest_wird_nicht_geraten(text):
+    assert zb.raten(text) == []
+
+
 @pytest.mark.parametrize(
     ("text", "erwartet"),
     [
@@ -874,3 +899,106 @@ def test_bestaetigter_betrag_gilt(post):
         dokumente.speichern(con, e)
     formular = post.get("/projekte/1/rechnungen/neu?dokument=3").text
     assert 'value="700,00"' in formular and "Im Dokument gefunden" not in formular
+
+
+def test_schlussrechnung_bringt_nachtraege_mit(an):
+    """10.000 mit 30/40/30, danach 500 freigegeben und 200 angefragt: Zum Schluss sind es 3.500."""
+    with an.app.state.db.schreiben() as con:
+        pid = _projekt(con)
+        a = _angebot(con, pid, betrag="10000", ja=True)
+        pr.zahlungsplan(con, pr.holen(con, Projekt, pid), heute())
+        for summe, stand in (("500", "freigegeben"), ("200", "angefragt")):
+            w = {"angebot": str(a), "was": "mehr", "betrag": summe, "stand": stand}
+            pr.nachtrag_speichern(con, pid, None, w, heute())
+        erste, _, letzte = (r.id for r in sorted(pr.alle(con, Rechnung, pid), key=lambda r: r.id))
+    assert 'value="3000,00"' in an.get(f"/projekte/rechnungen/{letzte}?rechnung=1").text
+    with an.app.state.db.schreiben() as con:
+        for r in pr.alle(con, Rechnung, pid):
+            if r.id != letzte:
+                pr.bezahlen(con, r, heute())
+    seite = an.get(f"/projekte/rechnungen/{letzte}?rechnung=1").text
+    assert 'value="3500,00"' in seite and "vom Auftrag noch übrig" in seite
+    assert 'value="3500,00"' not in an.get(f"/projekte/rechnungen/{letzte}").text  # der Plan
+    assert erste
+
+
+def test_zahlung_ohne_termin_steht_hinter_denen_mit(con):
+    pid = _projekt(con)
+    a = _angebot(con, pid, ja=True)
+    grund = {"firma": "Wärme AG", "betrag": "10", "zu": f"a{a}"}
+    for was, faellig in (("Schlussrechnung", ""), ("Anzahlung", _in(5)), ("Abschlag", _in(40))):
+        pr.zahlung_planen(con, pid, None, {**grund, "was": was, "faellig": faellig}, heute())
+    namen = [r.was for r in pr.alle(con, Rechnung, pid)]
+    assert namen == ["Anzahlung", "Abschlag", "Schlussrechnung"]
+
+
+def test_eingetragene_abnahme_steht_nicht_mehr_an(con):
+    pid = _projekt(con)
+    a = _angebot(con, pid, ja=True)
+
+    def an():
+        return [p.titel for p in pr._anstehend(con, heute()) if p.titel.startswith("Abnahme")]
+
+    pr.speichern(con, Angebot, a, abnahme=heute())
+    assert an() == ["Abnahme: Wärme AG"]  # ein Termin von heute, noch nichts eingetragen
+    pr.abnahme_speichern(con, pr.holen(con, Angebot, a), {"abnahme": _in(0), "jahre": "5"})
+    assert an() == []
+
+
+def test_zuschlag_hakt_den_vergleich_ab_wenn_alles_vergeben_ist(an):
+    with an.app.state.db.schreiben() as con:
+        pid = pr.anlegen(con, "Bad", "bad")
+        fliesen = _angebot(con, pid, wofuer="Fliesen")
+        strom = _angebot(con, pid, wofuer="Elektro")
+
+    def offen():
+        with an.app.state.db.lesen() as con:
+            return {s.name for s in pr.alle(con, pr.Schritt, pid) if not s.erledigt}
+
+    schritt, vorher = "Angebote vergleichen und beauftragen", offen()
+    an.post(f"/projekte/zuschlag/{fliesen}")
+    assert offen() == vorher
+    an.post(f"/projekte/zuschlag/{strom}")
+    assert vorher - offen() == {schritt}
+
+
+def test_abschliessen_nennt_alles_offene(an):
+    with an.app.state.db.schreiben() as con:
+        pid = _projekt(con, foerderung=900_00)
+        a = _angebot(con, pid, ja=True)
+        _rechnung(con, pid, "250", bezahlt="")
+        w = {"angebot": str(a), "was": "mehr", "betrag": "50", "stand": "angefragt"}
+        pr.nachtrag_speichern(con, pid, None, w, heute())
+        w = {"datum": _in(0), "text": "Riss", "mangel": "1"}
+        tagebuch.speichern(con, pid, None, w, heute())
+    seite = an.get(f"/projekte/{pid}/fertig").text
+    for text in ("Ein Mangel noch offen", "250,00", "Ein Nachtrag ohne", "900,00"):
+        assert text in seite, text
+
+
+def test_fertiges_projekt_zeigt_die_fristen_der_auftraege(an):
+    with an.app.state.db.schreiben() as con:
+        pid = _projekt(con, stand="fertig", abschluss=heute())
+        a = _angebot(con, pid, ja=True)
+        w = {"abnahme": _in(0), "gewaehr": "2099-05-04"}
+        pr.abnahme_speichern(con, pr.holen(con, Angebot, a), w)
+    seite = an.get(f"/projekte/{pid}").text
+    assert "Keine eingetragen" not in seite and seite.count("4. Mai 2099") == 2
+
+
+def test_steuer_je_projekt_und_aeltere_jahre_eingeklappt(an):
+    jahr = heute().year
+    with an.app.state.db.schreiben() as con:
+        for name, lohn in (("Bad", "100"), ("Bad", "50"), ("Dach", "70")):
+            pid = next((p.id for p in pr.alle(con, Projekt) if p.name == name), None)
+            pid = pid or _projekt(con, name=name)
+            _rechnung(con, pid, "200", lohn=lohn, ueberweisung="1", bezahlt=_in(0))
+        for zurueck in range(1, 6):
+            w = {"lohn": "10", "ueberweisung": "1", "bezahlt": f"{jahr - zurueck}-05-05"}
+            _rechnung(con, pid, "200", datum=f"{jahr - zurueck}-05-01", **w)
+    seite = an.get("/projekte/steuer").text
+    assert "150,00" in seite and "70,00" in seite and "Bad" in seite
+    vorn, hinten = seite.split("Frühere Jahre")
+    assert f"jahr={jahr - 2}" in vorn and f"jahr={jahr - 3}" not in vorn
+    assert f"jahr={jahr - 5}" in hinten
+    assert f"jahr={jahr - 5}" in an.get(f"/projekte/steuer?jahr={jahr - 5}").text.split("Früh")[0]

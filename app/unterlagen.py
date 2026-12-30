@@ -8,8 +8,9 @@ nimmt nur eines wieder weg, das es selbst gesetzt hat.
 from __future__ import annotations
 
 import sqlite3
+from datetime import date
 
-from app import projekte
+from app import dokumente, projekte
 from app.dienste import paperless
 from app.dienste.paperless import Dok
 from app.einstellungen import EingabeFehler, Verbindung
@@ -106,6 +107,24 @@ def uebernahme(con: sqlite3.Connection, pid: int, nr: int) -> dict[str, str]:
     tag = u.datum.isoformat() if u.datum else ""
     werte = {"titel": u.titel, "absender": u.absender, "datum": tag, "betrag": ""}
     return werte | {"link": f"/dokumente/{nr}"}
+
+
+def frist_erledigt(con: sqlite3.Connection, nr: int, heute: date) -> str:
+    """Ist die Frist zum Zahlen erledigt, ist die Rechnung im Projekt bezahlt. Liefert den Namen
+    des Projekts. Bei mehreren offenen Rechnungen zum selben Dokument entscheidet ein Mensch."""
+    e = dokumente.eintrag(con, nr)
+    if e is None or e.art != "zahlen" or not e.erledigt:
+        return ""
+    offen = [
+        r
+        for r in projekte.alle(con, Rechnung)
+        if projekte.dokumentnummer(r.link) == nr
+        and not (r.bezahlt or r.geplant or r.ruht or r.einbehalt_zu)
+    ]
+    if len(offen) != 1:
+        return ""
+    projekte.bezahlen(con, offen[0], heute)
+    return projekte.holen(con, Projekt, offen[0].projekt_id).name
 
 
 # --- Mit Paperless. Während der Abfragen ist keine Schreibsperre offen --------------------------

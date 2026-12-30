@@ -108,9 +108,11 @@ def zuschlag(request: Request, aid: int, w: dict = Depends(eingaben)):
         a = _holen(con, Angebot, aid)
         pr.annehmen(con, a)
         pr.speichern(con, Angebot, aid, grund=" ".join(w.get("grund", "").split())[:200])
+        getan = pr.vergleich_abhaken(con, a.projekt_id, heute())
         p = _holen(con, Projekt, a.projekt_id)
         planen = any(x.angebot.id == aid for x, _ in pr.zu_verplanen(pr.kosten_von(con, p)))
-    hinweis(request, f"{a.firma} hat den Zuschlag.")
+    abgehakt = f" „{getan}“ ist abgehakt." if getan else ""
+    hinweis(request, f"{a.firma} hat den Zuschlag.{abgehakt}")
     ziel = f"/zahlungsplan?angebot={aid}" if planen and w.get("weiter") == "1" else "#angebote"
     return _zu(f"/projekte/{p.id}{ziel}")
 
@@ -144,7 +146,7 @@ def _nachtrag(request: Request, con, pid: int, n: Nachtrag | None, w=None, fehle
     ]
     if not auftraege:
         hinweis(
-            request, "Ein Nachtrag gehört zu einem Auftrag. Nimm erst ein Angebot an.", "fehler"
+            request, "Ein Nachtrag gehört zu einem Auftrag. Erteile erst einen Zuschlag.", "fehler"
         )
         return _zu(f"/projekte/{pid}#angebote")
     if w is None and n:

@@ -17,8 +17,9 @@
 <section class="karte" aria-labelledby="t-reicht">
   {% if not hat_einnahmen %}<h2 id="t-reicht">Reicht es?</h2><p>Das lässt sich erst sagen, wenn <a href="/finanzen/vertraege/neu?art=einnahme">eure Einnahmen</a> eingetragen sind.</p>
   {% elif not sparraten %}<h2 id="t-reicht">In einem normalen Monat {{ "sind " ~ (frei | euro) ~ " frei" if frei >= 0 else "fehlen " ~ (-frei | euro) }}</h2><p>Mit einem Datum am Ziel rechnet „Zuhause“ die nötige Rate aus.</p>
-  {% else %}<h2 id="t-reicht">{{ "Es reicht für alle Ziele" if frei >= sparraten else "Es reicht nicht für alle Ziele" }}</h2>
+  {% else %}<h2 id="t-reicht">{{ ("Es reicht für die übrigen Ziele" if vorbei else "Es reicht für alle Ziele") if frei >= sparraten else "Es reicht nicht für alle Ziele" }}</h2>
   <p>Nötig sind {{ sparraten | euro }} im Monat, {{ "frei sind " ~ (frei | euro) if frei >= 0 else "es fehlen aber schon ohne Sparen " ~ (-frei | euro) }}. {% if frei >= sparraten %}Danach bleiben {{ (frei - sparraten) | euro }}.{% elif frei >= 0 %}Es fehlen {{ (sparraten - frei) | euro }} im Monat.{% endif %}</p>{% endif %}
+  {% if vorbei %}<p>Nicht mitgezählt, weil der Termin vorbei ist: {{ vorbei | join(", ") }}.</p>{% endif %}
   {% if hat_einnahmen %}<p class="leise klein">Gerechnet mit einem normalen Monat, ohne einmalige Zahlungen{{ " und ohne Einnahmen, die nicht jeden Monat kommen" if jaehrlich }}. Das frühere Ziel geht vor.</p>{% endif %}
 </section>
 <div class="spalten">
@@ -27,7 +28,8 @@
   <div class="akku"><span>{{ z.vorhanden | euro }} von {{ z.netto | euro }}</span><progress max="100" value="{{ z.anteil }}" aria-label="Gespart in Prozent">{{ z.anteil }}&nbsp;%</progress></div>
   {% if z.foerderung %}<p class="leise klein">{{ z.betrag | euro }} abzüglich {{ z.foerderung | euro }} Förderung</p>{% endif %}
   {% if z.offen %}
-  {% if a.rate is not none %}<p class="abstand-klein"><strong>{{ a.rate | euro }} im Monat</strong> bis {{ z.bis | monat }}{% if z.bis < heute %}. Der Termin ist schon vorbei.{% endif %}</p>
+  {% if a.vorbei %}<p class="abstand-klein ueberfaellig">Der Termin war im {{ z.bis | monat }}, es fehlen noch {{ z.offen | euro }}.</p><p class="abstand-klein"><a class="knopf" href="/finanzen/ziele/{{ z.id }}">Termin neu setzen</a></p>
+  {% elif a.rate is not none %}<p class="abstand-klein"><strong>{{ a.rate | euro }} im Monat</strong> bis {{ z.bis | monat }}</p>
   {% if hat_einnahmen and not a.reicht %}<p>Dafür fehlen {{ a.fehlt | euro }} im Monat.{% if a.fertig %} Mit dem, was noch frei ist, klappt es bis {{ a.fertig | monat }}.{% endif %}</p>{% endif %}
   {% elif a.fertig and hat_einnahmen %}<p class="abstand-klein">Ohne Datum. Mit allem, was noch frei ist, frühestens {{ a.fertig | monat }}.</p>{% endif %}
   {% if kredit %}<p>Finanziert: {{ kredit[0] | euro }} im Monat über {{ z.laufzeit }} Monate, davon {{ kredit[1] | euro }} Zinsen insgesamt.</p>{% endif %}

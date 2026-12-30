@@ -474,6 +474,7 @@ class Aussicht:
     reicht: bool | None  # None: kein Termin oder nichts zu rechnen
     fehlt: int = 0  # je Monat
     fertig: date | None = None  # so schnell ginge es mit allem, was noch frei ist
+    vorbei: bool = False  # Termin verstrichen: Er zählt nicht mit, bis ein neuer gesetzt ist
 
 
 def aussichten(ziele: list[Ziel], frei: int, heute: date) -> list[Aussicht]:
@@ -485,6 +486,9 @@ def aussichten(ziele: list[Ziel], frei: int, heute: date) -> list[Aussicht]:
         fertig = None
         if z.offen and frei > 0 and (dauer := geteilt_auf(z.offen, frei)) <= MONATE_MAX:
             fertig = monatsanfang(heute, dauer)
+        if z.offen and z.bis and z.bis < heute:
+            ergebnis.append(Aussicht(z, None, None, fertig=fertig, vorbei=True))
+            continue
         if rate is None or not z.offen:
             ergebnis.append(Aussicht(z, rate, None if z.offen else True, fertig=fertig))
             continue

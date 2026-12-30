@@ -1,11 +1,16 @@
 """Was Bereiche verbindet: ein Dokument weiterverwenden, Liegengebliebenes, Menü, Rückfragen."""
 
+import io
+import zipfile
+from dataclasses import replace
 from datetime import date, timedelta
 
+from app import anstehend, haushalt
 from app import dokumente as d
-from app import haushalt
 from app import projekte as pr
 from app.web import heute, menue
+from tests.attrappe_paperless import PAPERLESS
+from tests.attrappen import TOKEN
 from tests.test_menue import _bausteine
 
 ALLE = ["dokumente", "projekte", "haushalt", "finanzen"]
@@ -73,8 +78,127 @@ def test_geraet_aus_dokument(c):
 def test_vertrag_aus_dokument(c):
     _beleg(c)
     seite = c.get("/finanzen/vertraege/neu?dokument=7").text
-    assert 'value="Badwerk Beispiel"' in seite and 'value="1234,50"' in seite
+    assert 'value="Rechnung Bad"' in seite and 'value="1234,50"' in seite
+    assert 'name="anbieter" type="text" value="Badwerk Beispiel"' in seite
     assert 'value="/dokumente/7"' in seite
+
+
+def test_versicherung_aus_dokument(c, attrappen):
+    """Paperless nennt im Text den Jahresbeitrag, der Bereich die Gruppe."""
+    _beleg(c)
+    c.post(
+        "/einstellungen/verbindungen/paperless", data={"adresse": PAPERLESS, "schluessel": TOKEN}
+    )
+    absender, titel = "Musterschutz Versicherung", "Beitragsrechnung Hausrat"
+    bis = heute() + timedelta(days=20)
+    with c.app.state.db.schreiben() as con:
+        e = d.Eintrag(2, titel, absender, heute(), "versicherung", betrag=12640, frist=bis)
+        d.speichern(con, replace(e, art="zahlen"))
+    seite = c.get("/finanzen/vertraege/neu?dokument=2").text
+    assert f'value="{titel}"' in seite and f'value="{absender}"' in seite
+    assert '<option value="versicherung" selected>' in seite
+    assert '<option value="jahr" selected>' in seite and f'value="{bis}"' in seite
+
+
+def _offene_frist(c, **mehr):
+    pid = _beleg(c, frist=heute() + timedelta(days=5), art="zahlen", **mehr)
+    daten = {"firma": "Badwerk Beispiel", "betrag": "1234,50", "datum": "2026-03-02"}
+    return pid, {**daten, "link": "/dokumente/7", "ueberweisung": "1"}
+
+
+def _dokument(c):
+    with c.app.state.db.lesen() as con:
+        return d.eintrag(con, 7)
+
+
+def _bezahlt(c):
+    with c.app.state.db.lesen() as con:
+        return [r.bezahlt for r in pr.alle(con, pr.Rechnung)]
+
+
+def _steht_an(c):
+    with c.app.state.db.lesen() as con:
+        return [p.titel for p in anstehend.alle(con, heute(), ALLE)]
+
+
+def test_rechnung_uebernimmt_frist_und_bezahlen_erledigt_beides(c):
+    pid, daten = _offene_frist(c)
+    bis = (heute() + timedelta(days=5)).isoformat()
+    seite = c.get(f"/projekte/{pid}/rechnungen/neu?dokument=7").text
+    assert f'name="faellig" type="date" value="{bis}"' in seite
+    c.post(f"/projekte/{pid}/rechnungen/neu", data={**daten, "faellig": bis})
+    assert _steht_an(c) == ["Zahlen: Rechnung Bad"], "nicht zweimal dasselbe"
+    assert _dokument(c).erledigt is None
+    c.post("/projekte/rechnungen/1/bezahlt")
+    assert _dokument(c).erledigt and _steht_an(c) == []
+
+
+def test_als_bezahlt_eingetragene_rechnung_erledigt_die_frist(c):
+    pid, daten = _offene_frist(c)
+    heute_ = heute().isoformat()
+    c.post(f"/projekte/{pid}/rechnungen/neu", data={**daten, "bezahlt": heute_})
+    assert _dokument(c).erledigt == heute_
+
+
+def test_andere_fristen_bleiben_beim_bezahlen(c):
+    pid, daten = _offene_frist(c)
+    with c.app.state.db.schreiben() as con:
+        d.speichern(con, replace(d.eintrag(con, 7), art="widerspruch"))
+    c.post(f"/projekte/{pid}/rechnungen/neu", data=daten)
+    c.post("/projekte/rechnungen/1/bezahlt")
+    assert _dokument(c).erledigt is None
+    c.post("/dokumente/7/erledigt")
+    assert _dokument(c).erledigt
+
+
+def test_erledigte_zahlfrist_bezahlt_die_rechnung_im_projekt(c):
+    pid, daten = _offene_frist(c)
+    c.post(f"/projekte/{pid}/rechnungen/neu", data=daten)
+    r = c.post("/dokumente/7/erledigt")
+    assert _bezahlt(c) == [heute()]
+    assert "„Bad renovieren“ ist als bezahlt eingetragen" in c.get(r.headers["location"]).text
+
+
+def test_bei_zwei_offenen_rechnungen_entscheidet_ein_mensch(c):
+    pid, daten = _offene_frist(c)
+    for _ in range(2):
+        c.post(f"/projekte/{pid}/rechnungen/neu", data=daten)
+    c.post("/dokumente/7/erledigt")
+    assert _bezahlt(c) == [None, None]
+
+
+def test_zugeordnetes_projekt_steht_vorn_auch_als_idee(c):
+    pid = _beleg(c)
+    with c.app.state.db.schreiben() as con:
+        idee = next(p.id for p in pr.alle(con, pr.Projekt) if p.name == "Hochbeet")
+        pr.unterlage_merken(con, idee, "/dokumente/7", "rechnung", "Badwerk", None)
+    seite = c.get("/dokumente/7").text
+    vorn, eigenes = seite.index("Ein anderes Projekt"), seite.index("Projekt Hochbeet")
+    assert eigenes < vorn < seite.index("Projekt Bad renovieren")
+    assert f"/projekte/{pid}/rechnungen/neu?dokument=7" in seite
+    # Auch von der Projektseite führt ein Weg dorthin, solange es keine Rechnung gibt
+    weg = f"/projekte/{idee}/rechnungen/neu"
+    assert f'href="{weg}?dokument=7"' in c.get(f"/projekte/{idee}").text
+    daten = {"firma": "Badwerk", "betrag": "5", "datum": "2026-03-02", "link": "/dokumente/7"}
+    c.post(weg, data=daten)
+    assert f'href="{weg}?dokument=7"' not in c.get(f"/projekte/{idee}").text
+
+
+def test_lohntabelle_in_der_steuermappe(c):
+    pid, daten = _offene_frist(c)
+    jahr = heute().year
+    bezahlt = {"bezahlt": heute().isoformat()}
+    c.post(f"/projekte/{pid}/rechnungen/neu", data={**daten, "lohn": "700", **bezahlt})
+    bar = {**daten, "lohn": "50", "firma": "=Bar", "ueberweisung": "", **bezahlt}
+    c.post(f"/projekte/{pid}/rechnungen/neu", data=bar)
+    assert "sind es 700,00" in c.get(f"/dokumente/steuer?jahr={jahr}").text
+    r = c.get(f"/dokumente/steuer/{jahr}/mappe.zip")  # ohne Belege und ohne Paperless
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    text = z.read("Handwerkerlohn aus Projekten.csv").decode("utf-8-sig")
+    zeilen = [z.split(";") for z in text.splitlines()]
+    assert zeilen[1][0] == "Bad renovieren" and zeilen[1][4:] == ["1234,50", "700,00", "ja"]
+    assert zeilen[2][1] == "'=Bar" and zeilen[2][6] == "nein, nicht überwiesen"
+    assert zeilen[3][5] == "700,00" and zeilen[4][5] == "140,00"
 
 
 def test_unbekanntes_dokument_fuellt_nichts_aus(c):

@@ -86,14 +86,20 @@ class Speicher:
         self._werte: dict[object, tuple[float, object]] = {}
         self._lock = threading.Lock()
 
-    def holen(self, schluessel: object, gilt_s: float, laden: Callable[[], object]):
+    def holen(
+        self,
+        schluessel: object,
+        gilt_s: float,
+        laden: Callable[[], object],
+        fehler_s: float = NICHT_ERREICHBAR_S,
+    ):
         with self._lock:
             bis, wert = self._werte.get(schluessel, (0.0, None))
         if self._uhr() >= bis:
             try:
                 wert = laden()
             except DienstFehler as e:
-                wert, gilt_s = e, NICHT_ERREICHBAR_S
+                wert, gilt_s = e, fehler_s
             with self._lock:
                 jetzt = self._uhr()
                 self._werte = {k: w for k, w in self._werte.items() if w[0] > jetzt}

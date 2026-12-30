@@ -20,6 +20,7 @@ from app import projekte as pr
 from app.dienste.abruf import DienstFehler
 from app.einstellungen import EingabeFehler
 from app.fundstellen import betraege as dokumentbetraege
+from app.fundstellen import lohn as dokumentlohn
 from app.geld import eingabe, euro, euro_rund, prozent_text
 from app.haushalt import datum, wann
 from app.projekte import Angebot, Nachtrag, Projekt, Rechnung, Schritt, Unterlage
@@ -118,6 +119,18 @@ def anlegen(request: Request, w: dict = Depends(eingaben)):
     return _zu("/projekte")
 
 
+STEUERJAHRE = 3  # so viele stehen als Knopf da, ältere klappen auf
+
+
+def _je_projekt(rechnungen: list[Rechnung]) -> list[tuple[int, int, list[Rechnung]]]:
+    """Nummer des Projekts, Summe und seine Rechnungen, der größte Lohnanteil zuerst."""
+    gruppen: dict[int, list[Rechnung]] = {}
+    for r in rechnungen:
+        gruppen.setdefault(r.projekt_id, []).append(r)
+    summen = [(pid, sum(r.lohn for r in liste), liste) for pid, liste in gruppen.items()]
+    return sorted(summen, key=lambda x: -x[1])
+
+
 @router.get("/projekte/steuer")
 def steuer(request: Request, jahr: int = 0):
     tag = heute()
@@ -126,13 +139,17 @@ def steuer(request: Request, jahr: int = 0):
         jahre = pr.steuerjahre(con, tag)
         if jahr not in jahre:
             raise HTTPException(404)
+        s = pr.steuer(con, jahr, tag)
         return _seite(
             request,
             "steuer",
             reiter="steuer",
             jahr=jahr,
             jahre=jahre,
-            s=pr.steuer(con, jahr, tag),
+            s=s,
+            je_projekt=_je_projekt(s.zaehlt),
+            # Das Gewählte bleibt immer zu sehen
+            vorn=[j for i, j in enumerate(jahre) if i < STEUERJAHRE or j == jahr],
             namen={p.id: p.name for p in pr.alle(con, Projekt)},
             unsicher=jahr >= pr.STEUER_UNSICHER_AB,
         )
@@ -197,6 +214,7 @@ def _projekt(request: Request, con, pid: int, fehler: dict | None = None):
         maengel=maengel,
         unterlagen=unterlagen.je_art(pr.alle(con, Unterlage, pid)),
         mit_dokumenten=mit_dokumenten(request, con),
+        benutzt=unterlagen.benutzt(con, pid),
         vorlagen=pr.VORLAGEN,
         fehler=fehler or {},
         v=next(v for v in inv.vorhaben(con) if v.id == pid),
@@ -411,6 +429,33 @@ def aendern(request: Request, pid: int, w: dict = Depends(eingaben)):
     return _zu(f"/projekte/plan#v-{pid}" if w.get("von") == "plan" else f"/projekte/{pid}")
 
 
+def _noch_offen(con, p: Projekt) -> list[str]:
+    """Was beim Abschließen noch offen ist. Es hindert nicht, soll aber niemanden überraschen."""
+    k, rechnungen = pr.kosten_von(con, p), pr.alle(con, Rechnung, p.id)
+    out = []
+
+    def zeile(anzahl: int, eins: str, viele: str, dahinter: str) -> None:
+        if anzahl:
+            out.append(f"{eins if anzahl == 1 else f'{anzahl} {viele}'} {dahinter}")
+
+    maengel = sum(e.offen for e in pr.alle(con, tagebuch.Eintrag, p.id))
+    zeile(maengel, "Ein Mangel", "Mängel", "noch offen.")
+    if k.offen:
+        out.append(f"{euro(k.offen)} aus Rechnungen noch nicht bezahlt.")
+    angefragt = sum(n.stand == "angefragt" for a in k.auftraege for n in a.nachtraege)
+    zeile(angefragt, "Ein Nachtrag", "Nachträge", "ohne eure Entscheidung.")
+    if p.foerderung and not p.foerderung_da:
+        out.append(f"{euro(p.foerderung)} Förderung noch nicht angekommen.")
+    geplant = sum(r.geplant and not r.ruht for r in rechnungen)
+    mehr = "Im Investitionsplan zählt sie weiter. Kommt keine Rechnung mehr, lösche sie."
+    if geplant > 1:
+        mehr = "Im Investitionsplan zählen sie weiter. Kommt keine Rechnung mehr, lösche sie."
+    zeile(geplant, "Eine geplante Zahlung", "geplante Zahlungen", f"noch offen. {mehr}")
+    schritte = sum(not s.erledigt for s in pr.alle(con, Schritt, p.id))
+    zeile(schritte, "Ein Schritt", "Schritte", "nicht abgehakt. Die Liste bleibt stehen.")
+    return out
+
+
 def _abschluss(request: Request, con, pid: int, werte=None, fehler=""):
     p = _holen(con, Projekt, pid)
     je_auftrag = any(a.angenommen and a.gewaehr for a in pr.alle(con, Angebot, pid))
@@ -433,8 +478,7 @@ def _abschluss(request: Request, con, pid: int, werte=None, fehler=""):
             *pr.GEWAEHR.items(),
             *([(pr.BEI_AUFTRAEGEN, "steht bei den Aufträgen")] if je_auftrag else ()),
         ),
-        offen=sum(1 for s in pr.alle(con, Schritt, pid) if not s.erledigt),
-        geplant=sum(1 for r in pr.alle(con, Rechnung, pid) if r.geplant),
+        offen=_noch_offen(con, p),
     )
 
 
@@ -619,6 +663,7 @@ def _formular(
     """`planen`: eine Zahlung, zu der es noch keine Rechnung gibt."""
     p = _holen(con, Projekt, pid)
     auftraege = [a for a in pr.alle(con, Angebot, pid) if a.angenommen]
+    wird_rechnung = werte is None and isinstance(x, Rechnung) and x.geplant and not planen
     if werte is None and x:
         werte = formstand.mitgeben(_werte(con, x), _felder(con, x, planen))
     elif werte is None and art is Rechnung:
@@ -627,6 +672,11 @@ def _formular(
     if x is None and aus:  # aus einem Dokument übernommen
         werte = {**(werte or {}), "firma": aus["absender"] or aus["titel"], "link": aus["link"]}
         werte |= {"betrag": aus["betrag"]} | ({"datum": aus["datum"]} if art is Rechnung else {})
+        felder = ("lohn", "faellig", "bezahlt") if art is Rechnung else ("lohn",)
+        werte |= {k: aus[k] for k in felder if aus.get(k)}
+    dazu = pr.schlussrest(pr.kosten_von(con, p), x) if wird_rechnung else 0
+    if dazu:
+        werte["betrag"] = eingabe(x.betrag + dazu)
     vorlage = "angebot" if art is Angebot else "zahlung" if planen else "rechnung"
     geplant = isinstance(x, Rechnung) and x.geplant
     merkmale = pr.merkmale(con, pid, x.wofuer) if isinstance(x, Angebot) else []
@@ -651,6 +701,8 @@ def _formular(
         + [(s.id, s.name) for s in schritte if s.erledigt and x and s.id == werte.get("schritt")],
         bedingungen=_bedingungen(auftraege) if art is Rechnung else [],
         fundstellen=(aus or {}).get("fundstellen", []),
+        lohnstelle=(aus or {}).get("lohnstelle"),
+        dazu=dazu,
     )
 
 
@@ -705,12 +757,17 @@ def _aus_dokument(request: Request, pid: int, nr: int, betrag: int, ziel: str) -
         if not nr or not mit_dokumenten(request, con):
             return {}
         aus = dokumente.uebernahme(con, nr) or unterlagen.uebernahme(con, pid, nr)
-    if not aus or aus["betrag"]:
-        return aus
+    if not aus:
+        return {}
     try:
         dok = post._dokument(request, nr)
     except DienstFehler:
         dok = None
+    lohn = dokumentlohn(dok.text) if dok else None
+    if lohn:
+        aus |= {"lohn": eingabe(lohn.cent), "lohnstelle": lohn.stelle}
+    if aus["betrag"]:
+        return aus
     funde = dokumentbetraege(dok.text)[:5] if dok else []
     if betrag in [f.cent for f in funde]:
         return aus | {"betrag": eingabe(betrag)}
@@ -765,9 +822,15 @@ def angebot_tun(request: Request, nr: int, tun: str):
             pr.angebot_entfernen(con, a)
         else:
             raise HTTPException(404)
+        getan = pr.vergleich_abhaken(con, a.projekt_id, heute()) if tun == "annehmen" else ""
     if tun in ("annehmen", "zuruecknehmen"):
         # Kosten und Investitionsplan rechnen aus dem Zuschlag, hier ist nichts nachzutragen
-        text = f"{a.firma} hat den Zuschlag." if tun == "annehmen" else "Der Zuschlag ist zurück."
+        abgehakt = f" „{getan}“ ist abgehakt." if getan else ""
+        text = (
+            f"{a.firma} hat den Zuschlag.{abgehakt}"
+            if tun == "annehmen"
+            else "Der Zuschlag ist zurück."
+        )
         hinweis(request, text)
     return _zu(f"/projekte/{a.projekt_id}#angebote")
 

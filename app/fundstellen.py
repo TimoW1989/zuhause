@@ -164,6 +164,47 @@ def betraege(text: str) -> list[Betrag]:
     return list(funde.values())[:HOECHSTENS]
 
 
+# „Im Betrag sind 700,00 € Arbeitskosten“ oder „Lohnanteil: 700,00 €“
+_LOHNWORT = (
+    r"(?:arbeitskosten|lohnkosten|lohnanteil|arbeitslohn|lohn- und fahrtkosten"
+    r"|arbeits- und fahrtkosten)"
+)
+_LOHN = (
+    re.compile(rf"({_ZAHL})\s?(?:€|EUR\b|Euro\b)\s(?:an\s|für\s)?{_LOHNWORT}\b", re.IGNORECASE),
+    re.compile(
+        rf"\b{_LOHNWORT}\b(?:[^\d€;.]|\b(?:inkl|incl|MwSt|USt)\.){{0,50}}?({_ZAHL})", re.IGNORECASE
+    ),
+)
+
+
+def lohn(text: str) -> Betrag | None:
+    """Der Lohnanteil für die Steuer, nur wenn genau einer dasteht und er nicht netto ist."""
+    text = _glatt(text)
+    for muster in _LOHN:
+        funde = {_cent(m[1]): _stelle(text, *m.span()) for m in muster.finditer(text)}
+        if funde:
+            (cent, stelle), *weitere = funde.items()
+            if weitere or not cent or re.search(r"\bnetto\b", "".join(vars(stelle).values()), re.I):
+                return None
+            return Betrag(cent, stelle)
+    return None
+
+
+_RHYTHMEN = {
+    "jahr": r"\b(?:jahres(?:beitrag|prämie|gebühr|rechnung)|jährlich\w*|pro jahr|im jahr)\b",
+    "halbjahr": r"\b(?:halbjahres(?:beitrag|prämie)|halbjährlich\w*)\b",
+    "quartal": r"\b(?:quartals(?:beitrag|prämie)|vierteljährlich\w*|pro quartal)\b",
+    "monatlich": r"\b(?:monats(?:beitrag|prämie|gebühr|rate)|monatlich\w*|pro monat|im monat)\b",
+}
+
+
+def rhythmus(text: str) -> str:
+    """Wie oft gezahlt wird, wenn der Text nur eines davon nennt."""
+    text = _glatt(text)
+    funde = [k for k, m in _RHYTHMEN.items() if re.search(m, text, re.IGNORECASE)]
+    return funde[0] if len(funde) == 1 else ""
+
+
 def datum(roh: str) -> date | None:
     roh = roh.lower()
     try:

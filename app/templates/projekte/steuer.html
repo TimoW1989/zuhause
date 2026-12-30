@@ -3,14 +3,15 @@
 {% block ueberschrift %}Handwerker und Steuer{% endblock %}
 {% macro zeile(r, grund="") %}<li><span class="text"><a href="/projekte/rechnungen/{{ r.id }}">{{ r.firma }}</a><span class="leise klein">{{ namen[r.projekt_id] }}{% if r.bezahlt %}, bezahlt am {{ datum(r.bezahlt) }}{% endif %}{% if grund %}, {{ grund }}{% endif %}</span></span><span class="summe">{{ euro(r.lohn) }}</span></li>{% endmacro %}
 {% block seite %}
-{% if jahre | length > 1 %}<nav class="knopfleiste" aria-label="Jahr">{% for j in jahre %}<a class="knopf{{ ' knopf-haupt' if j == jahr }}" href="/projekte/steuer?jahr={{ j }}"{% if j == jahr %} aria-current="page"{% endif %}>{{ j }}</a>{% endfor %}</nav>{% endif %}
+{% if jahre | length > 1 %}<nav class="knopfleiste" aria-label="Jahr">{% for j in vorn %}<a class="knopf{{ ' knopf-haupt' if j == jahr }}" href="/projekte/steuer?jahr={{ j }}"{% if j == jahr %} aria-current="page"{% endif %}>{{ j }}</a>{% endfor %}
+  {% if jahre | length > vorn | length %}<details><summary>Frühere Jahre</summary><span class="knopfleiste">{% for j in jahre if j not in vorn %}<a class="knopf" href="/projekte/steuer?jahr={{ j }}">{{ j }}</a>{% endfor %}</span></details>{% endif %}</nav>{% endif %}
 <div class="zwei">
 <div class="stapel">
 <section class="karte" aria-labelledby="t-summe"><h2 id="t-summe">{{ jahr }}</h2>
   <dl class="fluss"><div><dt>Lohn, der zählt</dt><dd>{{ euro(s.lohn) }}</dd></div><div><dt>Weniger Steuer, höchstens</dt><dd>{{ euro(s.ermaessigung) }}</dd></div></dl>
   <p class="leise abstand">{% if not s.zaehlt %}Noch keine überwiesene Rechnung mit Lohnanteil. Den Lohn tragt ihr bei der Rechnung im Projekt ein.{% elif s.frei %}Bis zur Obergrenze zählt noch Lohn von {{ euro_rund(s.frei) }}.{% else %}Die Obergrenze ist erreicht. Was erst im nächsten Jahr bezahlt wird, zählt dort.{% endif %}</p>
 </section>
-{% if s.zaehlt %}<section class="karte" aria-labelledby="t-zaehlt"><h2 id="t-zaehlt">Diese Rechnungen zählen</h2><ul class="punkte">{% for r in s.zaehlt %}{{ zeile(r) }}{% endfor %}</ul></section>{% endif %}
+{% if s.zaehlt %}<section class="karte" aria-labelledby="t-zaehlt"><h2 id="t-zaehlt">Diese Rechnungen zählen</h2>{% for pid, summe, liste in je_projekt %}{% if je_projekt | length > 1 %}<h3 class="gewerk kopfzeile"><span>{{ namen[pid] }}</span><span>{{ euro(summe) }}</span></h3>{% endif %}<ul class="punkte">{% for r in liste %}{{ zeile(r) }}{% endfor %}</ul>{% endfor %}</section>{% endif %}
 {% if s.offen %}<section class="karte" aria-labelledby="t-offen"><h2 id="t-offen">Noch nicht bezahlt</h2><p class="leise">Zählt für {{ jahr }}, wenn ihr bis zum 31. Dezember überweist.</p><ul class="punkte abstand">{% for r in s.offen %}{{ zeile(r) }}{% endfor %}</ul></section>{% endif %}
 {% if s.nicht %}<section class="karte" aria-labelledby="t-nicht"><h2 id="t-nicht">Zählt nicht</h2><ul class="punkte">{% for r, grund in s.nicht %}{{ zeile(r, grund) }}{% endfor %}</ul></section>{% endif %}
 </div>
