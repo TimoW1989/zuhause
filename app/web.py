@@ -159,9 +159,7 @@ def fehlerseite(request: Request, status: int, text: str = "") -> Response:
     elif not text and status == 422:
         text = "Das ließ sich nicht speichern, eine Angabe fehlt oder passt nicht."
     elif not text:
-        text = (
-            "Das gibt es nicht mehr. Gespeichert wurde nichts."
-        )
+        text = "Das gibt es nicht mehr. Gespeichert wurde nichts."
     if "hx-request" in request.headers:
         if request.method == "GET":
             return Response(text, status, media_type="text/plain")

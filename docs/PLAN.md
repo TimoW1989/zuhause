@@ -95,7 +95,8 @@ Vergleich, Zahlungsplan, Nachträge, Unterlagen und Tagebuch erscheinen auf der 
 Jeder Betrag hat genau eine Heimat: Das Projekt besitzt Kosten, Förderung und Zahlungstermine, die Finanzen lesen sie nur. Gerechnet wird in `app/investition_rechnen.py` (rein, ohne Datenbank), verbunden in `app/investition.py`.
 
 - **Heute frei** = Konten mit „zählt für Vorhaben“ − Notgroschen − Vorhandenes der übrigen Sparziele. Was seit dem letzten Kontostand bezahlt wurde oder angekommen ist, wird abgeglichen, bis ein neuer Stand eingetragen ist.
-- **Sechs Jahre** ab heute. Dazu kommt die Rücklage der vollen Monate (der laufende bringt nichts mehr), Förderung erst im Jahr der Auszahlung. Ein Minus geht ins nächste Jahr mit.
+- **Alter Kontostand:** Ein Tag, an dem nichts passiert, ändert den Plan nicht. Die Jahre zählen deshalb auch die Monate zwischen Kontostand und heute, höchstens drei, geschätzt nach den Verträgen und so benannt. „Heute frei“ bleibt bei dem, was wirklich auf den Konten war, und ist ab einem Monat sichtbar veraltet, mit dem Weg „Stand eintragen“ daneben.
+- **Sechs Jahre** ab heute. Dazu kommt die Rücklage der vollen Monate (steht der Kontostand im laufenden, bringt der nichts mehr), Förderung erst im Jahr der Auszahlung. Ein Minus geht ins nächste Jahr mit.
 - **Kosten:** bezahlte und geplante Zahlungen stecken in der Schätzung und zählen nicht dazu. Sind alle Gewerke vergeben, gelten die Aufträge. Fertige und verworfene Vorhaben zählen nur noch mit offenen Rechnungen.
 - **Finanzierung:** Der Kreditbetrag kommt im Jahr des Vorhabens, die Rate senkt die Rücklage ab dem Folgejahr. Ein eingetragener Kredit zum Vorhaben ersetzt sie.
 - Die Reihenfolge bestimmen die Menschen, es gibt keine Punktzahl. Kosten sind ohne zweites Schloss sichtbar, alles aus den Finanzen erst danach.

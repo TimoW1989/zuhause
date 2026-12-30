@@ -68,7 +68,11 @@ def test_nicht_gefunden_ist_eine_seite(c):
 def test_auf_geloeschtes_speichern_ist_eine_seite(c):
     c.post("/einstellungen/bereiche", data={"bereich": ["projekte", "finanzen", "dokumente"]})
     c.get("/")
-    for pfad in ("/finanzen/vertraege/99", "/projekte/99/bearbeiten", "/dokumente/99/erledigt"):
+    for pfad in (
+        "/finanzen/vertraege/99",
+        "/projekte/99/bearbeiten",
+        "/projekte/rechnungen/99/bezahlt",
+    ):
         r = c.post(pfad, data={})
         assert r.status_code == 404 and "<h1>Nicht gefunden</h1>" in r.text, pfad
         assert "detail" not in r.text and "gibt es nicht mehr" in r.text

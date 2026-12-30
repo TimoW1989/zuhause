@@ -15,7 +15,7 @@
 </section>
 <form class="karte" method="post" action="/finanzen/vermoegen/staende">
   <h2>Stände aktualisieren</h2>
-  <p class="leise">{{ "Der letzte Stand ist über drei Monate alt." if alt else "Einmal im Quartal reicht, „Zuhause“ erinnert daran." }}</p>
+  <p class="leise">{{ "Der letzte Stand ist über drei Monate alt." if alt else "Am besten einmal im Monat, damit der Investitionsplan stimmt. Nach drei Monaten erinnert „Zuhause“ daran." }}</p>
   <div class="formular abstand-klein">
   {{ m.fehlermeldung(fehler) }}
   {{ g.text("tag", "Stand vom", f.tag or heute.isoformat(), art="date", pflicht=true) }}

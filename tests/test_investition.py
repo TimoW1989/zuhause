@@ -194,6 +194,80 @@ def test_sparziele_auf_den_cent():
     assert sum(m.sparen for m in folge) == 150_00
 
 
+# --- Kontostand von früher -----------------------------------------------------------------------
+
+STAND = date(2026, 12, 30)
+GEHALT = fr.Posten("Gehalt", 2000_00, date(2027, 1, 1), einnahme=True, stand=STAND)
+MIETE = fr.Posten("Miete", 1200_00, date(2027, 1, 3), stand=STAND)
+
+
+def _folge(tag, *mehr, stand=STAND, bis=None, ziele=()):
+    """Gehalt 2.000, Miete 1.200, Budget 300: 500 im Monat bleiben."""
+    return ir.monatsfolge([GEHALT, MIETE, *mehr], [], 300_00, list(ziele), tag, stand, bis or stand)
+
+
+def test_ein_tag_ohne_ereignis_aendert_den_plan_nicht():
+    # 2027: 10.000 + 12 · 500 = 16.000, danach je 6.000 mehr
+    vorher = saldo([], 10000_00, _folge(STAND), STAND)
+    assert vorher[:3] == [(10000_00,) * 2, (16000_00,) * 2, (22000_00,) * 2]
+    for tag in (date(2027, 1, 1), date(2027, 1, 31), date(2027, 2, 1), date(2027, 3, 2)):
+        plan = ir.rechne([], 10000_00, _folge(tag), tag)
+        assert [j.saldo for j in plan][:2] == vorher[1:3], tag
+        assert (plan[0].monate, plan[0].nachtrag) == (12, tag.month)
+
+
+def test_bezahlte_rechnung_seit_dem_stand_zaehlt_genau_einmal():
+    """10.000 am 30.12., 4.000 im Februar bezahlt: Ende 2027 sind es 12.000."""
+    tag, offen = date(2027, 3, 2), Zahlung(4000_00, date(2027, 2, 10))
+    x = v(1, 2027, stand="laeuft", zusagen=4000_00, vergeben=True, zahlungen=(offen,))
+    assert saldo([x], 10000_00, _folge(STAND), STAND)[1] == (12000_00,) * 2
+    bezahlt = replace(x, zahlungen=(replace(offen, bezahlt=date(2027, 2, 10)),))
+    assert saldo([bezahlt], 6000_00, _folge(tag), tag)[0] == (12000_00,) * 2
+
+
+def test_stand_aus_dem_laufenden_monat_bringt_keinen_zusaetzlichen():
+    tag = date(2027, 3, 20)
+    folge = _folge(tag, stand=date(2027, 3, 2))
+    assert folge[0].normal == 0 and folge[0].nachtrag == 0
+    assert ir.rechne([], 0, folge, tag)[0].monate == 9
+    # Ein Konto von Dezember, eines von März: Im neuen steckt die Ersparnis vielleicht schon
+    assert _folge(tag, bis=date(2027, 3, 2))[0].nachtrag == 0
+    assert _folge(tag, bis=date(2027, 2, 2))[0].normal == 500_00
+
+
+def test_hoechstens_drei_monate_werden_geschaetzt():
+    folge = _folge(date(2027, 9, 5))
+    assert (folge[0].nachtrag, folge[0].normal) == (3, 1500_00)
+    assert ir.monatsfolge([MIETE], [], 0, [], date(2027, 3, 2), STAND, STAND)[0].nachtrag == 0
+
+
+def test_sparziel_und_einmaliges_seit_dem_stand():
+    """1.200 bis Dezember, 100 im Monat: Mit jedem Monat ohne Eintrag wird die Rate höher, die
+    Summe bleibt. Das Sofa vom Februar fehlt auf dem Konto, bis ein neuer Stand da ist."""
+    ziel = fr.Ziel("Rad", 1200_00, 0, date(2027, 12, 31))
+    sofa = fr.Posten("Sofa", 700_00, date(2027, 2, 5), "einmalig", stand=STAND)
+    for tag in (STAND, date(2027, 1, 1), date(2027, 2, 20), date(2027, 3, 2)):
+        plan = ir.rechne([], 10000_00, _folge(tag, sofa, ziele=[ziel]), tag)
+        j = next(j for j in plan if j.jahr == 2027)
+        # 10.000 + 6.000 − 1.200 − 700
+        assert j.saldo == (14100_00,) * 2, tag
+        assert j.einmalig == [("Sofa", 700_00)]
+    # Der Stand vom 5. Februar kennt das Sofa schon
+    folge = _folge(date(2027, 2, 20), sofa, stand=date(2027, 2, 5))
+    assert folge[0].einmalig == ()
+
+
+def test_raten_der_finanzierung_gehen_auch_von_den_geschaetzten_monaten_ab():
+    tag, fin = date(2027, 2, 10), Finanzierung(6000_00, 5, 0, da=date(2026, 5, 1))
+    x = v(1, 2026, stand="fertig", fin=fin)
+    folge = _folge(tag, stand=date(2026, 11, 20))  # Dezember, Januar, Februar
+    assert folge[0].nachtrag == 3
+    plan = ir.rechne([x], 0, folge, tag)
+    # Im Dezember 2026 gab es noch keine Rate: 2 + 10 Monate zu 100
+    assert plan[0].raten == 1200_00 and plan[0].ruecklage == 13 * 500_00
+    assert ir.monatsstaende([x], 0, folge, tag)[0].zugang == 1500_00 - 200_00
+
+
 # --- Kosten eines Vorhabens ----------------------------------------------------------------------
 
 
@@ -881,3 +955,16 @@ def test_ohne_finanzen_zeigt_der_plan_nur_kosten(an):
 def test_plan_braucht_eine_anmeldung(an):
     an.post("/abmelden")
     assert an.get("/projekte/plan").headers["location"].startswith("/login")
+
+
+def test_alter_kontostand_ist_neben_der_zahl_zu_sehen(an):
+    tag = heute()
+    with an.app.state.db.schreiben() as con:
+        finanzen.konto_anlegen(con, "A", 1000_00, plus_monate(tag, -1) + timedelta(days=1), True)
+    for seite in ("/projekte/plan", "/finanzen/vorhaben"):
+        assert "veraltet" not in an.get(seite).text
+    with an.app.state.db.schreiben() as con:
+        con.execute("UPDATE finanz_kontostand SET tag = ?", (plus_monate(tag, -1).isoformat(),))
+    for seite in ("/projekte/plan", "/finanzen/vorhaben"):
+        text = an.get(seite).text
+        assert "Diese Zahl ist veraltet" in text and "Stand eintragen" in text
