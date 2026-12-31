@@ -82,5 +82,5 @@ def create_app():
         ),
         "sensor.filter_rest": ("12", "Filter Rest", {"unit_of_measurement": "%"}),
     }
-    attrappen.modell_dauer = 1.5  # damit der Zustand „entsteht gerade“ zu sehen ist
+    attrappen.modell_dauer = 3  # damit „entsteht gerade“ auch auf langsamen Rechnern zu messen ist
     return _create_app(transport=attrappen)
