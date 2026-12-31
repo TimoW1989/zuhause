@@ -1090,7 +1090,7 @@ def test_passt_auf_den_bildschirm(browser, server, zustand, pfad, groesse, schem
         if pfad.startswith("/dokumente/neu") or pfad == "/dokumente":
             expect(seite.get_by_text("Einladung zum Sommerfest")).to_be_visible()
         if pfad == "/astro":
-            expect(seite.get_by_text("Klarer Himmel in Prozent")).to_be_visible()
+            expect(seite.get_by_text("Punkte je Stunde")).to_be_visible()
         pruefen(seite, groesse, schema, re.sub(r"\W+", "-", pfad.strip("/")) or "start")
         assert not fehler
     finally:

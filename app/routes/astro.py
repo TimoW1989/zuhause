@@ -16,6 +16,7 @@ from app.einstellungen import EingabeFehler
 from app.haushalt import datum
 from app.objekte import ARTEN, OBJEKTE, Objekt
 from app.routes.haushalt import eingaben
+from app.routes.start import MONATE, WOCHENTAGE
 from app.web import angemeldet, heute, hinweis, render
 
 router = APIRouter(dependencies=[Depends(angemeldet)])
@@ -52,7 +53,7 @@ def _himmel(wolken: float) -> str:
 
 def _wetter(n: astro.Nacht) -> str:
     offen = [s for s in n.stunden if not s.vorbei]
-    zeit = [s for s in offen if n.fenster and n.fenster[0] <= s.beginn < n.fenster[1]] or offen
+    zeit = [s for s in offen if n.in_bester_zeit(s)] or offen
     if not zeit:
         art = "Dunkel" if n.ganz_dunkel else "Dämmrig, nie ganz dunkel,"
         return f"{art} von {_uhr(n.dunkel_ab)} bis {_uhr(n.dunkel_bis)} Uhr."
@@ -68,7 +69,7 @@ def _wetter(n: astro.Nacht) -> str:
 
 
 def _mond(m: astro.Mond) -> str:
-    if not m.scheint:
+    if not m.scheint or m.anteil < 10:  # eine schmale Sichel macht den Himmel nicht hell
         return "Der Mond stört nicht."
     if m.aufgang and not (m.untergang and m.untergang < m.aufgang):
         return f"Der Mond geht um {_uhr(m.aufgang)} Uhr auf ({m.anteil}\u00a0%)."
@@ -82,13 +83,24 @@ def begruendung(n: astro.Nacht) -> str:
     return f"{_wetter(n)} {_mond(n.mond)}"
 
 
+def _naechste_gute(n: astro.Nacht) -> str:
+    von, bis = (_uhr(t, False) for t in n.fenster)
+    return f"{WOCHENTAGE[n.tag.weekday()]}, {von} bis {bis} Uhr, {n.punkte} Punkte"
+
+
+def _monate(o: Objekt, ort) -> str:
+    if (m := astro.beste_monate(o, ort)) is None:
+        return "Steht das ganze Jahr hoch genug."
+    return f"Am besten von {MONATE[m[0] - 1]} bis {MONATE[m[1] - 1]}."
+
+
 def _verlauf(n: astro.Nacht) -> list[dict]:
-    """Je dunkler Stunde: wie klar der Himmel ist und ob sie zur besten Zeit gehört."""
+    """Je dunkler Stunde: ihre Punkte und ob sie zur besten Zeit gehört."""
     return [
         {
             "uhr": s.beginn.astimezone(TZ).hour,
-            "klar": round(100 - s.wetter.wolken),
-            "gut": bool(n.fenster and n.fenster[0] <= s.beginn < n.fenster[1]),
+            "punkte": s.punkte,
+            "gut": n.in_bester_zeit(s),
             "vorbei": s.vorbei,
         }
         for s in n.stunden
@@ -136,15 +148,17 @@ def _laden(request: Request):
 
 @router.get("/teile/astro")
 def kachel(request: Request):
-    """Nur wenn sich die Nacht lohnen kann. Sonst leer, dann fällt die Kachel ganz weg."""
+    """Nur ab der eingestellten Punktzahl. Sonst leer, dann fällt die Kachel ganz weg."""
     state = request.app.state
     liste, _ = _laden(request)
     n = liste[0] if liste else None
-    if n is None or n.urteil not in ("gut", "mittel"):
-        return HTMLResponse("")
     with state.db.lesen() as con:
         a = einstellungen.astro(con)
-    tipp = next(iter(astro.vorschlaege(n, a.ort, *a.bildfeld)), None)
+        schon = frozenset(x.objekt.kennung for x in aufnahmen.alle(con))
+    if n is None or n.punkte is None or n.punkte < a.kachel_ab:
+        return HTMLResponse("")
+    ziele = [] if n.urteil == "schlecht" else astro.vorschlaege(n, a.ort, *a.bildfeld, schon)
+    tipp = ziele[0] if ziele else None
     return render(
         request,
         "teile/astro.html",
@@ -168,6 +182,12 @@ def seite(request: Request):
         with request.app.state.db.lesen() as con:
             a = einstellungen.astro(con)
             bisher = aufnahmen.alle(con)
+        gute = next((x for x in liste[1:] if x.urteil == "gut"), None)
+        # Heute wird es nichts: dann gleich zeigen, was in der nächsten guten Nacht passt
+        ziel = gute if gute and n.urteil == "schlecht" else n
+        minuten = {}
+        for x in bisher:
+            minuten[x.objekt.kennung] = minuten.get(x.objekt.kennung, 0) + (x.minuten or 0)
         ctx |= {
             "n": n,
             "ueberschrift": ueberschrift(n),
@@ -175,21 +195,29 @@ def seite(request: Request):
             "stand": "" if fehler else _wetter_stand(request.app.state),
             "stunden": _verlauf(n),
             "dunkel": (_uhr(n.dunkel_ab), _uhr(n.dunkel_bis)),
+            "naechste_gute": _naechste_gute(gute) if gute else "",
+            "ziel_tag": "" if ziel is n else WOCHENTAGE[ziel.tag.weekday()],
             "objekte": [
                 {
                     "v": v,
                     "art": ARTEN[v.objekt.art],
                     "zeit": f"{_uhr(v.von)} bis {_uhr(v.bis)} Uhr",
+                    "bisher": aufnahmen.dauer(m) if (m := minuten.get(v.objekt.kennung)) else "",
                     "zuletzt": next((x.tag for x in bisher if x.objekt == v.objekt), None),
                 }
-                for v in astro.vorschlaege(n, a.ort, *a.bildfeld)
+                for v in astro.vorschlaege(ziel, a.ort, *a.bildfeld, frozenset(minuten))
             ],
             "teleskop": a.name,
             "aufnahmen": bisher[:3],
             "datum": lambda t: datum(t, heute()),
             "woche": [
-                {"tag": TAGE[x.tag.weekday()], "punkte": x.punkte, "urteil": x.urteil}
-                for x in liste
+                {
+                    "tag": TAGE[x.tag.weekday()],
+                    "punkte": x.punkte,
+                    "urteil": x.urteil,
+                    "zeit": [_uhr(t, False) for t in x.fenster] if x.urteil == "gut" else [],
+                }
+                for x in liste[1:]
             ],
         }
     return render(request, "astro.html", **ctx)
@@ -230,7 +258,14 @@ def _heute_nacht(request: Request, o: Objekt) -> dict:
     v = astro.heute_nacht(o, liste[0], a.ort, *a.bildfeld)
     zeit = f"{_uhr(v.von)} bis {_uhr(v.bis)} Uhr" if v else ""
     passt, _ = astro.passt(o, *a.bildfeld)
-    return {"stand": True, "v": v, "zeit": zeit, "passt": passt, "teleskop": a.name}
+    return {
+        "stand": True,
+        "v": v,
+        "zeit": zeit,
+        "passt": passt,
+        "teleskop": a.name,
+        "monate": _monate(o, a.ort),
+    }
 
 
 def _objekt(request: Request, o: Objekt, w: dict | None = None, fehler: str = ""):

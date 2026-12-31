@@ -979,6 +979,7 @@ def _astro(request: Request, status: int = 200, werte: dict | None = None, fehle
         "kurz": _grad(a.feld[1]),
         "handy": a.handy,
         "ab": a.ab,
+        "kachel_ab": a.kachel_ab,
     }
     return _seite(
         request,
@@ -1023,6 +1024,7 @@ def astro_speichern(
     kurz: str = Form("1,5"),
     handy: str = Form(""),
     ab: str = Form("70"),
+    kachel_ab: str = Form("40"),
 ):
     werte = {
         "breite": breite[:20],
@@ -1032,12 +1034,14 @@ def astro_speichern(
         "kurz": kurz[:20],
         "handy": handy,
         "ab": ab[:20],
+        "kachel_ab": kachel_ab[:20],
     }
     try:
         ort = Ort(e.grad(breite, "Breitengrad", -66, 66), e.grad(laenge, "Längengrad", -180, 180))
         feld = (0.2, 20.0)
         seiten = sorted((e.grad(lang, "Bildfeld", *feld), e.grad(kurz, "Bildfeld", *feld)))
-        schwelle = round(e.grad(ab, "Punkte", 1, 100))
+        schwelle = round(e.grad(ab, "Punkte für die Nachricht", 1, 100))
+        kachel = round(e.grad(kachel_ab, "Punkte für die Kachel", 0, 100))
         if handy and not re.fullmatch(r"mobile_app_[a-z0-9_]{1,80}", handy):
             raise e.EingabeFehler("Dieses Handy gibt es nicht.")
         if teleskop not in (*TELESKOPE, "eigenes"):
@@ -1045,7 +1049,7 @@ def astro_speichern(
     except e.EingabeFehler as f:
         return _astro(request, 422, werte, str(f))
     with request.app.state.db.schreiben() as con:
-        e.astro_setzen(con, e.Astro(ort, teleskop, (seiten[1], seiten[0]), handy, schwelle))
+        e.astro_setzen(con, e.Astro(ort, teleskop, (seiten[1], seiten[0]), handy, schwelle, kachel))
         schema = "https" if request.app.state.settings.https else request.url.scheme
         e.setzen(con, "astro_adresse", f"{schema}://{request.headers['host']}/astro")
     hinweis(request, "Astro gespeichert.")

@@ -5,11 +5,11 @@
     <svg class="nh-ring" viewBox="0 0 64 64" role="img" aria-label="{{ n.punkte }} von 100 Punkten"><circle cx="32" cy="32" r="28"/><circle class="nh-wert" cx="32" cy="32" r="28" pathLength="100" stroke-dasharray="{{ n.punkte }} 100" transform="rotate(-90 32 32)"/><text x="32" y="33" text-anchor="middle" dominant-baseline="middle">{{ n.punkte }}</text></svg>
     <div><p class="nh-satz">{{ ueberschrift }}</p><p>{{ wetter }}</p></div>
   </div>
-  <ol class="nh-verlauf" aria-hidden="true">{% for s in stunden %}<li class="{{ 'gut' if s.gut }}{{ ' vorbei' if s.vorbei }}"><svg viewBox="0 0 10 100" preserveAspectRatio="none"><rect y="{{ 100 - s.klar }}" width="10" height="{{ s.klar }}"/></svg><span>{{ s.uhr if s.uhr % 2 == 0 else "" }}</span></li>{% endfor %}</ol>
+  <ol class="nh-verlauf" aria-hidden="true">{% for s in stunden %}<li class="{{ 'gut' if s.gut }}{{ ' vorbei' if s.vorbei }}"><svg viewBox="0 0 10 100" preserveAspectRatio="none"><rect y="{{ 100 - s.punkte }}" width="10" height="{{ s.punkte }}"/></svg><span>{{ s.uhr if s.uhr % 2 == 0 else "" }}</span></li>{% endfor %}</ol>
   <ul class="nh-dazu">
     <li><svg class="nh-mond" viewBox="-11 -11 22 22" aria-hidden="true"><circle r="10"/><path d="{{ n.mond.form }}"/></svg><span>{{ mond }}</span></li>
     {% if tipp %}<li>{{ symbol("stern") }}<span>Tipp: <a href="/astro/objekte/{{ tipp.objekt.adresse }}">{{ tipp.objekt.name }}</a>, {{ tipp_zeit }}</span></li>{% endif %}
   </ul>
-  <p class="klein">Balken: klarer Himmel je Stunde{% if n.fenster %}, hell die beste Zeit{% endif %}. Wetter von {{ stand }} Uhr.</p>
+  <p class="klein">Balken: Punkte je Stunde{% if n.fenster %}, hell die beste Zeit{% endif %}. Wetter von {{ stand }} Uhr.</p>
 </section>
 {{ handykachel("Heute Nacht", "/astro", symbol("stern"), ueberschrift, n.punkte ~ " von 100 Punkten") }}

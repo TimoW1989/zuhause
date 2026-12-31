@@ -8,20 +8,30 @@
 {% if ohne_ort %}<section class="karte"><p>Für Sonne, Mond und Wetter fehlt noch der Standort.</p>{% if person.verwalter %}<p class="abstand"><a class="knopf knopf-haupt" href="/einstellungen/astro">Standort eintragen</a></p>{% endif %}</section>{% endif %}
 {% if fehler %}<p class="meldung meldung-warnung">{{ fehler }}</p>{% endif %}
 {% if n %}
+<div class="zwei oben">
+<div class="stapel">
 <section class="karte urteil urteil-{{ n.urteil }}" aria-labelledby="t-urteil">
   {% if n.punkte is not none %}<p class="punktzahl"><span class="nur-sr">Punkte von 100: </span>{{ n.punkte }}</p>{% endif %}
-  <div><h2 id="t-urteil">{{ ueberschrift }}</h2><p>{{ text }}</p></div>
+  <div><h2 id="t-urteil">{{ ueberschrift }}</h2><p>{{ text }}</p>
+  {% if n.urteil in ("schlecht", "mittel") %}<p class="naechste-gute">{% if naechste_gute %}Nächste gute Nacht: <strong>{{ naechste_gute }}</strong>{% else %}In den nächsten Tagen ist keine gute Nacht in Sicht.{% endif %}</p>{% endif %}</div>
 </section>
-{% if stunden %}
+{% if stunden and n.urteil != "schlecht" %}
 <section class="karte" aria-labelledby="t-himmel">
-  <div class="kopfzeile"><h2 id="t-himmel">Klarer Himmel in Prozent</h2><span class="leise klein">{{ "dunkel" if n.ganz_dunkel else "dämmrig, nie ganz dunkel," }} von {{ dunkel[0] }} bis {{ dunkel[1] }} Uhr</span></div>
-  <ol class="nacht">{% for s in stunden %}<li class="{{ 'gut' if s.gut }}{{ ' vorbei' if s.vorbei }}"><span class="klar">{{ s.klar }}</span><svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true"><rect y="{{ 100 - s.klar }}" width="10" height="{{ s.klar }}"/></svg><span>{{ s.uhr }}<span class="nur-sr"> Uhr</span></span></li>{% endfor %}</ol>
+  <div class="kopfzeile"><h2 id="t-himmel">Punkte je Stunde</h2><span class="leise klein">{{ "dunkel" if n.ganz_dunkel else "dämmrig, nie ganz dunkel," }} von {{ dunkel[0] }} bis {{ dunkel[1] }} Uhr</span></div>
+  <ol class="nacht">{% for s in stunden %}<li class="{{ 'gut' if s.gut }}{{ ' vorbei' if s.vorbei }}"><span class="klar">{{ s.punkte }}</span><svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true"><rect y="{{ 100 - s.punkte }}" width="10" height="{{ s.punkte }}"/></svg><span>{{ s.uhr }}<span class="nur-sr"> Uhr</span></span></li>{% endfor %}</ol>
 </section>
 {% endif %}
+{% if not fehler and woche %}<section class="karte" aria-labelledby="t-woche">
+  <h2 id="t-woche">Die nächsten Nächte</h2>
+  <ol class="naechte">{% for x in woche %}<li class="nacht-{{ x.urteil }}"><span>{{ x.tag }}</span><strong>{{ x.punkte if x.punkte is not none else "–" }}</strong>{% if x.zeit %}<span class="zeit">{{ x.zeit[0] }}<span aria-hidden="true">–</span><span class="nur-sr"> bis </span>{{ x.zeit[1] }}</span>{% endif %}</li>{% endfor %}</ol>
+  <p class="leise klein">Punkte von 100 aus Wolken, Mond, Wind und Feuchte. Ab 60 lohnt es sich. Je weiter weg, desto unsicherer.</p>
+</section>{% endif %}
+</div>
+<div class="stapel">
 <section class="karte" aria-labelledby="t-objekte">
-  <div class="kopfzeile"><h2 id="t-objekte">Passt {{ "heute Nacht" if n.urteil != "schlecht" else "bei klarem Himmel" }}</h2><span class="leise klein">Bildfeld: {{ teleskop }}</span></div>
+  <div class="kopfzeile"><h2 id="t-objekte">Passt {{ "am " ~ ziel_tag if ziel_tag else "heute Nacht" if n.urteil != "schlecht" else "bei klarem Himmel" }}</h2><span class="leise klein">Bildfeld: {{ teleskop }}</span></div>
   <ul class="punkte">
-    {% for o in objekte %}<li><span class="zeichen zeichen-stern">{{ symbol("stern") }}</span><span class="text"><a class="objekt" href="/astro/objekte/{{ o.v.objekt.adresse }}">{{ o.v.objekt.name }} <span class="leise klein">{{ o.v.objekt.kennung }}</span></a><span class="leise klein">{{ o.art }}, {{ o.zeit }}, bis {{ o.v.hoehe }}° hoch im {{ o.v.richtung }}{% if o.zuletzt %}. Zuletzt aufgenommen am {{ datum(o.zuletzt) }}{% endif %}</span></span><span class="marke{{ ' marke-gut' if o.v.passt in ('füllt das Bild', 'passt gut') }}">{{ o.v.passt }}</span></li>
+    {% for o in objekte %}<li><span class="zeichen zeichen-stern">{{ symbol("stern") }}</span><span class="text"><a class="objekt" href="/astro/objekte/{{ o.v.objekt.adresse }}">{{ o.v.objekt.name }} <span class="leise klein">{{ o.v.objekt.kennung }}</span></a><span class="leise klein">{{ o.art }}, {{ o.zeit }}, bis {{ o.v.hoehe }}° hoch im {{ o.v.richtung }}{% if o.v.tief %}, steht hier immer tief{% endif %}{% if o.zuletzt %}. {% if o.bisher %}Bisher {{ o.bisher }}, zuletzt{% else %}Zuletzt aufgenommen{% endif %} am {{ datum(o.zuletzt) }}{% endif %}</span></span><span class="marke{{ ' marke-gut' if o.v.passt in ('füllt das Bild', 'passt gut') }}">{{ o.v.passt }}</span></li>
     {% else %}<li class="leise">In der dunklen Zeit steht gerade nichts Passendes hoch genug.</li>{% endfor %}
   </ul>
 </section>
@@ -30,11 +40,8 @@
   {% if aufnahmen %}{{ m.liste(aufnahmen, datum) }}{% else %}<p class="leise">Noch keine. Tippe oben auf ein Objekt und halte fest, wie die Aufnahme lief.</p>{% endif %}
   <p class="abstand"><a class="knopf" href="/astro/aufnahmen">{{ "Alle Aufnahmen" if aufnahmen else "Aufnahme eintragen" }}</a></p>
 </section>
-{% if not fehler %}<section class="karte" aria-labelledby="t-woche">
-  <h2 id="t-woche">Die nächsten Nächte</h2>
-  <ol class="naechte">{% for x in woche %}<li class="nacht-{{ x.urteil }}"><span>{{ x.tag }}</span><strong>{{ x.punkte if x.punkte is not none else "–" }}</strong></li>{% endfor %}</ol>
-  <p class="leise klein">Punkte von 100 aus Wolken, Mond, Wind und Feuchte. Ab 60 lohnt es sich.</p>
-</section>{% endif %}
+</div>
+</div>
 <p class="leise klein">Wetter: <a href="https://open-meteo.com/" rel="noreferrer">Open-Meteo.com</a>{% if stand %}, Stand {{ stand }} Uhr{% endif %}</p>
 {% endif %}
 {% endblock %}

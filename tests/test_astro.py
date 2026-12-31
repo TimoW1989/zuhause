@@ -4,6 +4,7 @@ import json
 import re
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
+from itertools import pairwise
 
 import httpx
 import pytest
@@ -112,13 +113,74 @@ def test_vorschlaege():
     liste = astro.vorschlaege(n, ORT, 1.29, 0.73)
     assert len(liste) == astro.ANZAHL
     assert len({v.objekt.art for v in liste}) >= 2
-    assert all(astro.HOEHE_AB <= v.hoehe <= astro.HOEHE_BIS and v.von < v.bis for v in liste)
+    assert all(astro.TIEFSTENS <= v.hoehe <= astro.HOEHE_BIS and v.von < v.bis for v in liste)
 
 
 def test_passt_ins_bild():
     s50 = (1.29, 0.73)
     texte = [astro.passt(_objekt(k), *s50)[0] for k in ("M31", "M42", "M27", "M57")]
     assert texte == ["nur als Mosaik", "füllt das Bild", "passt gut", "klein"]
+
+
+def _nacht(*punkte):
+    """Eine Nacht, deren erste Stunden so klar sind wie angegeben; mondlos am 7. Januar."""
+    tag = date(2027, 1, 7)
+    ab = astro.dunkelheit(ORT, tag)[0].replace(minute=0, second=0)
+    w = {ab + timedelta(hours=i): Wetter(100 - p, 60, 5, 0) for i, p in enumerate(punkte)}
+    return astro.bewerten(ORT, tag, w, NACHMITTAG)
+
+
+def test_punkte_und_uhrzeit_meinen_dieselbe_zeit():
+    n = _nacht(0, 52, 52, 52, 52, 52, 52, 20, 95, 95, 95)
+    gut = [i for i, s in enumerate(n.stunden) if n.in_bester_zeit(s)]
+    assert gut[-3:] == [len(n.stunden) - 3 + i for i in range(3)] and len(gut) == 3
+    assert n.punkte == 95
+
+
+def test_fenster_liegt_im_dunkeln():
+    n = astro.bewerten(ORT, TAG, _wetter(), NACHMITTAG)
+    assert n.fenster[0] >= n.dunkel_ab and n.fenster[1] <= n.dunkel_bis
+    assert all(n.in_bester_zeit(s) for s in n.stunden)
+    assert min(v.von for v in astro.vorschlaege(n, ORT, 1.29, 0.73)) >= n.dunkel_ab
+
+
+def test_vergangenes_wird_auch_ohne_wetter_nicht_vorgeschlagen():
+    jetzt = datetime(2026, 12, 30, 1, 10, tzinfo=UTC)
+    for wetter in ({}, _wetter()):
+        n = astro.bewerten(ORT, TAG, wetter, jetzt)
+        assert all(v.von >= jetzt for v in astro.vorschlaege(n, ORT, 1.29, 0.73))
+
+
+def test_tiefe_sommerziele_kommen_vor():
+    m8 = _objekt("M8")
+    assert astro.TIEFSTENS <= astro.mindesthoehe(m8, ORT) < astro.HOEHE_AB
+    ab = datetime(2026, 7, 14, 21, 30, tzinfo=UTC)
+    v, _ = astro.sichtbar(m8, [ab + timedelta(minutes=30 * i) for i in range(5)], ORT, 1.29, 0.73)
+    assert v.tief and v.hoehe < 20
+    assert astro.mindesthoehe(_objekt("M42"), ORT) == astro.HOEHE_AB
+
+
+def test_im_zenit_reisst_die_zeit_ab():
+    m51 = _objekt("M51")
+    zeiten = [datetime(2026, 4, 14, 20, tzinfo=UTC) + timedelta(minutes=30 * i) for i in range(16)]
+    _, oben = astro.sichtbar(m51, zeiten, ORT, 1.29, 0.73)
+    assert len(oben) < len(zeiten)
+    assert all(astro.stand(m51, ORT, t)[0] <= astro.HOEHE_BIS for t in oben)
+    assert all(b - a == timedelta(minutes=30) for a, b in pairwise(oben))
+
+
+def test_aufgenommenes_rueckt_nach_hinten():
+    n = astro.bewerten(ORT, date(2027, 1, 7), _wetter(stunden=400), NACHMITTAG)
+    erstes = astro.vorschlaege(n, ORT, 1.29, 0.73)[0].objekt.kennung
+    danach = astro.vorschlaege(n, ORT, 1.29, 0.73, frozenset({erstes}))
+    assert danach[0].objekt.kennung != erstes
+
+
+@pytest.mark.parametrize(
+    ("kennung", "monate"), [("M42", (12, 2)), ("M31", (10, 12)), ("M81", None), ("M8", (6, 8))]
+)
+def test_beste_monate(kennung, monate):
+    assert astro.beste_monate(_objekt(kennung), ORT) == monate
 
 
 # --- Seite und Einstellungen -------------------------------------------------------------------
@@ -153,7 +215,7 @@ def test_ohne_standort_kommt_ein_hinweis(c, attrappen):
 def test_seite_und_kachel(c, attrappen):
     _einschalten(c, **DATEN)
     seite = c.get("/astro").text
-    assert "Klarer Himmel in Prozent" in seite and "Seestar S50" in seite
+    assert "Punkte je Stunde" in seite and "Seestar S50" in seite
     assert "Die nächsten Nächte" in seite and "Open-Meteo.com" in seite
     kachel = c.get("/teile/astro").text
     assert (
@@ -169,6 +231,20 @@ def test_seite_und_kachel(c, attrappen):
     assert "authorization" not in attrappen.aufrufe[0].headers
 
 
+def test_schlechte_nacht_zeigt_zuerst_die_naechste_gute(c, monkeypatch):
+    _einschalten(c, **DATEN)
+    heute = astro.bewerten(ORT, date(2027, 1, 7), _wetter(stunden=400), NACHMITTAG)
+    schlecht = replace(heute, punkte=6, fenster=None)
+    gut = astro.bewerten(ORT, date(2027, 1, 9), _wetter(stunden=400), NACHMITTAG)
+    monkeypatch.setattr("app.routes.astro.naechte", lambda _: [schlecht, schlecht, gut])
+    seite = c.get("/astro").text
+    assert re.search(r"Nächste gute Nacht: <strong>Samstag, \d+ bis \d+ Uhr, \d+ Punkte", seite)
+    assert "Passt am Samstag" in seite and "Punkte je Stunde" not in seite
+    monkeypatch.setattr("app.routes.astro.naechte", lambda _: [schlecht, schlecht])
+    seite = c.get("/astro").text
+    assert "keine gute Nacht in Sicht" in seite and "Passt bei klarem Himmel" in seite
+
+
 def test_kachel_faellt_weg_wenn_es_sich_nicht_lohnt(c, attrappen, monkeypatch):
     _einschalten(c, **DATEN)
     schlecht = replace(astro.bewerten(ORT, TAG, _wetter(), NACHMITTAG), punkte=6, fenster=None)
@@ -178,6 +254,15 @@ def test_kachel_faellt_weg_wenn_es_sich_nicht_lohnt(c, attrappen, monkeypatch):
     mittel = replace(schlecht, punkte=45)
     monkeypatch.setattr("app.routes.astro.naechte", lambda _: [mittel])
     assert "Vielleicht" in c.get("/teile/astro").text
+    # Die Grenze ist einstellbar, 0 zeigt die Kachel immer
+    _einschalten(c, **DATEN, kachel_ab="46")
+    assert c.get("/teile/astro").text == ""
+    _einschalten(c, **DATEN, kachel_ab="45")
+    assert "Vielleicht" in c.get("/teile/astro").text
+    assert 'value="45"' in c.get("/einstellungen/astro").text
+    _einschalten(c, **DATEN, kachel_ab="0")
+    monkeypatch.setattr("app.routes.astro.naechte", lambda _: [schlecht])
+    assert "Lohnt sich nicht" in c.get("/teile/astro").text
 
 
 @pytest.mark.parametrize(
@@ -224,6 +309,8 @@ def test_wetter_aus(c, attrappen):
         {"laenge": "500"},
         {"teleskop": "fernglas"},
         {"ab": "0"},
+        {"kachel_ab": "101"},
+        {"kachel_ab": "viel"},
         {"handy": "../../turn_off"},
         {"teleskop": "eigenes", "lang": "0"},
     ],
@@ -245,7 +332,7 @@ def test_standort_aus_home_assistant(c):
     seite = c.get("/einstellungen/astro").text
     assert "mobile_app_handy" in seite
     assert 'value="50,1235"' in seite and 'value="9,9877"' in seite
-    assert seite.index(">Standort<") < seite.index("Breitengrad") < seite.index(">Teleskop und")
+    assert seite.index(">Standort<") < seite.index("Breitengrad") < seite.index(">Teleskop<")
 
 
 def test_eigenes_bildfeld(c):

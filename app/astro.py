@@ -20,6 +20,7 @@ FENSTER_AB = 50  # so viele Punkte braucht eine Stunde, um zum Fenster zu gehör
 LOHNT_AB = 60
 VIELLEICHT_AB = 40
 HOEHE_AB = 25  # tiefer stören Dunst und Häuser
+TIEFSTENS = 12  # für Ziele, die hier nie höher kommen
 HOEHE_BIS = 85  # im Zenit kommt die Nachführung nicht mit
 ANZAHL = 6
 
@@ -88,6 +89,12 @@ class Nacht:
     stunden: tuple[Stunde, ...]
     punkte: int | None  # None: keine Vorhersage
     fenster: tuple[datetime, datetime] | None
+    ab_jetzt: datetime | None = None  # der Rest einer schon laufenden Nacht beginnt hier
+
+    def in_bester_zeit(self, s: Stunde) -> bool:
+        return bool(self.fenster and s.beginn < self.fenster[1]) and (
+            s.beginn + STUNDE > self.fenster[0]
+        )
 
     @property
     def urteil(self) -> str:
@@ -106,6 +113,7 @@ class Vorschlag:
     bis: datetime
     hoehe: int
     richtung: str
+    tief: bool = False  # kommt hier nie hoch
 
 
 def _zeit(t: datetime) -> astronomy.Time:
@@ -171,16 +179,37 @@ def punkte(w: Wetter, mondlicht: float) -> int:
     return round(wert)
 
 
-def _fenster(stunden: list[Stunde]) -> tuple[Stunde, ...]:
-    """Die beste zusammenhängende Folge guter Stunden."""
-    folgen: list[list[Stunde]] = [[]]
-    for s in stunden:
+def _bestes(stunden: list[Stunde]) -> tuple[int, tuple[Stunde, ...]]:
+    """Punkte der besten drei Stunden und die Folge guter Stunden, in der sie liegen.
+
+    Beides gehört zusammen: Sonst stünden die Punkte vom Morgen neben der Uhrzeit vom Abend.
+    """
+    n = min(3, len(stunden))
+    bloecke = [
+        (sum(s.punkte for s in stunden[i : i + n]) / n, set(range(i, i + n)))
+        for i in range(len(stunden) - n + 1)
+    ]
+    folgen: list[list[int]] = [[]]
+    for i, s in enumerate(stunden):
         if s.punkte >= FENSTER_AB:
-            folgen[-1].append(s)
+            folgen[-1].append(i)
         elif folgen[-1]:
             folgen.append([])
-    beste = max(folgen, key=lambda f: sum(s.punkte for s in f))
-    return tuple(beste) if len(beste) >= 2 else ()
+
+    def wert(folge: list[int]) -> tuple[float, int]:
+        drin = max(p for p, block in bloecke if len(block & set(folge)) >= 2)
+        return drin, sum(stunden[i].punkte for i in folge)
+
+    if not (lang := [f for f in folgen if len(f) >= 2]):
+        return round(max(p for p, _ in bloecke)), ()
+    beste = max(lang, key=wert)
+    return round(wert(beste)[0]), tuple(stunden[i] for i in beste)
+
+
+def mondlicht(anteil: int, ort: Ort, t: datetime) -> float:
+    """0 (unter dem Horizont oder Neumond) bis 1 (Vollmond hoch am Himmel)."""
+    hoehe = _hoehe(astronomy.Body.Moon, ort, t)
+    return anteil / 100 * max(0.0, math.sin(math.radians(hoehe))) ** 0.5
 
 
 def bewerten(ort: Ort, tag: date, wetter: dict[datetime, Wetter], jetzt: datetime) -> Nacht:
@@ -191,20 +220,16 @@ def bewerten(ort: Ort, tag: date, wetter: dict[datetime, Wetter], jetzt: datetim
     while t < bis:
         # Angebrochene Stunden zählen, wenn die Mitte dunkel ist
         if ab <= t + STUNDE / 2 <= bis and (w := wetter.get(t)):
-            hoehe = _hoehe(astronomy.Body.Moon, ort, t + STUNDE / 2)
-            licht = m.anteil / 100 * max(0.0, math.sin(math.radians(hoehe))) ** 0.5
+            licht = mondlicht(m.anteil, ort, t + STUNDE / 2)
             stunden.append(Stunde(t, w, punkte(w, licht), t + STUNDE <= jetzt))
         t += STUNDE
+    rest = min(max(ab, jetzt.replace(second=0, microsecond=0)), bis)
     offen = [s for s in stunden if not s.vorbei]
     if not offen:
-        return Nacht(tag, ab, bis, ganz, m, tuple(stunden), None, None)
-    n = min(3, len(offen))
-    wert = max(
-        round(sum(s.punkte for s in offen[i : i + n]) / n) for i in range(len(offen) - n + 1)
-    )
-    f = _fenster(offen)
-    fenster = (f[0].beginn, f[-1].beginn + STUNDE) if f else None
-    return Nacht(tag, ab, bis, ganz, m, tuple(stunden), wert, fenster)
+        return Nacht(tag, ab, bis, ganz, m, tuple(stunden), None, None, rest)
+    wert, f = _bestes(offen)
+    fenster = (max(f[0].beginn, ab), min(f[-1].beginn + STUNDE, bis)) if f else None
+    return Nacht(tag, ab, bis, ganz, m, tuple(stunden), wert, fenster, rest)
 
 
 def naechste(
@@ -248,29 +273,52 @@ def passt(o: Objekt, lang: float, kurz: float) -> tuple[str, float]:
     return ("passt gut", 0.85) if anteil >= 0.12 else ("klein", 0.4)
 
 
+def mindesthoehe(o: Objekt, ort: Ort) -> float:
+    """Tiefe Sommerziele kämen sonst nie vor: Bei ihnen zählt die Zeit nahe am Höchststand."""
+    oben = 90 - abs(ort.breite - o.dek)
+    return max(TIEFSTENS, min(HOEHE_AB, oben - 5))
+
+
+def beste_monate(o: Objekt, ort: Ort) -> tuple[int, int] | None:
+    """Erster und letzter Monat, in dem es am späten Abend hoch steht. Nichts: das ganze Jahr."""
+    if abs(o.dek + ort.breite) - 90 >= HOEHE_AB:
+        return None
+    # Um Mitternacht zum 22. September steht Rektaszension 0 am höchsten, hier zählt 22 Uhr
+    tage = (o.ra / 15 + 2) / 24 * 365.25
+    mitte = (date(2001, 9, 22) + timedelta(days=tage)).month
+    return (mitte - 2) % 12 + 1, mitte % 12 + 1
+
+
 def _zeiten(nacht: Nacht) -> list[datetime]:
-    """Alle halbe Stunde in der besten Zeit, sonst im Rest der dunklen."""
-    if nacht.fenster:
-        ab, bis = nacht.fenster
-    else:
-        offen = [s.beginn for s in nacht.stunden if not s.vorbei]
-        ab, bis = max(nacht.dunkel_ab, min(offen, default=nacht.dunkel_ab)), nacht.dunkel_bis
+    """Alle halbe Stunde in der besten Zeit, sonst im Rest der dunklen. Nie, was vorbei ist."""
+    ab, bis = nacht.fenster or (nacht.dunkel_ab, nacht.dunkel_bis)
+    ab = max(ab, nacht.ab_jetzt or ab)
+    halb = ab.replace(minute=30 if ab.minute >= 30 else 0, second=0, microsecond=0)
     schritt = timedelta(minutes=30)
-    return [ab + i * schritt for i in range(int((bis - ab) / schritt) + 1)]
+    dazwischen = (halb + i * schritt for i in range(1, int((bis - halb) / schritt) + 1))
+    return [ab, *(t for t in dazwischen if t < bis), bis]
 
 
 def sichtbar(
     o: Objekt, zeiten: list[datetime], ort: Ort, lang: float, kurz: float
-) -> tuple[Vorschlag, int] | None:
-    """Wann das Objekt hoch genug steht und wie viele halbe Stunden lang."""
-    lage = [(t, *stand(o, ort, t)) for t in zeiten]
-    oben = [x for x in lage if HOEHE_AB <= x[1] <= HOEHE_BIS]
+) -> tuple[Vorschlag, list[datetime]] | None:
+    """Wann das Objekt am längsten am Stück hoch genug steht."""
+    ab = mindesthoehe(o, ort)
+    folgen: list[list[tuple[datetime, float, float]]] = [[]]
+    for t in zeiten:
+        lage = stand(o, ort, t)
+        if ab <= lage[0] <= HOEHE_BIS:
+            folgen[-1].append((t, *lage))
+        elif folgen[-1]:  # zu tief oder im Zenit: Danach beginnt eine neue Folge
+            folgen.append([])
+    oben = max(folgen, key=len)
     if len(oben) < 3:
         return None
     _, hoehe, azimut = max(oben, key=lambda x: x[1])
     text, _ = passt(o, lang, kurz)
-    v = Vorschlag(o, text, oben[0][0], oben[-1][0], round(hoehe), himmelsrichtung(azimut))
-    return v, len(oben)
+    von, bis = oben[0][0], oben[-1][0]
+    v = Vorschlag(o, text, von, bis, round(hoehe), himmelsrichtung(azimut), ab < HOEHE_AB)
+    return v, [t for t, *_ in oben]
 
 
 def heute_nacht(o: Objekt, nacht: Nacht, ort: Ort, lang: float, kurz: float) -> Vorschlag | None:
@@ -278,20 +326,25 @@ def heute_nacht(o: Objekt, nacht: Nacht, ort: Ort, lang: float, kurz: float) -> 
     return fund[0] if fund else None
 
 
-def vorschlaege(nacht: Nacht, ort: Ort, lang: float, kurz: float) -> list[Vorschlag]:
-    """Was in der besten Zeit hoch genug steht, von allem etwas."""
+def vorschlaege(
+    nacht: Nacht, ort: Ort, lang: float, kurz: float, schon: frozenset[str] = frozenset()
+) -> list[Vorschlag]:
+    """Was in der besten Zeit hoch genug steht, von allem etwas. `schon` Aufgenommenes rückt
+    etwas nach hinten."""
     zeiten = _zeiten(nacht)
-    mondhell = nacht.mond.anteil / 100 if nacht.mond.scheint else 0.0
+    licht = {t: mondlicht(nacht.mond.anteil, ort, t) for t in zeiten}
     bewertet = []
     for o in OBJEKTE:
         fund = sichtbar(o, zeiten, ort, lang, kurz)
         if fund is None:
             continue
-        v, lange = fund
+        v, oben = fund
         _, faktor = passt(o, lang, kurz)
-        wert = faktor * o.reiz * (0.5 + 0.5 * min(1, v.hoehe / 60)) * min(1, lange / 5)
+        wert = faktor * o.reiz * (0.5 + 0.5 * min(1, v.hoehe / 60)) * min(1, len(oben) / 5)
+        mondhell = sum(licht[t] for t in oben) / len(oben)
         # Der eingebaute Filter hilft bei Nebeln gegen Mondlicht, bei Galaxien nicht
         wert *= 1 - mondhell * {"nebel": 0.1, "haufen": 0.2}.get(o.art, 0.6)
+        wert *= 0.8 if o.kennung in schon else 1
         bewertet.append((wert, v))
     out: list[Vorschlag] = []
     for _, v in sorted(bewertet, key=lambda x: -x[0]):

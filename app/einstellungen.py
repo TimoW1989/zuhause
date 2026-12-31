@@ -186,6 +186,7 @@ class Astro:
     feld: tuple[float, float] = (2.0, 1.5)
     handy: str = ""  # leer: keine Nachrichten
     ab: int = 70
+    kachel_ab: int = 40  # darunter fehlt die Kachel auf der Startseite, 0: immer zeigen
 
     @property
     def name(self) -> str:

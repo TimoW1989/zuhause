@@ -12,15 +12,17 @@
   {{ m.fehlermeldung(fehler) }}
   <p class="leise">Für Sonne, Mond und Wetter. An den Wetterdienst Open-Meteo geht er nur auf etwa zehn Kilometer gerundet.</p>
   <div class="paar">{{ m.feld("breite", "Breitengrad", werte.breite, hilfe="Zum Beispiel 50,1") }}{{ m.feld("laenge", "Längengrad", werte.laenge, hilfe="Zum Beispiel 8,7") }}</div>
-  <h2>Teleskop und Nachricht</h2>
+  <h2>Teleskop</h2>
   <div class="feld"><label for="teleskop">Teleskop</label>
     <select id="teleskop" name="teleskop">{% for k, t in teleskope.items() %}<option value="{{ k }}"{% if k == werte.teleskop %} selected{% endif %}>{{ t[0] }}</option>{% endfor %}<option value="eigenes"{% if werte.teleskop == "eigenes" %} selected{% endif %}>Anderes, Bildfeld unten eintragen</option></select></div>
   <details{% if werte.teleskop == "eigenes" %} open{% endif %}><summary>Eigenes Bildfeld</summary>
     <div class="paar">{{ m.feld("lang", "Lange Seite in Grad", werte.lang) }}{{ m.feld("kurz", "Kurze Seite in Grad", werte.kurz) }}</div></details>
-  <div class="feld"><label for="handy">Nachricht um 17 Uhr, wenn die Nacht gut wird</label>
+  <h2>Startseite und Nachricht</h2>
+  {{ m.feld("kachel_ab", "Kachel zeigen ab wie vielen Punkten", werte.kachel_ab, hilfe="Von 100. Ab 40 heißt es „Vielleicht“, ab 60 „Lohnt sich“. Mit 0 steht die Kachel immer da.") }}
+  <div class="feld"><label for="handy">Nachricht zwischen 17 und 22 Uhr, wenn die Nacht gut wird</label>
     <select id="handy" name="handy"><option value="">keine Nachricht</option>{% for h in handys %}<option value="{{ h }}"{% if h == werte.handy %} selected{% endif %}>{{ h.removeprefix("mobile_app_") | replace("_", " ") }}</option>{% endfor %}</select>
     {% if not ha %}<p class="leise klein">Dafür muss Home Assistant verbunden sein.</p>{% endif %}</div>
-  {{ m.feld("ab", "Ab wie vielen Punkten", werte.ab, hilfe="Von 100. Ab 60 lohnt sich eine Nacht.") }}
+  {{ m.feld("ab", "Nachricht ab wie vielen Punkten", werte.ab, hilfe="Von 100.") }}
   <div><button class="knopf knopf-haupt" type="submit">Speichern</button></div>
   </div>
 </form>
