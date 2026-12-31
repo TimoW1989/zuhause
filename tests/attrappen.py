@@ -20,6 +20,12 @@ MODELL = "https://modell.example/api/v1"
 OPENROUTER = "https://openrouter.ai/api/v1"
 TOKEN = "attrappen-schluessel"  # noqa: S105
 FOTO = "11111111-2222-4333-8444-555555555555"
+ALBUM = "aaaaaaaa-2222-4333-8444-555555555555"
+ASTROBILDER = (  # Kennung, Dateiname, Uhrzeit
+    ("b1111111-2222-4333-8444-555555555555", "stacked_M 42_15s_60.jpg", "23:10:00"),
+    ("b2222222-2222-4333-8444-555555555555", "Plejaden.jpg", "02:10:00"),
+    ("b3333333-2222-4333-8444-555555555555", "IMG_0042.jpg", "01:00:00"),
+)
 # 1×1 Pixel
 PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
@@ -336,6 +342,11 @@ class Attrappen(httpx.MockTransport):
             "relative_humidity_2m": 70,
             "wind_speed_10m": 6.5,
             "precipitation": 0,
+            "cloud_cover_low": self.wolken,
+            "cloud_cover_mid": 0,
+            "cloud_cover_high": 0,
+            "temperature_2m": 4,
+            "dew_point_2m": -1,
         }
         return httpx.Response(
             200,
@@ -356,6 +367,15 @@ class Attrappen(httpx.MockTransport):
         if r.url.path == "/api/memories":
             video = {**bild, "id": FOTO.replace("1", "2"), "type": "VIDEO"}
             return httpx.Response(200, json=[{"assets": [video, bild]}] * self.erinnerungen)
+        if r.url.path == "/api/albums":
+            return httpx.Response(200, json=[{"id": ALBUM, "albumName": "Sternenhimmel"}])
+        if r.url.path == "/api/search/metadata":
+            assert json.loads(r.content)["albumIds"] == [ALBUM]
+            bilder = [
+                {**bild, "id": k, "originalFileName": n, "localDateTime": f"{damals}T{t}.000Z"}
+                for k, n, t in ASTROBILDER
+            ]
+            return httpx.Response(200, json={"assets": {"items": bilder, "nextPage": None}})
         if r.url.path == "/api/search/random":
             return httpx.Response(200, json=[bild])
         return httpx.Response(200, content=PNG, headers={"content-type": "image/png"})

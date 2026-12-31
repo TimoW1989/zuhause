@@ -5,6 +5,7 @@
 {% block inhalt %}
 <h1>Aufnahmen</h1>
 {{ m.reiter("Aufnahmen") }}
+{% if album %}<div hx-get="/teile/astro/bilder" hx-trigger="load" hx-swap="outerHTML"></div>{% endif %}
 <div class="zwei oben">
 <section class="karte" aria-labelledby="t-alle"><h2 id="t-alle">Bisher</h2>
   {% if aufnahmen %}{{ m.liste(aufnahmen, datum) }}{% else %}<p class="leise">Noch keine Aufnahme festgehalten.</p>{% endif %}</section>

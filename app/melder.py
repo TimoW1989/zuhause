@@ -7,7 +7,7 @@ import logging
 from datetime import datetime, time, timedelta
 from urllib.parse import urljoin
 
-from app import einstellungen, haushalt, morgen, personen, woche
+from app import astro, aufnahmen, einstellungen, haushalt, morgen, personen, woche
 from app.config import TZ
 from app.db import TAEGLICH
 from app.dienste import homeassistant
@@ -27,6 +27,7 @@ def astro_melden(state, jetzt: datetime) -> bool:
         return False
     with state.db.lesen() as con:
         a = einstellungen.astro(con)
+        schon = frozenset(x.objekt.kennung for x in aufnahmen.alle(con))
         aktiv = "astro" in einstellungen.aktive_bereiche(con, state.bereiche)
         gemeldet = einstellungen.lesen(con, "astro_gemeldet")
         ziel = einstellungen.lesen(con, "astro_adresse", "")  # öffnet sich beim Antippen
@@ -37,6 +38,8 @@ def astro_melden(state, jetzt: datetime) -> bool:
     if n is None or n.punkte is None or n.punkte < a.ab or not n.fenster:
         return False
     text = f"{n.punkte} von 100. {begruendung(n)}"
+    if ziele := [v.objekt.name for v in astro.plan(n, a.ort, *a.bildfeld, schon)]:
+        text += f" Plan: {', dann '.join(ziele)}."
     try:
         titel = f"Astro: {ueberschrift(n)}"
         homeassistant.benachrichtigen(v, a.handy, titel, text, state.transport, ziel)

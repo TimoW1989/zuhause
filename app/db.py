@@ -769,6 +769,11 @@ MIGRATIONEN = (
         notiz TEXT NOT NULL DEFAULT ''
     );
     """,
+    # Astro: Bilder aus Immich an den Aufnahmen
+    """
+    ALTER TABLE astro_aufnahme ADD COLUMN bild TEXT NOT NULL DEFAULT '';  -- Kennung in Immich
+    CREATE TABLE astro_bild_weg (kennung TEXT PRIMARY KEY);  -- soll nicht vorgeschlagen werden
+    """,
 )
 
 TAEGLICH, VOR_MIGRATION = 7, 3  # so viele Sicherungen bleiben

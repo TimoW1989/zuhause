@@ -6,11 +6,11 @@ import logging
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from app import astro, aufnahmen, einstellungen
+from app import astro, aufnahmen, einstellungen, himmel
 from app.config import TZ
-from app.dienste import wetter
+from app.dienste import immich, wetter
 from app.dienste.abruf import DienstFehler
 from app.einstellungen import EingabeFehler
 from app.haushalt import datum
@@ -59,12 +59,13 @@ def _wetter(n: astro.Nacht) -> str:
         return f"{art} von {_uhr(n.dunkel_ab)} bis {_uhr(n.dunkel_bis)} Uhr."
     mittel = lambda f: sum(f(s.wetter) for s in zeit) / len(zeit)  # noqa: E731
     wind = mittel(lambda w: w.wind)
-    teile = [_himmel(mittel(lambda w: w.wolken))]
+    schleier = sum(s.wetter.nur_schleier for s in zeit) * 2 > len(zeit)
+    teile = ["Hohe Schleierwolken" if schleier else _himmel(mittel(lambda w: w.bedeckung))]
     if any(s.wetter.regen > 0 for s in zeit):
         teile.append("Regen möglich")
     teile.append("wenig Wind" if wind < 12 else "etwas Wind" if wind < 25 else "viel Wind")
-    if mittel(lambda w: w.feuchte) >= 92:
-        teile.append("Tau möglich")
+    if (tau := mittel(lambda w: w.tau)) >= 0.45:
+        teile.append("Tau wahrscheinlich" if tau >= 0.75 else "Tau möglich")
     return f"{', '.join(teile)}."
 
 
@@ -92,6 +93,31 @@ def _monate(o: Objekt, ort) -> str:
     if (m := astro.beste_monate(o, ort)) is None:
         return "Steht das ganze Jahr hoch genug."
     return f"Am besten von {MONATE[m[0] - 1]} bis {MONATE[m[1] - 1]}."
+
+
+def _zeit(v) -> str:
+    return f"{_uhr(v.von)} bis {_uhr(v.bis)} Uhr"
+
+
+def _anlaesse(state, a: einstellungen.Astro) -> list[himmel.Anlass]:
+    """Ein halber Tag im Speicher: Die Rechnung dauert einen Moment und ändert sich kaum."""
+    jetzt = datetime.now(UTC)
+    liste = state.speicher.holen(
+        ("himmel", a.ort, a.bildfeld, jetzt.astimezone(TZ).date()),
+        43200,
+        lambda: himmel.anlaesse(a.ort, jetzt, a.bildfeld[0]),
+    )
+    return [x for x in liste if x.abend >= aufnahmen.abend(jetzt)]
+
+
+def _mondziel(n: astro.Nacht, ort) -> dict | None:
+    if (m := astro.mond_als_ziel(n, ort)) is None:
+        return None
+    if n.mond.anteil < 85:
+        text = "An der Schattengrenze sind die Krater am schönsten."
+    else:
+        text = "Fast voll: wenig Schatten, dafür helle Strahlen um die jungen Krater."
+    return {"m": m, "zeit": _zeit(m), "text": text, "form": n.mond.form, "anteil": n.mond.anteil}
 
 
 def _verlauf(n: astro.Nacht) -> list[dict]:
@@ -168,7 +194,8 @@ def kachel(request: Request):
         mond=_mond(n.mond),
         stunden=_verlauf(n),
         tipp=tipp,
-        tipp_zeit=f"{_uhr(tipp.von)} bis {_uhr(tipp.bis)} Uhr" if tipp else "",
+        tipp_zeit=_zeit(tipp) if tipp else "",
+        anlass=next((x.titel for x in _anlaesse(state, a) if x.abend == n.tag), ""),
         stand=_wetter_stand(state),
     )
 
@@ -188,6 +215,9 @@ def seite(request: Request):
         minuten = {}
         for x in bisher:
             minuten[x.objekt.kennung] = minuten.get(x.objekt.kennung, 0) + (x.minuten or 0)
+        schon = frozenset(minuten)
+        plan = astro.plan(ziel, a.ort, *a.bildfeld, schon)
+        im_plan = {v.objekt for v in plan}
         ctx |= {
             "n": n,
             "ueberschrift": ueberschrift(n),
@@ -197,15 +227,19 @@ def seite(request: Request):
             "dunkel": (_uhr(n.dunkel_ab), _uhr(n.dunkel_bis)),
             "naechste_gute": _naechste_gute(gute) if gute else "",
             "ziel_tag": "" if ziel is n else WOCHENTAGE[ziel.tag.weekday()],
+            "plan": [{"v": v, "art": ARTEN[v.objekt.art], "zeit": _zeit(v)} for v in plan],
+            "mondziel": _mondziel(ziel, a.ort),
+            "anlaesse": _anlaesse(request.app.state, a),
             "objekte": [
                 {
                     "v": v,
                     "art": ARTEN[v.objekt.art],
-                    "zeit": f"{_uhr(v.von)} bis {_uhr(v.bis)} Uhr",
+                    "zeit": _zeit(v),
                     "bisher": aufnahmen.dauer(m) if (m := minuten.get(v.objekt.kennung)) else "",
                     "zuletzt": next((x.tag for x in bisher if x.objekt == v.objekt), None),
                 }
-                for v in astro.vorschlaege(ziel, a.ort, *a.bildfeld, frozenset(minuten))
+                for v in astro.vorschlaege(ziel, a.ort, *a.bildfeld, schon)
+                if v.objekt not in im_plan
             ],
             "teleskop": a.name,
             "aufnahmen": bisher[:3],
@@ -256,7 +290,7 @@ def _heute_nacht(request: Request, o: Objekt) -> dict:
     with request.app.state.db.lesen() as con:
         a = einstellungen.astro(con)
     v = astro.heute_nacht(o, liste[0], a.ort, *a.bildfeld)
-    zeit = f"{_uhr(v.von)} bis {_uhr(v.bis)} Uhr" if v else ""
+    zeit = _zeit(v) if v else ""
     passt, _ = astro.passt(o, *a.bildfeld)
     return {
         "stand": True,
@@ -287,7 +321,16 @@ def _objekt(request: Request, o: Objekt, w: dict | None = None, fehler: str = ""
 def _liste(request: Request, w: dict | None = None, fehler: str = ""):
     with request.app.state.db.lesen() as con:
         bisher = aufnahmen.alle(con)
-    return _seite(request, "aufnahmen", fehler, aufnahmen=bisher, objekte=OBJEKTE, w=w or _neu())
+        album = einstellungen.astro(con).album
+    return _seite(
+        request,
+        "aufnahmen",
+        fehler,
+        aufnahmen=bisher,
+        objekte=OBJEKTE,
+        w=w or _neu(),
+        album=album,
+    )
 
 
 def _bearbeiten(request: Request, a, w: dict | None = None, fehler: str = ""):
@@ -373,6 +416,117 @@ def entfernen(request: Request, nr: int):
         aufnahmen.entfernen(con, nr)
     hinweis(request, "Aufnahme gelöscht.")
     return RedirectResponse(f"/astro/objekte/{a.objekt.adresse}", status_code=303)
+
+
+# --- Bilder aus Immich -------------------------------------------------------------------------
+
+BILDER_JE_SEITE = 6
+
+
+def _album(request: Request) -> tuple[einstellungen.Verbindung, str]:
+    state = request.app.state
+    with state.db.lesen() as con:
+        v = einstellungen.verbindung(con, "immich", state.settings.secret_key)
+        album = einstellungen.astro(con).album
+    if v is None or not album:
+        raise HTTPException(404)
+    return v, album
+
+
+def _albumbilder(request: Request) -> list[immich.AlbumBild]:
+    v, album = _album(request)
+    state = request.app.state
+    return state.speicher.holen(
+        ("astroalbum", v.adresse, album),
+        120,
+        lambda: immich.albumbilder(v, album, state.transport),
+    )
+
+
+@buch.get("/teile/astro/bilder")
+def neue_bilder(request: Request):
+    """Bilder aus dem Album, die noch zu keiner Aufnahme gehören."""
+    offen, fehler = [], ""
+    try:
+        bilder = _albumbilder(request)
+        with request.app.state.db.lesen() as con:
+            fertig = aufnahmen.erledigte_bilder(con)
+        offen = [b for b in bilder if b.kennung not in fertig]
+    except DienstFehler as e:
+        fehler = str(e)
+    return render(
+        request,
+        "astro/bilder.html",
+        bilder=[
+            {
+                "b": b,
+                "objekt": o.kennung if (o := aufnahmen.erraten(b.datei)) else "",
+                "tag": aufnahmen.abend(b.aufgenommen.replace(tzinfo=TZ)).isoformat(),
+            }
+            for b in offen[:BILDER_JE_SEITE]
+        ],
+        mehr=max(0, len(offen) - BILDER_JE_SEITE),
+        fehler=fehler,
+        arten=ARTEN,
+        objekte=OBJEKTE,
+        heute=heute(),
+    )
+
+
+def _aus_album(request: Request, kennung: str) -> None:
+    """Nur Bilder aus dem gewählten Album, sonst käme man an alles in Immich."""
+    try:
+        if any(b.kennung == kennung for b in _albumbilder(request)):
+            return
+    except DienstFehler as e:
+        raise HTTPException(502, str(e)) from None
+    raise HTTPException(404)
+
+
+@buch.post("/astro/bilder/{kennung}")
+def bild_festhalten(request: Request, kennung: str, w: dict = Depends(eingaben)):
+    _aus_album(request, kennung)
+    try:
+        with request.app.state.db.schreiben() as con:
+            if kennung not in aufnahmen.erledigte_bilder(con):  # zweimal getippt
+                aufnahmen.bild_uebernehmen(con, kennung, w, heute())
+    except EingabeFehler as f:
+        hinweis(request, str(f), "fehler")
+    else:
+        hinweis(request, "Aufnahme mit Bild festgehalten.")
+    return RedirectResponse("/astro/aufnahmen", status_code=303)
+
+
+@buch.post("/astro/bilder/{kennung}/weglegen")
+def bild_weglegen(request: Request, kennung: str):
+    _aus_album(request, kennung)
+    with request.app.state.db.schreiben() as con:
+        aufnahmen.bild_weglegen(con, kennung)
+    hinweis(request, "Das Bild wird nicht mehr vorgeschlagen. In Immich bleibt es.")
+    return RedirectResponse("/astro/aufnahmen", status_code=303)
+
+
+@buch.get("/astro/bild/{groesse}/{kennung}")
+def bild(request: Request, groesse: str, kennung: str):
+    """Reicht das Bild durch, der Schlüssel für Immich bleibt auf dem Server."""
+    state = request.app.state
+    if groesse not in ("klein", "gross"):
+        raise HTTPException(404)
+    with state.db.lesen() as con:
+        v = einstellungen.verbindung(con, "immich", state.settings.secret_key)
+        bekannt = any(a.bild == kennung for a in aufnahmen.alle(con))
+    if v is None:
+        raise HTTPException(404)
+    if not bekannt:
+        _aus_album(request, kennung)
+    art = "thumbnail" if groesse == "klein" else "preview"
+    try:
+        inhalt, typ = immich.bild(v, kennung, state.transport, art)
+    except DienstFehler:
+        raise HTTPException(502, "Das Bild lässt sich gerade nicht laden") from None
+    return Response(
+        inhalt, media_type=typ, headers={"Cache-Control": "private, max-age=604800, immutable"}
+    )
 
 
 router.include_router(buch)

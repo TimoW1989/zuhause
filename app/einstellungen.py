@@ -187,6 +187,7 @@ class Astro:
     handy: str = ""  # leer: keine Nachrichten
     ab: int = 70
     kachel_ab: int = 40  # darunter fehlt die Kachel auf der Startseite, 0: immer zeigen
+    album: str = ""  # Kennung in Immich, leer: keine Bilder übernehmen
 
     @property
     def name(self) -> str:
@@ -200,12 +201,14 @@ class Astro:
 def astro(con: sqlite3.Connection) -> Astro:
     w = lesen(con, "astro", {})
     ort, feld = w.pop("ort", None), w.pop("feld", Astro.feld)
-    return Astro(ort=Ort(*ort) if ort else None, feld=tuple(feld), **w)
+    kante = tuple(w.pop("horizont", ()))
+    return Astro(ort=Ort(*ort, kante) if ort else None, feld=tuple(feld), **w)
 
 
 def astro_setzen(con: sqlite3.Connection, a: Astro) -> None:
     ort = [a.ort.breite, a.ort.laenge] if a.ort else None
-    setzen(con, "astro", {**vars(a), "ort": ort})
+    kante = a.ort.horizont if a.ort else ()
+    setzen(con, "astro", {**vars(a), "ort": ort, "horizont": kante})
 
 
 def grad(roh: str, name: str, von: float, bis: float) -> float:

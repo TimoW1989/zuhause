@@ -51,6 +51,16 @@ Der Lernstand gehört immer einer Person. Ein Thema kann gemeinsam sein: Plan, L
 
 **Karten** (`app/lernkarten.py`): Den Zeitplan rechnet FSRS (Paket `fsrs`) in ganzen Tagen und ohne Zufall, damit der Knopf genau den Termin nennt, der dann gilt. Zwei Abfragen derselben Karte kommen nie am selben Tag. Ist mehr als das Doppelte der Tagesmenge fällig, bleiben neue Karten weg, bis aufgeholt ist oder jemand „Trotzdem neue lernen“ tippt. Keine Serien, Punkte oder Ranglisten.
 
+## Astro
+
+`app/astro.py` rechnet ohne Netz, das Wetter kommt von Open-Meteo.
+
+- **Freie Sicht:** Je Himmelsrichtung steht in den Einstellungen, bis wie viel Grad Haus und Bäume reichen, dazwischen gleichmäßig. Vorschläge, Zeitplan, Mond und Anlässe halten sich daran.
+- **Zeitplan:** zwei oder drei Ziele nacheinander, jedes mindestens 90 Minuten. Der Gewinn zählt mit der Wurzel der Zeit, deshalb lohnt ein Wechsel, aber kein ständiger. Unter drei Stunden gibt es keinen Plan.
+- **Wetter:** Hohe Wolken zählen zu 70 % (`SCHLEIER`, geschätzt), nie schlechter als die gemeldete Gesamtbewölkung. Tau aus Abstand zum Taupunkt und Wind.
+- **Anlässe** (`app/himmel.py`): Finsternisse ein Jahr voraus, Begegnungen und Sternschnuppen sechs Wochen, nur was vom Standort zu sehen ist.
+- **Bilder:** aus einem Immich-Album, das jemand auswählt. Das Objekt wird aus dem Dateinamen vermutet, bestätigt wird immer von Hand. Gespeichert wird nur die Kennung, durchgereicht werden nur Bilder aus dem Album oder aus einer Aufnahme.
+
 ## Dokumente
 
 Alles bleibt in Paperless, „Zuhause“ merkt sich nur Nummer, Titel, Absender, Datum und was ein Mensch bestätigt hat. Beträge und Fristen findet `app/fundstellen.py` mit festen Mustern, sie sind Vorschläge mit Textstelle. Regeln schlagen Bereich und Steuerthema vor, abgelegt wird erst mit einem Tipp.

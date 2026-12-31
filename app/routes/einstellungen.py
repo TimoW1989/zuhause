@@ -44,7 +44,7 @@ DIENSTE = {
         "Immich",
         "API-Schlüssel",
         "In Immich: Kontoeinstellungen, API-Schlüssel. Es reichen memory.read, asset.read "
-        "und asset.view.",
+        "und asset.view, für Astrobilder dazu album.read.",
     ),
     "paperless": (
         "Paperless",
@@ -101,7 +101,7 @@ def _zahl(n: int, eins: str, viele: str) -> str:
 WOFUER = {
     "homeassistant": "Kalender, Einkauf, Energie, Nachrichten",
     "paperless": "Dokumente und neue Post",
-    "immich": "Foto des Tages",
+    "immich": "Foto des Tages, Astrobilder",
     "sprachmodell": "Lernpläne und Rezepte, freiwillig",
 }
 DIENSTSYMBOL = {
@@ -962,6 +962,26 @@ def _grad(wert: float) -> str:
     return f"{wert:.4f}".rstrip("0").rstrip(".").replace(".", ",")
 
 
+RICHTUNGEN = ("Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest")
+
+
+def _alben(request: Request, gewaehlt: str) -> tuple[list[tuple[str, str]] | None, str]:
+    """Die Alben aus Immich und was dabei schiefging. `None`: Immich ist nicht verbunden."""
+    state = request.app.state
+    with state.db.lesen() as con:
+        v = e.verbindung(con, "immich", state.settings.secret_key)
+    if v is None:
+        return None, ""
+    liste, fehler = [], ""
+    try:
+        liste = immich.alben(v, state.transport)
+    except DienstFehler as f:
+        fehler = str(f)
+    if gewaehlt and gewaehlt not in dict(liste):
+        liste.append((gewaehlt, "bisheriges Album"))
+    return liste, fehler
+
+
 def _astro(request: Request, status: int = 200, werte: dict | None = None, fehler=None):
     v, handys = _ha(request), []
     with request.app.state.db.lesen() as con:
@@ -980,12 +1000,19 @@ def _astro(request: Request, status: int = 200, werte: dict | None = None, fehle
         "handy": a.handy,
         "ab": a.ab,
         "kachel_ab": a.kachel_ab,
+        "album": a.album,
+        "horizont": (a.ort.horizont if a.ort else ()) or [0] * 8,
     }
+    werte = werte or vorgabe
+    alben, albumfehler = _alben(request, werte["album"])
     return _seite(
         request,
         "astro",
         status,
-        werte=werte or vorgabe,
+        werte=werte,
+        alben=alben,
+        albumfehler=albumfehler,
+        richtungen=RICHTUNGEN,
         teleskope=TELESKOPE,
         handys=handys,
         ha=v is not None,
@@ -1009,7 +1036,10 @@ def astro_standort(request: Request):
         hinweis(request, str(f), "fehler")
         return _zur("astro")
     with state.db.schreiben() as con:
-        e.astro_setzen(con, replace(e.astro(con), ort=ort))
+        a = e.astro(con)
+        # Die freie Sicht gehört zum selben Garten und bleibt
+        ort = replace(ort, horizont=a.ort.horizont if a.ort else ())
+        e.astro_setzen(con, replace(a, ort=ort))
     hinweis(request, "Standort aus Home Assistant übernommen.")
     return _zur("astro")
 
@@ -1025,6 +1055,8 @@ def astro_speichern(
     handy: str = Form(""),
     ab: str = Form("70"),
     kachel_ab: str = Form("40"),
+    album: str = Form(""),
+    horizont: list[str] = Form([]),
 ):
     werte = {
         "breite": breite[:20],
@@ -1035,9 +1067,16 @@ def astro_speichern(
         "handy": handy,
         "ab": ab[:20],
         "kachel_ab": kachel_ab[:20],
+        "album": album if re.fullmatch(r"[0-9a-fA-F-]{36}", album) else "",
+        "horizont": [x[:20] for x in (*horizont, *[""] * 8)[:8]],
     }
     try:
         ort = Ort(e.grad(breite, "Breitengrad", -66, 66), e.grad(laenge, "Längengrad", -180, 180))
+        kante = tuple(
+            round(e.grad(x, f"Freie Sicht nach {name}", 0, 90)) if x.strip() else 0
+            for name, x in zip(RICHTUNGEN, werte["horizont"], strict=True)
+        )
+        ort = replace(ort, horizont=kante if any(kante) else ())
         feld = (0.2, 20.0)
         seiten = sorted((e.grad(lang, "Bildfeld", *feld), e.grad(kurz, "Bildfeld", *feld)))
         schwelle = round(e.grad(ab, "Punkte für die Nachricht", 1, 100))
@@ -1049,7 +1088,9 @@ def astro_speichern(
     except e.EingabeFehler as f:
         return _astro(request, 422, werte, str(f))
     with request.app.state.db.schreiben() as con:
-        e.astro_setzen(con, e.Astro(ort, teleskop, (seiten[1], seiten[0]), handy, schwelle, kachel))
+        feld = (seiten[1], seiten[0])
+        neu = e.Astro(ort, teleskop, feld, handy, schwelle, kachel, werte["album"])
+        e.astro_setzen(con, neu)
         schema = "https" if request.app.state.settings.https else request.url.scheme
         e.setzen(con, "astro_adresse", f"{schema}://{request.headers['host']}/astro")
     hinweis(request, "Astro gespeichert.")

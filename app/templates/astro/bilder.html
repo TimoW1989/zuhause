@@ -1,0 +1,13 @@
+{% import "astro/makros.html" as m %}
+{% if fehler %}<p class="meldung meldung-warnung">{{ fehler }}</p>
+{% elif bilder %}<section class="karte" aria-labelledby="t-bilder">
+  <h2 id="t-bilder">Neue Bilder aus Immich</h2>
+  <ul class="neue-bilder">{% for x in bilder %}<li>
+    <img src="/astro/bild/klein/{{ x.b.kennung }}" alt="Neues Bild vom {{ x.b.aufgenommen.strftime("%d.%m.%Y") }}" loading="lazy">
+    <form class="formular" method="post" action="/astro/bilder/{{ x.b.kennung }}">
+      {{ m.objektwahl("objekt-" ~ loop.index, x.objekt, objekte, arten) }}
+      <div class="feld"><label for="abend-{{ loop.index }}">Abend</label><input id="abend-{{ loop.index }}" name="tag" type="date" value="{{ x.tag }}" max="{{ heute }}" required></div>
+      <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">Festhalten</button><button class="knopf" type="submit" formnovalidate formaction="/astro/bilder/{{ x.b.kennung }}/weglegen">Weglassen</button></div>
+    </form></li>{% endfor %}</ul>
+  {% if mehr %}<p class="leise klein">Danach {{ "kommt noch eines" if mehr == 1 else "kommen noch " ~ mehr }}.</p>{% endif %}
+</section>{% endif %}

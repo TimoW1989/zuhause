@@ -125,6 +125,7 @@ SEITEN = [
     "/astro/objekte/m31",
     "/astro/aufnahmen",
     "/astro/aufnahmen/1",
+    "/astro/aufnahmen/2",
     "/dokumente",
     "/dokumente/neu",
     "/dokumente/1",
@@ -986,11 +987,20 @@ def zustand(browser, server):
     s.goto("/einstellungen/astro")
     s.get_by_role("button", name="Aus Home Assistant übernehmen").click()
     expect(s.get_by_role("status")).to_contain_text("Standort aus Home Assistant")
+    s.get_by_label("Süd", exact=True).fill("20")
+    s.get_by_label("Album mit deinen Astrobildern").select_option("Sternenhimmel")
+    s.get_by_role("button", name="Speichern", exact=True).click()
+    expect(s.get_by_role("status")).to_contain_text("Astro gespeichert")
     s.goto("/astro/objekte/m31")
     s.get_by_label("Belichtet, in Minuten").fill("95")
     s.get_by_label("Notiz").fill("Klarer Himmel, wenig Wind.\nBeim nächsten Mal als Mosaik.")
     s.get_by_role("button", name="Festhalten").click()
     expect(s.get_by_text("1 Std. 35 Min. belichtet")).to_be_visible()
+    s.goto("/astro/aufnahmen")
+    neu = s.get_by_role("region", name="Neue Bilder aus Immich")
+    expect(neu.get_by_label("Objekt").first).to_have_value("M42")
+    neu.get_by_role("button", name="Festhalten").first.click()
+    expect(s.get_by_role("status")).to_contain_text("Aufnahme mit Bild")
     s.goto("/einstellungen")
     expect(s.get_by_text("verbunden", exact=True)).to_have_count(4)
     s.get_by_role("link", name="Hinweise fürs Haus").click()
@@ -1089,6 +1099,8 @@ def test_passt_auf_den_bildschirm(browser, server, zustand, pfad, groesse, schem
             expect(seite.get_by_text("Antwort zeigen")).to_be_visible()
         if pfad.startswith("/dokumente/neu") or pfad == "/dokumente":
             expect(seite.get_by_text("Einladung zum Sommerfest")).to_be_visible()
+        if pfad == "/astro/aufnahmen":
+            expect(seite.get_by_role("heading", name="Neue Bilder aus Immich")).to_be_visible()
         if pfad == "/astro":
             expect(seite.get_by_text("Punkte je Stunde")).to_be_visible()
         pruefen(seite, groesse, schema, re.sub(r"\W+", "-", pfad.strip("/")) or "start")

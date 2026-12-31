@@ -23,6 +23,7 @@ HOEHE_AB = 25  # tiefer stören Dunst und Häuser
 TIEFSTENS = 12  # für Ziele, die hier nie höher kommen
 HOEHE_BIS = 85  # im Zenit kommt die Nachführung nicht mit
 ANZAHL = 6
+SCHLEIER = 0.7  # so stark zählen hohe Wolken gegenüber tiefen, geschätzt
 
 # Bildfeld in Grad: lange und kurze Seite
 TELESKOPE = {
@@ -40,6 +41,17 @@ TELESKOPE = {
 class Ort:
     breite: float
     laenge: float
+    # Wie hoch Haus und Bäume stehen, in Grad, von Norden aus im Uhrzeigersinn. Leer: freie Sicht
+    horizont: tuple[int, ...] = ()
+
+    def verdeckt_bis(self, azimut: float) -> float:
+        """Zwischen zwei Himmelsrichtungen steigt oder fällt die Kante gleichmäßig."""
+        if not self.horizont:
+            return 0.0
+        n = len(self.horizont)
+        i, rest = divmod(azimut % 360 / (360 / n), 1)
+        links, rechts = self.horizont[int(i) % n], self.horizont[(int(i) + 1) % n]
+        return links + (rechts - links) * rest
 
     @property
     def beobachter(self) -> astronomy.Observer:
@@ -52,6 +64,34 @@ class Wetter:
     feuchte: float  # %
     wind: float  # km/h
     regen: float  # mm in dieser Stunde
+    tief: float | None = None  # Wolken je Schicht in %, soweit der Dienst sie nennt
+    mittel: float | None = None
+    hoch: float | None = None
+    luft: float | None = None  # °C
+    taupunkt: float | None = None
+
+    @property
+    def bedeckung(self) -> float:
+        """Wolken in %, hohe Schleier zählen milder: Durch sie scheinen helle Ziele durch."""
+        if None in (self.tief, self.mittel, self.hoch):
+            return self.wolken
+        frei = (1 - self.tief / 100) * (1 - self.mittel / 100)
+        return min(self.wolken, 100 * (1 - frei * (1 - SCHLEIER * self.hoch / 100)))
+
+    @property
+    def nur_schleier(self) -> bool:
+        return (self.hoch or 0) >= 30 and max(self.tief or 0, self.mittel or 0) < 15
+
+    @property
+    def tau(self) -> float:
+        """0 bis 1: Glas kühlt unter klarem Himmel etwa 2 bis 4 Grad unter die Luft ab.
+
+        Wind mischt die Luft und hält es trocken.
+        """
+        if self.luft is None or self.taupunkt is None:
+            return min(1, max(0, (self.feuchte - 85) / 15))
+        nah = min(1, max(0, (4 - (self.luft - self.taupunkt)) / 3))
+        return nah * min(1, max(0.3, (20 - self.wind) / 10))
 
 
 @dataclass(frozen=True)
@@ -125,12 +165,16 @@ def _utc(t: astronomy.Time) -> datetime:
     return t.Utc().replace(tzinfo=UTC, microsecond=0)
 
 
-def _hoehe(koerper: astronomy.Body, ort: Ort, t: datetime) -> float:
+def lage(koerper: astronomy.Body, ort: Ort, t: datetime) -> tuple[float, float]:
+    """Höhe und Himmelsrichtung von Sonne, Mond oder Planet in Grad."""
     z = _zeit(t)
     eq = astronomy.Equator(koerper, z, ort.beobachter, True, True)
-    return astronomy.Horizon(
-        z, ort.beobachter, eq.ra, eq.dec, astronomy.Refraction.Airless
-    ).altitude
+    h = astronomy.Horizon(z, ort.beobachter, eq.ra, eq.dec, astronomy.Refraction.Airless)
+    return h.altitude, h.azimuth
+
+
+def _hoehe(koerper: astronomy.Body, ort: Ort, t: datetime) -> float:
+    return lage(koerper, ort, t)[0]
 
 
 def dunkelheit(ort: Ort, tag: date) -> tuple[datetime, datetime, bool]:
@@ -172,10 +216,10 @@ def punkte(w: Wetter, mondlicht: float) -> int:
     """
     if w.regen > 0:
         return 0
-    wert = 100 * (1 - w.wolken / 100)
+    wert = 100 - w.bedeckung
     wert *= 1 - 0.3 * mondlicht
     wert *= 1 - 0.3 * min(1, max(0, (w.wind - 12) / 28))
-    wert *= 1 - 0.15 * min(1, max(0, (w.feuchte - 85) / 15))
+    wert *= 1 - 0.15 * w.tau
     return round(wert)
 
 
@@ -306,10 +350,10 @@ def sichtbar(
     ab = mindesthoehe(o, ort)
     folgen: list[list[tuple[datetime, float, float]]] = [[]]
     for t in zeiten:
-        lage = stand(o, ort, t)
-        if ab <= lage[0] <= HOEHE_BIS:
-            folgen[-1].append((t, *lage))
-        elif folgen[-1]:  # zu tief oder im Zenit: Danach beginnt eine neue Folge
+        hoehe, azimut = stand(o, ort, t)
+        if max(ab, ort.verdeckt_bis(azimut)) <= hoehe <= HOEHE_BIS:
+            folgen[-1].append((t, hoehe, azimut))
+        elif folgen[-1]:  # zu tief, verdeckt oder im Zenit: Danach beginnt eine neue Folge
             folgen.append([])
     oben = max(folgen, key=len)
     if len(oben) < 3:
@@ -324,6 +368,11 @@ def sichtbar(
 def heute_nacht(o: Objekt, nacht: Nacht, ort: Ort, lang: float, kurz: float) -> Vorschlag | None:
     fund = sichtbar(o, _zeiten(nacht), ort, lang, kurz)
     return fund[0] if fund else None
+
+
+def bei_mond(o: Objekt, licht: float) -> float:
+    """Der eingebaute Filter hilft bei Nebeln gegen Mondlicht, bei Galaxien nicht."""
+    return 1 - licht * {"nebel": 0.1, "haufen": 0.2}.get(o.art, 0.6)
 
 
 def vorschlaege(
@@ -341,9 +390,7 @@ def vorschlaege(
         v, oben = fund
         _, faktor = passt(o, lang, kurz)
         wert = faktor * o.reiz * (0.5 + 0.5 * min(1, v.hoehe / 60)) * min(1, len(oben) / 5)
-        mondhell = sum(licht[t] for t in oben) / len(oben)
-        # Der eingebaute Filter hilft bei Nebeln gegen Mondlicht, bei Galaxien nicht
-        wert *= 1 - mondhell * {"nebel": 0.1, "haufen": 0.2}.get(o.art, 0.6)
+        wert *= bei_mond(o, sum(licht[t] for t in oben) / len(oben))
         wert *= 0.8 if o.kennung in schon else 1
         bewertet.append((wert, v))
     out: list[Vorschlag] = []
@@ -351,3 +398,113 @@ def vorschlaege(
         if sum(x.objekt.art == v.objekt.art for x in out) < ANZAHL // 2:
             out.append(v)
     return out[:ANZAHL]
+
+
+# --- Zeitplan ----------------------------------------------------------------------------------
+
+PLAN_AB = timedelta(hours=3)  # kürzere Nächte gehören einem Objekt
+JE_ZIEL = timedelta(minutes=90)
+ZIELE = 3
+
+
+def plan(
+    nacht: Nacht, ort: Ort, lang: float, kurz: float, schon: frozenset[str] = frozenset()
+) -> list[Vorschlag]:
+    """Zwei oder drei Objekte nacheinander, jedes in seiner guten Zeit. Leer, wenn eines reicht.
+
+    Der Gewinn wächst mit der Wurzel der Belichtung. Deshalb lohnt sich ein Wechsel, aber kein
+    ständiger, und was bald untergeht, kommt von selbst zuerst.
+    """
+    if nacht.fenster is None:
+        return []
+    zeiten = _zeiten(nacht)
+    if zeiten[-1] - zeiten[0] < PLAN_AB:
+        return []
+    licht = [mondlicht(nacht.mond.anteil, ort, t) for t in zeiten]
+    lagen: dict[str, list[tuple[float, float]]] = {}
+    werte: dict[str, list[float]] = {}
+    for o in OBJEKTE:
+        fest = passt(o, lang, kurz)[1] * o.reiz * (0.8 if o.kennung in schon else 1)
+        ab = mindesthoehe(o, ort)
+        lagen[o.kennung] = [stand(o, ort, t) for t in zeiten]
+        werte[o.kennung] = [
+            fest * (0.5 + 0.5 * min(1, h / 60)) * bei_mond(o, hell)
+            if max(ab, ort.verdeckt_bis(az)) <= h <= HOEHE_BIS
+            else 0.0
+            for (h, az), hell in zip(lagen[o.kennung], licht, strict=True)
+        ]
+    # Wer nie unter den besten zwei ist, kommt auch nicht in den Plan
+    namen = {
+        k
+        for i in range(len(zeiten))
+        for k in sorted(werte, key=lambda k: -werte[k][i])[:2]
+        if werte[k][i]
+    }
+    strecken = []
+    for k in sorted(namen):
+        w = werte[k]
+        for i in range(len(zeiten)):
+            for j in range(i + 1, len(zeiten)):
+                if not (w[i] and w[j]):
+                    break
+                dauer = zeiten[j] - zeiten[i]
+                if dauer >= JE_ZIEL:
+                    mitte = sum(w[i : j + 1]) / (j + 1 - i)
+                    strecken.append((j, i, k, mitte * math.sqrt(dauer / STUNDE)))
+    # beste[j]: je Auswahl von Objekten der beste Plan, der spätestens bei j endet
+    beste: list[dict[frozenset[str], tuple[float, tuple]]] = [{frozenset(): (0.0, ())}]
+    for j in range(1, len(zeiten)):
+        hier = dict(beste[-1])
+        for ende, i, k, gewinn in strecken:
+            if ende != j:
+                continue
+            for wer, (bisher, teile) in beste[i].items():
+                if k in wer or len(wer) == ZIELE:
+                    continue
+                neu = wer | {k}
+                if bisher + gewinn > hier.get(neu, (0.0, ()))[0]:
+                    hier[neu] = (bisher + gewinn, (*teile, (k, i, j)))
+        beste.append(hier)
+    _, teile = max(beste[-1].values(), key=lambda x: x[0])
+    if len(teile) < 2:
+        return []
+    je = {o.kennung: o for o in OBJEKTE}
+    out = []
+    for k, i, j in teile:
+        o = je[k]
+        hoehe, azimut = max(lagen[k][i : j + 1])
+        out.append(
+            Vorschlag(
+                o,
+                passt(o, lang, kurz)[0],
+                zeiten[i],
+                zeiten[j],
+                round(hoehe),
+                himmelsrichtung(azimut),
+                mindesthoehe(o, ort) < HOEHE_AB,
+            )
+        )
+    return out
+
+
+@dataclass(frozen=True)
+class Mondziel:
+    von: datetime
+    bis: datetime
+    hoehe: int
+    richtung: str
+
+
+def mond_als_ziel(nacht: Nacht, ort: Ort) -> Mondziel | None:
+    """Wann der Mond selbst hoch genug und frei steht."""
+    if not nacht.mond.scheint or nacht.mond.anteil < 20:
+        return None
+    oben = []
+    for t in _zeiten(nacht):
+        hoehe, azimut = lage(astronomy.Body.Moon, ort, t)
+        if hoehe >= max(15, ort.verdeckt_bis(azimut)):
+            oben.append((hoehe, azimut, t))
+    if len(oben) < 2:
+        return None
+    hoehe, azimut, _ = max(oben)
+    return Mondziel(oben[0][2], oben[-1][2], round(hoehe), himmelsrichtung(azimut))

@@ -11,7 +11,7 @@
   <h2 id="t-nacht">Heute Nacht</h2>
   {% if not stand %}<p>Für die Zeiten fehlt noch der Standort.</p>
   {% elif v %}<p>Steht in der besten Zeit von {{ zeit }} hoch genug, bis {{ v.hoehe }}° im {{ v.richtung }}{% if v.tief %}; höher kommt es hier kaum{% endif %}.</p>
-  {% else %}<p>Steht in der besten Zeit nicht hoch genug oder nur kurz.</p>{% endif %}
+  {% else %}<p>Steht in der besten Zeit nicht hoch genug, verdeckt oder nur kurz frei.</p>{% endif %}
   {% if stand %}<p>{{ monate }}</p>{% endif %}
   {% if passt == "nur als Mosaik" %}<p>Mit {{ teleskop }} passt es nur im Mosaikmodus ganz ins Bild.</p>{% endif %}
   <p class="leise klein">{{ arten[o.art] }}, {{ o.gross | round | int }} × {{ o.klein | round | int }} Bogenminuten{% if stand and passt != "nur als Mosaik" %}. Mit {{ teleskop }}: {{ passt }}{% endif %}.</p>

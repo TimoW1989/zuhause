@@ -1,5 +1,6 @@
 {% extends "einstellungen/rahmen.html" %}
 {% import "teile/makros.html" as m %}
+{% block stil %}<link rel="stylesheet" href="/static/css/astro.css">{% endblock %}
 {% block seite %}
 {% if ha %}<form class="karte" method="post" action="/einstellungen/astro/standort">
   <h2>Standort aus Home Assistant</h2>
@@ -12,11 +13,18 @@
   {{ m.fehlermeldung(fehler) }}
   <p class="leise">Für Sonne, Mond und Wetter. An den Wetterdienst Open-Meteo geht er nur auf etwa zehn Kilometer gerundet.</p>
   <div class="paar">{{ m.feld("breite", "Breitengrad", werte.breite, hilfe="Zum Beispiel 50,1") }}{{ m.feld("laenge", "Längengrad", werte.laenge, hilfe="Zum Beispiel 8,7") }}</div>
+  <h2>Freie Sicht</h2>
+  <p class="leise">Wie hoch stehen Haus und Bäume dort, wo das Teleskop steht? Vorgeschlagen wird dann nur, was darüber liegt. Eine Faust am ausgestreckten Arm sind etwa 10 Grad, leer heißt freie Sicht.</p>
+  <fieldset class="sicht"><legend class="nur-sr">Verdeckt bis wie viel Grad</legend>{% for name in richtungen %}{% set w = werte.horizont[loop.index0] %}<div class="feld"><label for="horizont-{{ loop.index0 }}">{{ name }}</label><input id="horizont-{{ loop.index0 }}" name="horizont" type="text" inputmode="numeric" autocomplete="off" placeholder="0" value="{{ w if w else "" }}"></div>{% endfor %}</fieldset>
   <h2>Teleskop</h2>
   <div class="feld"><label for="teleskop">Teleskop</label>
     <select id="teleskop" name="teleskop">{% for k, t in teleskope.items() %}<option value="{{ k }}"{% if k == werte.teleskop %} selected{% endif %}>{{ t[0] }}</option>{% endfor %}<option value="eigenes"{% if werte.teleskop == "eigenes" %} selected{% endif %}>Anderes, Bildfeld unten eintragen</option></select></div>
   <details{% if werte.teleskop == "eigenes" %} open{% endif %}><summary>Eigenes Bildfeld</summary>
     <div class="paar">{{ m.feld("lang", "Lange Seite in Grad", werte.lang) }}{{ m.feld("kurz", "Kurze Seite in Grad", werte.kurz) }}</div></details>
+  {% if alben is not none %}<h2>Bilder aus Immich</h2>
+  <div class="feld"><label for="album">Album mit deinen Astrobildern</label>
+    <select id="album" name="album" aria-describedby="album-hilfe"><option value="">keine Bilder übernehmen</option>{% for k, name in alben %}<option value="{{ k }}"{% if k == werte.album %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+    <p class="leise klein" id="album-hilfe">{% if albumfehler %}{{ albumfehler }}{% if "album.read" in albumfehler %} Ergänze das Recht in Immich unter Kontoeinstellungen, API-Schlüssel.{% endif %}{% else %}Neue Bilder daraus erscheinen unter Astro, Aufnahmen und lassen sich mit einem Tipp festhalten.{% endif %}</p></div>{% endif %}
   <h2>Startseite und Nachricht</h2>
   {{ m.feld("kachel_ab", "Kachel zeigen ab wie vielen Punkten", werte.kachel_ab, hilfe="Von 100. Ab 40 heißt es „Vielleicht“, ab 60 „Lohnt sich“. Mit 0 steht die Kachel immer da.") }}
   <div class="feld"><label for="handy">Nachricht zwischen 17 und 22 Uhr, wenn die Nacht gut wird</label>

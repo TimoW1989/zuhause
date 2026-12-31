@@ -1,6 +1,7 @@
 """Foto des Tages aus Immich: eine Erinnerung an diesen Tag, sonst ein zufälliges Bild.
 
-Der API-Schlüssel braucht nur die Rechte memory.read, asset.read und asset.view.
+Dazu die Bilder eines Albums für Astro. Der API-Schlüssel braucht nur die Rechte memory.read,
+asset.read und asset.view, für das Album zusätzlich album.read.
 """
 
 from __future__ import annotations
@@ -75,10 +76,52 @@ def foto_des_tages(v: Verbindung, heute: date, transport=None) -> Foto:
             raise DienstFehler(f"{NAME} antwortet anders als erwartet.") from None
 
 
-def bild(v: Verbindung, kennung: str, transport=None) -> tuple[bytes, str]:
+@dataclass(frozen=True)
+class AlbumBild:
+    kennung: str
+    datei: str
+    aufgenommen: datetime  # Ortszeit der Kamera, ohne Zeitzone
+
+
+def alben(v: Verbindung, transport=None) -> list[tuple[str, str]]:
+    """Kennung und Name, nach Namen."""
+    with _abruf(v, transport) as a:
+        liste = a.json("GET", "/api/albums", list, "album.read")
+    try:
+        gut = [(x["id"], str(x["albumName"])) for x in liste if _KENNUNG.fullmatch(x["id"])]
+    except (TypeError, KeyError):
+        raise DienstFehler(f"{NAME} antwortet anders als erwartet.") from None
+    return sorted(gut, key=lambda x: x[1].casefold())
+
+
+def albumbilder(v: Verbindung, album: str, transport=None) -> list[AlbumBild]:
+    """Das neueste zuerst, höchstens tausend."""
+    frage = {"albumIds": [album], "size": 1000}
+    with _abruf(v, transport) as a:
+        daten = a.json("POST", "/api/search/metadata", dict, "asset.read", json=frage)
+    try:
+        bilder = [
+            AlbumBild(
+                b["id"],
+                str(b["originalFileName"]),
+                datetime.fromisoformat(b["localDateTime"].replace("Z", "+00:00")).replace(
+                    tzinfo=None
+                ),
+            )
+            for b in daten["assets"]["items"]
+            if _brauchbar(b)
+        ]
+    except (TypeError, KeyError, ValueError, AttributeError):
+        raise DienstFehler(f"{NAME} antwortet anders als erwartet.") from None
+    return sorted(bilder, key=lambda b: b.aufgenommen, reverse=True)
+
+
+def bild(
+    v: Verbindung, kennung: str, transport=None, groesse: str = "preview"
+) -> tuple[bytes, str]:
     with _abruf(v, transport) as a:
         r = a.antwort(
-            "GET", f"/api/assets/{kennung}/thumbnail", "asset.view", params={"size": "preview"}
+            "GET", f"/api/assets/{kennung}/thumbnail", "asset.view", params={"size": groesse}
         )
     art = r.headers.get("content-type", "").split(";")[0].strip().lower()
     if art not in ("image/jpeg", "image/webp", "image/png", "image/avif"):

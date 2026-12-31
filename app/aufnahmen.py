@@ -5,6 +5,7 @@ Sie gehören dem ganzen Haushalt. `tag` ist der Abend, an dem die Nacht begann.
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -29,6 +30,7 @@ class Aufnahme:
     tag: date
     minuten: int | None
     notiz: str
+    bild: str = ""  # Kennung in Immich
 
     @property
     def dauer(self) -> str:
@@ -48,7 +50,7 @@ def abend(jetzt: datetime) -> date:
 
 def _aus(z: sqlite3.Row) -> Aufnahme:
     tag = date.fromisoformat(z["tag"])
-    return Aufnahme(z["id"], JE_KENNUNG[z["objekt"]], tag, z["minuten"], z["notiz"])
+    return Aufnahme(z["id"], JE_KENNUNG[z["objekt"]], tag, z["minuten"], z["notiz"], z["bild"])
 
 
 def alle(con: sqlite3.Connection, objekt: Objekt | None = None) -> list[Aufnahme]:
@@ -85,6 +87,52 @@ def speichern(con: sqlite3.Connection, nr: int | None, w: dict[str, str], heute:
             (*werte, nr),
         )
     return Aufnahme(nr, objekt, tag, minuten or None, notiz)
+
+
+def erraten(dateiname: str) -> Objekt | None:
+    """Das Objekt, das der Dateiname nennt. Nur, wenn es genau eines ist."""
+    text = dateiname.casefold()
+    treffer = {
+        o
+        for o in OBJEKTE
+        if o.name.casefold() in text
+        or re.search(
+            r"(?<![a-z0-9])"
+            + r"[ _-]?".join(re.findall(r"[a-z]+|\d+", o.kennung.casefold()))
+            + r"(?!\d)",
+            text,
+        )
+    }
+    return treffer.pop() if len(treffer) == 1 else None
+
+
+def erledigte_bilder(con: sqlite3.Connection) -> set[str]:
+    """Schon übernommen oder weggelegt."""
+    return {
+        z[0]
+        for z in con.execute(
+            "SELECT bild FROM astro_aufnahme WHERE bild <> '' "
+            "UNION SELECT kennung FROM astro_bild_weg"
+        )
+    }
+
+
+def bild_uebernehmen(con: sqlite3.Connection, kennung: str, w: dict[str, str], heute: date):
+    """Hängt das Bild an die Aufnahme dieses Abends oder legt sie an."""
+    objekt, tag = w.get("objekt", ""), w.get("tag", "")
+    da = con.execute(
+        "SELECT id FROM astro_aufnahme WHERE objekt = ? AND tag = ? AND bild = '' ORDER BY id",
+        (objekt, tag),
+    ).fetchone()
+    a = holen(con, da["id"]) if da else None
+    if a is None:
+        a = speichern(con, None, {"objekt": objekt, "tag": tag}, heute)
+    con.execute("UPDATE astro_aufnahme SET bild = ? WHERE id = ?", (kennung, a.id))
+    return a
+
+
+def bild_weglegen(con: sqlite3.Connection, kennung: str) -> None:
+    con.execute("INSERT OR IGNORE INTO astro_bild_weg (kennung) VALUES (?)", (kennung,))
 
 
 def entfernen(con: sqlite3.Connection, nr: int) -> None:

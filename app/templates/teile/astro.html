@@ -9,6 +9,7 @@
   <ul class="nh-dazu">
     <li><svg class="nh-mond" viewBox="-11 -11 22 22" aria-hidden="true"><circle r="10"/><path d="{{ n.mond.form }}"/></svg><span>{{ mond }}</span></li>
     {% if tipp %}<li>{{ symbol("stern") }}<span>Tipp: <a href="/astro/objekte/{{ tipp.objekt.adresse }}">{{ tipp.objekt.name }}</a>, {{ tipp_zeit }}</span></li>{% endif %}
+    {% if anlass %}<li>{{ symbol("kalender") }}<span>Heute außerdem: {{ anlass }}</span></li>{% endif %}
   </ul>
   <p class="klein">Balken: Punkte je Stunde{% if n.fenster %}, hell die beste Zeit{% endif %}. Wetter von {{ stand }} Uhr.</p>
 </section>

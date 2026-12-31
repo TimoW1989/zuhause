@@ -9,11 +9,11 @@ from itertools import pairwise
 import httpx
 import pytest
 
-from app import astro, aufnahmen, einstellungen, melder
+from app import astro, aufnahmen, einstellungen, himmel, melder
 from app.astro import Ort, Wetter
 from app.config import TZ
 from app.objekte import OBJEKTE
-from tests.attrappen import HA, TOKEN
+from tests.attrappen import ALBUM, ASTROBILDER, FOTO, HA, IMMICH, TOKEN
 
 ORT = Ort(50.0, 10.0)
 KLAR = Wetter(0, 60, 5, 0)
@@ -183,6 +183,115 @@ def test_beste_monate(kennung, monate):
     assert astro.beste_monate(_objekt(kennung), ORT) == monate
 
 
+def test_freie_sicht():
+    haus = replace(ORT, horizont=(0, 0, 0, 40, 60, 40, 0, 0))  # Haus im Süden
+    assert haus.verdeckt_bis(180) == 60 and haus.verdeckt_bis(157.5) == 50
+    assert haus.verdeckt_bis(337.5) == haus.verdeckt_bis(359) == ORT.verdeckt_bis(180) == 0
+    nacht = _nacht(*[100] * 13)
+    m42, m81 = _objekt("M42"), _objekt("M81")
+    assert astro.heute_nacht(m42, nacht, ORT, 2.9, 1.6)
+    assert astro.heute_nacht(m42, nacht, haus, 2.9, 1.6) is None
+    assert astro.heute_nacht(m81, nacht, haus, 2.9, 1.6)
+    for ort in (ORT, haus):
+        for v in (*astro.plan(nacht, ort, 2.9, 1.6), *astro.vorschlaege(nacht, ort, 2.9, 1.6)):
+            t = v.von
+            while t <= v.bis:
+                hoehe, azimut = astro.stand(v.objekt, ort, t)
+                assert hoehe >= max(astro.TIEFSTENS, ort.verdeckt_bis(azimut))
+                t = min(v.bis, t + timedelta(minutes=30)) if t < v.bis else t + timedelta(hours=1)
+
+
+def test_zeitplan():
+    nacht = _nacht(*[100] * 13)
+    plan = astro.plan(nacht, ORT, 2.93, 1.65)
+    assert 2 <= len(plan) <= 3 and len({v.objekt for v in plan}) == len(plan)
+    assert plan[0].von >= nacht.fenster[0] and plan[-1].bis <= nacht.fenster[1]
+    assert all(v.bis - v.von >= astro.JE_ZIEL for v in plan)
+    assert all(a.bis <= b.von for a, b in pairwise(plan))
+    # Orion geht vor dem Morgen unter und kann nicht am Ende stehen
+    assert plan[-1].objekt.kennung != "M42"
+    assert astro.plan(_nacht(100, 100, 0, 0), ORT, 2.93, 1.65) == [], "zu kurz"
+    assert astro.plan(_nacht(*[0] * 13), ORT, 2.93, 1.65) == [], "zu schlecht"
+
+
+def test_schleierwolken_zaehlen_milder():
+    schleier = Wetter(100, 60, 5, 0, tief=0, mittel=0, hoch=100)
+    dicht = Wetter(100, 60, 5, 0, tief=100, mittel=0, hoch=0)
+    assert astro.punkte(schleier, 0) == 30 and schleier.nur_schleier
+    assert astro.punkte(dicht, 0) == 0 and not dicht.nur_schleier
+    # Schichten machen es nie schlechter als die gemeldete Bedeckung
+    assert Wetter(40, 60, 5, 0, tief=40, mittel=40, hoch=40).bedeckung == 40
+    assert Wetter(40, 60, 5, 0, tief=40).bedeckung == 40, "unvollständig"
+
+
+def test_tau():
+    def tau(luft, taupunkt, wind=5):
+        return Wetter(0, 90, wind, 0, luft=luft, taupunkt=taupunkt).tau
+
+    assert tau(5, 4.5) == 1 and tau(5, 0) == 0
+    assert 0 < tau(5, 4.5, wind=20) < 0.5, "Wind hält trocken"
+    assert Wetter(0, 100, 5, 0).tau == 1 and Wetter(0, 80, 5, 0).tau == 0
+
+
+def _anlaesse(jahr, monat, tag, lang=2.93):
+    return himmel.anlaesse(ORT, datetime(jahr, monat, tag, 12, tzinfo=UTC), lang)
+
+
+def test_finsternisse():
+    (sonne,) = [x for x in _anlaesse(2027, 7, 1) if x.titel == "Sonnenfinsternis"]
+    assert sonne.abend == date(2027, 8, 2) and "bis zu 44" in sonne.text
+    assert "Sonnenfilter" in sonne.text and "Von 10:09 bis 12:12" in sonne.text
+    total = [x for x in _anlaesse(2028, 12, 1) if x.titel == "Totale Mondfinsternis"]
+    assert [x.abend for x in total] == [date(2028, 12, 31), date(2029, 6, 25)]
+    assert "ganz im Schatten von" in total[0].text
+    # Hinter dem Haus ist auch eine Finsternis nicht zu sehen
+    zu = replace(ORT, horizont=(90,) * 8)
+    assert not list(
+        himmel.sonnenfinsternisse(
+            zu, datetime(2027, 7, 1, tzinfo=UTC), datetime(2027, 9, 1, tzinfo=UTC)
+        )
+    )
+
+
+def test_begegnungen_und_sternschnuppen():
+    alle = _anlaesse(2026, 12, 31)
+    assert [x.beginn for x in alle] == sorted(x.beginn for x in alle)
+    je = {x.titel: x for x in alle}
+    assert je["Sternschnuppen: Quadrantiden"].abend == date(2027, 1, 3)
+    jupiter = je["Mond bei Jupiter"]
+    assert jupiter.abend == date(2027, 1, 23) and "zusammen ins Bild" in jupiter.text
+    eng = {x.titel: x for x in _anlaesse(2026, 12, 31, lang=1.0)}
+    assert "zusammen ins Bild" not in eng["Mond bei Jupiter"].text
+
+
+def test_mond_als_ziel():
+    def ziel(tag, ort=ORT):
+        n = astro.bewerten(ort, tag, _wetter(stunden=900), NACHMITTAG)
+        return astro.mond_als_ziel(n, ort)
+
+    voll = ziel(date(2027, 1, 22))
+    assert voll and voll.hoehe > 50 and voll.von < voll.bis
+    assert ziel(date(2027, 1, 7)) is None, "Neumond"
+    assert ziel(date(2027, 1, 22), replace(ORT, horizont=(90,) * 8)) is None
+
+
+@pytest.mark.parametrize(
+    ("datei", "kennung"),
+    [
+        ("stacked_M 42_15s.jpg", "M42"),
+        ("M31.jpg", "M31"),
+        ("ngc7000-60s.png", "NGC 7000"),
+        ("Plejaden_final.jpg", "M45"),
+        ("IMG_0042.jpg", None),
+        ("M311.jpg", None),
+        ("M31 und M33.jpg", None),
+    ],
+)
+def test_objekt_aus_dem_dateinamen(datei, kennung):
+    o = aufnahmen.erraten(datei)
+    assert (o and o.kennung) == kennung
+
+
 # --- Seite und Einstellungen -------------------------------------------------------------------
 
 DATEN = {"breite": "50,1", "laenge": "10", "teleskop": "seestar-s50", "ab": "70"}
@@ -239,7 +348,11 @@ def test_schlechte_nacht_zeigt_zuerst_die_naechste_gute(c, monkeypatch):
     monkeypatch.setattr("app.routes.astro.naechte", lambda _: [schlecht, schlecht, gut])
     seite = c.get("/astro").text
     assert re.search(r"Nächste gute Nacht: <strong>Samstag, \d+ bis \d+ Uhr, \d+ Punkte", seite)
-    assert "Passt am Samstag" in seite and "Punkte je Stunde" not in seite
+    assert (
+        "Plan für Samstag" in seite
+        and "Passt auch am Samstag" in seite
+        and "Punkte je Stunde" not in seite
+    )
     monkeypatch.setattr("app.routes.astro.naechte", lambda _: [schlecht, schlecht])
     seite = c.get("/astro").text
     assert "keine gute Nacht in Sicht" in seite and "Passt bei klarem Himmel" in seite
@@ -428,6 +541,82 @@ def test_suche_findet_objekte_und_notizen(c):
     assert "/astro/aufnahmen/1" in c.get("/suche?q=windschutz").text
 
 
+# --- Freie Sicht und Bilder aus Immich ---------------------------------------------------------
+
+
+def _immich(c, **daten):
+    c.post("/einstellungen/verbindungen/immich", data={"adresse": IMMICH, "schluessel": TOKEN})
+    _einschalten(c, **DATEN, album=ALBUM, **daten)
+
+
+def test_freie_sicht_eintragen(c):
+    _einschalten(c, **DATEN, horizont=["", "", "10", "40", "55", "", "", ""])
+    with c.app.state.db.lesen() as con:
+        assert einstellungen.astro(con).ort.horizont == (0, 0, 10, 40, 55, 0, 0, 0)
+    assert 'value="55"' in c.get("/einstellungen/astro").text
+    _ha(c)
+    c.post("/einstellungen/astro/standort")
+    with c.app.state.db.lesen() as con:
+        assert einstellungen.astro(con).ort.horizont[4] == 55, "bleibt beim neuen Standort"
+    r = c.post("/einstellungen/astro", data={**DATEN, "horizont": ["", "95"]})
+    assert r.status_code == 422 and "Freie Sicht nach Nordost" in r.text and "95" in r.text
+
+
+def test_bilder_aus_immich(c):
+    _immich(c)
+    assert "Sternenhimmel" in c.get("/einstellungen/astro").text
+    assert "/teile/astro/bilder" in c.get("/astro/aufnahmen").text
+    teil = c.get("/teile/astro/bilder").text
+    assert teil.count("<form") == 3
+    assert teil.count('<option value="M42" selected>') == 1
+    eins, zwei, drei = (k for k, _, _ in ASTROBILDER)
+    tag = re.search(r'name="tag" type="date" value="([^"]+)"', teil)[1]
+    # an eine Aufnahme desselben Abends angehängt statt doppelt angelegt
+    c.post("/astro/aufnahmen", data={"objekt": "M42", "tag": tag, "minuten": "60"})
+    for _ in range(2):  # zweimal getippt
+        r = c.post(f"/astro/bilder/{eins}", data={"objekt": "M42", "tag": tag})
+        assert r.status_code == 303
+    with c.app.state.db.lesen() as con:
+        assert [(a.minuten, a.bild) for a in aufnahmen.alle(con)] == [(60, eins)]
+    c.post(f"/astro/bilder/{zwei}/weglegen")
+    teil = c.get("/teile/astro/bilder").text
+    assert eins not in teil and zwei not in teil and drei in teil
+    c.post(f"/astro/bilder/{drei}", data={"objekt": "", "tag": tag})
+    assert drei in c.get("/teile/astro/bilder").text, "ohne Objekt bleibt es offen"
+    assert f"/astro/bild/gross/{eins}" in c.get("/astro/aufnahmen/1").text
+    # ein geändertes Formular verliert das Bild nicht
+    c.post("/astro/aufnahmen/1", data={"objekt": "M42", "tag": tag, "minuten": "70"})
+    assert f"/astro/bild/klein/{eins}" in c.get("/astro/objekte/m42").text
+
+
+def test_nur_bilder_aus_dem_album(c, attrappen):
+    _immich(c)
+    r = c.get(f"/astro/bild/klein/{ASTROBILDER[0][0]}")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"
+    assert c.get(f"/astro/bild/gross/{FOTO}").status_code == 404
+    assert c.get(f"/astro/bild/original/{ASTROBILDER[0][0]}").status_code == 404
+    assert c.post(f"/astro/bilder/{FOTO}", data={"objekt": "M42"}).status_code == 404
+    c.post("/einstellungen/astro", data=DATEN)  # Album abgewählt
+    assert c.get("/teile/astro/bilder").status_code == 404
+    assert "/teile/astro/bilder" not in c.get("/astro/aufnahmen").text
+
+
+def test_immich_ohne_antwort_oder_recht(c, attrappen, monkeypatch):
+    _immich(c)
+    handler = attrappen.handler
+
+    def ohne_recht(r):
+        return httpx.Response(403) if r.url.path == "/api/albums" else handler(r)
+
+    monkeypatch.setattr(attrappen, "handler", ohne_recht)
+    seite = c.get("/einstellungen/astro").text
+    assert "Es fehlt: album.read" in seite and "bisheriges Album" in seite
+    monkeypatch.undo()
+    attrappen.aus.add("immich.example")
+    assert "nicht erreichbar" in c.get("/teile/astro/bilder").text
+    assert c.get("/astro/aufnahmen").status_code == 200
+
+
 # --- Nachricht ---------------------------------------------------------------------------------
 
 
@@ -463,6 +652,7 @@ def test_nachricht_einmal_je_abend(c, attrappen, abend):
     assert r.url.path.endswith("/mobile_app_handy")
     inhalt = json.loads(r.content)
     assert "von 100" in inhalt["message"]
+    assert re.search(r" Plan: .+, dann .+\.", inhalt["message"])
     assert inhalt["data"]["url"] == "http://testserver/astro", "ein Tipp öffnet die Seite"
 
 

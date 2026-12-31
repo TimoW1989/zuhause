@@ -21,6 +21,11 @@
   <ol class="nacht">{% for s in stunden %}<li class="{{ 'gut' if s.gut }}{{ ' vorbei' if s.vorbei }}"><span class="klar">{{ s.punkte }}</span><svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true"><rect y="{{ 100 - s.punkte }}" width="10" height="{{ s.punkte }}"/></svg><span>{{ s.uhr }}<span class="nur-sr"> Uhr</span></span></li>{% endfor %}</ol>
 </section>
 {% endif %}
+{% if plan %}<section class="karte" aria-labelledby="t-plan">
+  <h2 id="t-plan">Plan für {{ ziel_tag if ziel_tag else "heute Nacht" }}</h2>
+  <ol class="zeitplan">{% for x in plan %}<li><span class="ab">{{ x.zeit.split(" bis ")[0] }}</span><span class="text"><a class="objekt" href="/astro/objekte/{{ x.v.objekt.adresse }}">{{ x.v.objekt.name }} <span class="leise klein">{{ x.v.objekt.kennung }}</span></a><span class="leise klein">{{ x.art }}, {{ x.zeit }}, bis {{ x.v.hoehe }}° hoch im {{ x.v.richtung }}{% if x.v.tief %}, steht hier immer tief{% endif %}, {{ x.v.passt }}</span></span></li>{% endfor %}</ol>
+  <p class="leise klein">Jedes Ziel in seiner besten Zeit. Eines allein die ganze Nacht geht genauso.</p>
+</section>{% endif %}
 {% if not fehler and woche %}<section class="karte" aria-labelledby="t-woche">
   <h2 id="t-woche">Die nächsten Nächte</h2>
   <ol class="naechte">{% for x in woche %}<li class="nacht-{{ x.urteil }}"><span>{{ x.tag }}</span><strong>{{ x.punkte if x.punkte is not none else "–" }}</strong>{% if x.zeit %}<span class="zeit">{{ x.zeit[0] }}<span aria-hidden="true">–</span><span class="nur-sr"> bis </span>{{ x.zeit[1] }}</span>{% endif %}</li>{% endfor %}</ol>
@@ -29,12 +34,17 @@
 </div>
 <div class="stapel">
 <section class="karte" aria-labelledby="t-objekte">
-  <div class="kopfzeile"><h2 id="t-objekte">Passt {{ "am " ~ ziel_tag if ziel_tag else "heute Nacht" if n.urteil != "schlecht" else "bei klarem Himmel" }}</h2><span class="leise klein">Bildfeld: {{ teleskop }}</span></div>
+  <div class="kopfzeile"><h2 id="t-objekte">{{ "Passt auch" if plan else "Passt" }} {{ "am " ~ ziel_tag if ziel_tag else "heute Nacht" if n.urteil != "schlecht" else "bei klarem Himmel" }}</h2><span class="leise klein">Bildfeld: {{ teleskop }}</span></div>
   <ul class="punkte">
+    {% if mondziel %}<li><span class="zeichen"><svg class="mondbild" viewBox="-11 -11 22 22" aria-hidden="true"><circle r="10"/><path d="{{ mondziel.form }}"/></svg></span><span class="text"><span>Mond <span class="leise klein">zu {{ mondziel.anteil }} % beleuchtet</span></span><span class="leise klein">{{ mondziel.zeit }}, bis {{ mondziel.m.hoehe }}° hoch im {{ mondziel.m.richtung }}. {{ mondziel.text }}</span></span></li>{% endif %}
     {% for o in objekte %}<li><span class="zeichen zeichen-stern">{{ symbol("stern") }}</span><span class="text"><a class="objekt" href="/astro/objekte/{{ o.v.objekt.adresse }}">{{ o.v.objekt.name }} <span class="leise klein">{{ o.v.objekt.kennung }}</span></a><span class="leise klein">{{ o.art }}, {{ o.zeit }}, bis {{ o.v.hoehe }}° hoch im {{ o.v.richtung }}{% if o.v.tief %}, steht hier immer tief{% endif %}{% if o.zuletzt %}. {% if o.bisher %}Bisher {{ o.bisher }}, zuletzt{% else %}Zuletzt aufgenommen{% endif %} am {{ datum(o.zuletzt) }}{% endif %}</span></span><span class="marke{{ ' marke-gut' if o.v.passt in ('füllt das Bild', 'passt gut') }}">{{ o.v.passt }}</span></li>
-    {% else %}<li class="leise">In der dunklen Zeit steht gerade nichts Passendes hoch genug.</li>{% endfor %}
+    {% else %}{% if not plan and not mondziel %}<li class="leise">In der dunklen Zeit steht gerade nichts Passendes hoch genug.</li>{% endif %}{% endfor %}
   </ul>
 </section>
+{% if anlaesse %}<section class="karte" aria-labelledby="t-anlaesse">
+  <h2 id="t-anlaesse">Besondere Anlässe</h2>
+  <ul class="punkte">{% for x in anlaesse %}<li><span class="text"><span>{{ x.titel }}</span><span class="leise klein"><strong>{{ datum(x.abend) }}.</strong> {{ x.text }}</span></span></li>{% endfor %}</ul>
+</section>{% endif %}
 <section class="karte" aria-labelledby="t-aufnahmen">
   <div class="kopfzeile"><h2 id="t-aufnahmen">Aufnahmen</h2></div>
   {% if aufnahmen %}{{ m.liste(aufnahmen, datum) }}{% else %}<p class="leise">Noch keine. Tippe oben auf ein Objekt und halte fest, wie die Aufnahme lief.</p>{% endif %}
