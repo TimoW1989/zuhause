@@ -388,6 +388,12 @@ progress::-moz-progress-bar { background: var(--farbe-balken); }
 .einstellliste .text { flex: 1 1 6rem; min-width: 0; overflow-wrap: anywhere; }
 .einstellliste .text > * { display: block; }
 .einstellliste .pfeil { flex: none; margin-right: 0.35rem; color: var(--farbe-text-leise); }
+/* Doppelte Schrift am Handy: das Schild mit dem Stand kommt unter den Text */
+@media (max-width: 20rem) {
+  .einstellliste a { flex-wrap: wrap; }
+  .einstellliste .text { flex-basis: 0; }
+  .einstellliste a > :not(.zeichen, .text, .pfeil) { order: 1; flex-basis: 100%; }
+}
 .geheim-titel { font-weight: 600; }
 .geheim summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; min-height: 3.5rem; padding: 0.375rem 0.375rem 0.375rem 0.875rem; border-radius: 10px; background: var(--farbe-ok-leise); color: var(--farbe-text); font-weight: 400; list-style: none; }
 .geheim summary::-webkit-details-marker { display: none; }
