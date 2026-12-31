@@ -77,7 +77,7 @@ Zutaten stehen als Text im Rezept, eine je Zeile. Gerechnet wird erst beim Anzei
 
 **Eintragen** öffnet am Handy ein Blatt über der Leiste. Ausgabe und Einkauf gehen gleich darin, der Rest führt ins passende Formular. Ohne JavaScript ist es die Seite `/eintragen`.
 
-**Startseite am Handy:** Jede Kachelvorlage bringt eine kurze Fassung mit (Makro `handykachel`). Hat sie nichts zu sagen, fällt sie weg. Welche Kacheln erscheinen, wählt jede Person für sich.
+**Startseite am Handy:** Jede Kachelvorlage bringt eine kurze Fassung mit (Makro `handykachel`). Hat sie nichts zu sagen, fällt sie weg. Die Astro-Kachel fehlt auf allen Geräten, wenn sich die Nacht nicht lohnt oder die Vorhersage fehlt. Welche Kacheln erscheinen, wählt jede Person für sich.
 
 **Einstellungen** sind eine Liste nach Gruppen, auch Verbindungen, Astro und Nachrichten stehen dort. Jeder Dienst hat seine eigene Seite. Ein gespeicherter Schlüssel wird nie angezeigt, aber als gespeichert benannt und lässt sich ersetzen.
 

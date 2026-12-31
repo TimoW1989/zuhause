@@ -6,7 +6,7 @@ import logging
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app import astro, aufnahmen, einstellungen
 from app.config import TZ
@@ -67,18 +67,32 @@ def _wetter(n: astro.Nacht) -> str:
     return f"{', '.join(teile)}."
 
 
+def _mond(m: astro.Mond) -> str:
+    if not m.scheint:
+        return "Der Mond stört nicht."
+    if m.aufgang and not (m.untergang and m.untergang < m.aufgang):
+        return f"Der Mond geht um {_uhr(m.aufgang)} Uhr auf ({m.anteil}\u00a0%)."
+    if m.untergang:
+        return f"Der Mond geht um {_uhr(m.untergang)} Uhr unter ({m.anteil}\u00a0%)."
+    return f"Der Mond scheint die ganze Nacht ({m.anteil}\u00a0%)."
+
+
 def begruendung(n: astro.Nacht) -> str:
     """Zwei kurze Sätze: Himmel in der besten Zeit, sonst wann es dunkel ist, dann der Mond."""
-    m = n.mond
-    if not m.scheint:
-        mond = "Der Mond stört nicht."
-    elif m.aufgang and not (m.untergang and m.untergang < m.aufgang):
-        mond = f"Der Mond geht um {_uhr(m.aufgang)} Uhr auf ({m.anteil}\u00a0%)."
-    elif m.untergang:
-        mond = f"Der Mond geht um {_uhr(m.untergang)} Uhr unter ({m.anteil}\u00a0%)."
-    else:
-        mond = f"Der Mond scheint die ganze Nacht ({m.anteil}\u00a0%)."
-    return f"{_wetter(n)} {mond}"
+    return f"{_wetter(n)} {_mond(n.mond)}"
+
+
+def _verlauf(n: astro.Nacht) -> list[dict]:
+    """Je dunkler Stunde: wie klar der Himmel ist und ob sie zur besten Zeit gehört."""
+    return [
+        {
+            "uhr": s.beginn.astimezone(TZ).hour,
+            "klar": round(100 - s.wetter.wolken),
+            "gut": bool(n.fenster and n.fenster[0] <= s.beginn < n.fenster[1]),
+            "vorbei": s.vorbei,
+        }
+        for s in n.stunden
+    ]
 
 
 def _vorhersage(state, ort):
@@ -122,16 +136,26 @@ def _laden(request: Request):
 
 @router.get("/teile/astro")
 def kachel(request: Request):
-    liste, fehler = _laden(request)
+    """Nur wenn sich die Nacht lohnen kann. Sonst leer, dann fällt die Kachel ganz weg."""
+    state = request.app.state
+    liste, _ = _laden(request)
     n = liste[0] if liste else None
+    if n is None or n.urteil not in ("gut", "mittel"):
+        return HTMLResponse("")
+    with state.db.lesen() as con:
+        a = einstellungen.astro(con)
+    tipp = next(iter(astro.vorschlaege(n, a.ort, *a.bildfeld)), None)
     return render(
         request,
         "teile/astro.html",
         n=n,
-        fehler=fehler,
-        ueberschrift=ueberschrift(n) if n else "",
-        text=begruendung(n) if n else "",
-        stand=_wetter_stand(request.app.state) if n and not fehler else "",
+        ueberschrift=ueberschrift(n),
+        wetter=_wetter(n),
+        mond=_mond(n.mond),
+        stunden=_verlauf(n),
+        tipp=tipp,
+        tipp_zeit=f"{_uhr(tipp.von)} bis {_uhr(tipp.bis)} Uhr" if tipp else "",
+        stand=_wetter_stand(state),
     )
 
 
@@ -149,15 +173,7 @@ def seite(request: Request):
             "ueberschrift": ueberschrift(n),
             "text": begruendung(n),
             "stand": "" if fehler else _wetter_stand(request.app.state),
-            "stunden": [
-                {
-                    "uhr": s.beginn.astimezone(TZ).hour,
-                    "klar": round(100 - s.wetter.wolken),
-                    "gut": bool(n.fenster and n.fenster[0] <= s.beginn < n.fenster[1]),
-                    "vorbei": s.vorbei,
-                }
-                for s in n.stunden
-            ],
+            "stunden": _verlauf(n),
             "dunkel": (_uhr(n.dunkel_ab), _uhr(n.dunkel_bis)),
             "objekte": [
                 {

@@ -67,6 +67,15 @@ class Mond:
     aufgang: datetime | None  # innerhalb der Dunkelheit
     untergang: datetime | None
     scheint: bool  # irgendwann während der Dunkelheit
+    zunehmend: bool = True
+
+    @property
+    def form(self) -> str:
+        """Beleuchteter Teil als SVG-Pfad um die Mitte, Radius 10; zunehmend ist rechts hell."""
+        k = self.anteil / 100
+        rechts = self.zunehmend
+        rand = f"M0 -10A10 10 0 0 {int(rechts)} 0 10"
+        return f"{rand}A{abs(1 - 2 * k) * 10:.1f} 10 0 0 {int((k >= 0.5) == rechts)} 0 -10Z"
 
 
 @dataclass(frozen=True)
@@ -145,7 +154,7 @@ def mond(ort: Ort, ab: datetime, bis: datetime) -> Mond:
 
     auf, unter = suche(astronomy.Direction.Rise), suche(astronomy.Direction.Set)
     scheint = bool(auf or unter) or _hoehe(astronomy.Body.Moon, ort, ab) > 0
-    return Mond(anteil, auf, unter, scheint)
+    return Mond(anteil, auf, unter, scheint, astronomy.MoonPhase(mitte) < 180)
 
 
 def punkte(w: Wetter, mondlicht: float) -> int:

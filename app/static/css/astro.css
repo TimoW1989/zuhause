@@ -3,3 +3,48 @@
 .punkte .text > .objekt + .leise { display: block; }
 .aufnahme-notiz { display: block; margin-top: 0.25rem; white-space: pre-line; }
 .zurueck { overflow-wrap: anywhere; }
+
+/* Kachel auf der Startseite: ein kleiner Nachthimmel. Sie erscheint nur, wenn es sich lohnen kann. */
+.nachthimmel, .platz-astro .handykachel {
+  background:
+    radial-gradient(circle at 12% 18%, var(--nacht-text) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 34% 8%, var(--nacht-leise) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 58% 14%, var(--nacht-text) 0 0.8px, transparent 1.4px),
+    radial-gradient(circle at 71% 30%, var(--nacht-leise) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 83% 9%, var(--nacht-text) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 94% 26%, var(--nacht-leise) 0 0.8px, transparent 1.4px),
+    linear-gradient(var(--nacht-oben), var(--nacht-unten));
+  color: var(--nacht-text);
+}
+/* Am Handy ist kaum Platz: nur zwei Sterne rechts oben, keiner hinter der Schrift */
+.platz-astro .handykachel {
+  background:
+    radial-gradient(circle at 84% 9%, var(--nacht-text) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 93% 17%, var(--nacht-leise) 0 1px, transparent 1.5px),
+    linear-gradient(var(--nacht-oben), var(--nacht-unten));
+}
+.nachthimmel a { color: var(--nacht-text); }
+.nachthimmel .klein, .platz-astro .handykachel :is(.klein, span:first-child) { color: var(--nacht-leise); }
+.platz-astro .handykachel .symbol { color: var(--nacht-licht); }
+.nh-kopf { display: flex; align-items: center; gap: 1rem; }
+.nh-kopf p { margin: 0; }
+.nh-kopf .nh-satz { font-size: 1.375rem; font-weight: 600; line-height: 1.25; }
+.nh-ring { flex: none; width: 4.5rem; height: 4.5rem; }
+.nh-ring circle { fill: none; stroke: var(--nacht-spur); stroke-width: 6; }
+.nh-ring .nh-wert { stroke: var(--nacht-licht); stroke-linecap: round; }
+.nachthimmel-mittel .nh-wert { stroke: var(--nacht-leise); }
+.nh-ring text { fill: var(--nacht-text); font-size: 22px; font-weight: 600; }
+.nh-verlauf { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 3px; margin: 1rem 0 0; padding: 0; list-style: none; }
+.nh-verlauf li { display: grid; gap: 0.2rem; color: var(--nacht-leise); font-size: 0.8125rem; text-align: center; }
+.nh-verlauf li > span { min-height: 1.2rem; }
+.nh-verlauf svg { display: block; width: 100%; height: 3.5rem; border-radius: 4px; background: var(--nacht-spur); }
+.nh-verlauf rect { fill: var(--nacht-balken); }
+.nh-verlauf .gut { color: var(--nacht-text); font-weight: 600; }
+.nh-verlauf .gut rect { fill: var(--nacht-licht); }
+.nh-verlauf .vorbei { opacity: 0.45; }
+.nh-dazu { display: grid; gap: 0.5rem; margin: 0.75rem 0; padding: 0; list-style: none; }
+.nh-dazu li { display: flex; align-items: center; gap: 0.75rem; }
+.nh-dazu svg { flex: none; width: 1.5rem; height: 1.5rem; }
+.nh-dazu .symbol { color: var(--nacht-licht); }
+.nh-mond circle { fill: var(--nacht-spur); }
+.nh-mond path { fill: var(--nacht-text); }

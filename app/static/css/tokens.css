@@ -70,6 +70,15 @@
   --farbe-akzent-leise: #e8f2fe;
   --farbe-wert: #0064d9;
   --farbe-fokus: #0032a5;
+  /* Nachthimmel: hell und dunkel gleich, denn nachts ist es dunkel */
+  --nacht-oben: #0b1330;
+  --nacht-unten: #2a3a6e;
+  --nacht-text: #f3f6ff;
+  --nacht-leise: #c3cdec;
+  --nacht-licht: #ffd978;
+  --nacht-balken: rgb(255 255 255 / 0.28);
+  --nacht-spur: rgb(255 255 255 / 0.1);
+
   --farbe-ok: #256f3a;
   --farbe-ok-leise: #e6f4e9;
   --farbe-warnung: #855000;

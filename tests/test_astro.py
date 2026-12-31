@@ -145,7 +145,8 @@ def test_ausgeschaltet_gibt_es_die_seite_nicht(c):
 def test_ohne_standort_kommt_ein_hinweis(c, attrappen):
     _einschalten(c)
     assert "fehlt noch der Standort" in c.get("/astro").text
-    assert "Eintragen" in c.get("/teile/astro").text
+    assert c.get("/teile/astro").text == ""
+    assert "Standort für Astro" in c.get("/").text
     assert not attrappen.aufrufe
 
 
@@ -155,7 +156,11 @@ def test_seite_und_kachel(c, attrappen):
     assert "Klarer Himmel in Prozent" in seite and "Seestar S50" in seite
     assert "Die nächsten Nächte" in seite and "Open-Meteo.com" in seite
     kachel = c.get("/teile/astro").text
-    assert "von 100" in kachel and re.search(r"Wetter von \d\d:\d\d Uhr", kachel)
+    assert (
+        "von 100" in kachel
+        and "Tipp: <a" in kachel
+        and re.search(r"Wetter von \d\d:\d\d Uhr", kachel)
+    )
     assert 'href="/astro"' in c.get("/").text
     # einmal gefragt, und nur mit gerundetem Standort
     assert len(attrappen.aufrufe) == 1
@@ -164,14 +169,50 @@ def test_seite_und_kachel(c, attrappen):
     assert "authorization" not in attrappen.aufrufe[0].headers
 
 
+def test_kachel_faellt_weg_wenn_es_sich_nicht_lohnt(c, attrappen, monkeypatch):
+    _einschalten(c, **DATEN)
+    schlecht = replace(astro.bewerten(ORT, TAG, _wetter(), NACHMITTAG), punkte=6, fenster=None)
+    monkeypatch.setattr("app.routes.astro.naechte", lambda _: [schlecht])
+    assert c.get("/teile/astro").text == ""  # ganz leer, sonst bliebe eine Lücke stehen
+    assert "Lohnt sich nicht" in c.get("/astro").text
+    mittel = replace(schlecht, punkte=45)
+    monkeypatch.setattr("app.routes.astro.naechte", lambda _: [mittel])
+    assert "Vielleicht" in c.get("/teile/astro").text
+
+
+@pytest.mark.parametrize(
+    ("anteil", "zunehmend", "pfad"),
+    [
+        (0, True, "M0 -10A10 10 0 0 1 0 10A10.0 10 0 0 0 0 -10Z"),  # hin und zurück: nichts hell
+        (50, True, "M0 -10A10 10 0 0 1 0 10A0.0 10 0 0 1 0 -10Z"),
+        (100, True, "M0 -10A10 10 0 0 1 0 10A10.0 10 0 0 1 0 -10Z"),
+        (25, False, "M0 -10A10 10 0 0 0 0 10A5.0 10 0 0 1 0 -10Z"),
+        (100, False, "M0 -10A10 10 0 0 0 0 10A10.0 10 0 0 0 0 -10Z"),
+    ],
+)
+def test_mondsichel(anteil, zunehmend, pfad):
+    assert astro.Mond(anteil, None, None, True, zunehmend).form == pfad
+
+
+def test_mond_nimmt_zu_oder_ab():
+    def zunehmend(tag):
+        return astro.mond(ORT, *astro.dunkelheit(ORT, tag)[:2]).zunehmend
+
+    voll = max(
+        (TAG + timedelta(days=i) for i in range(30)),
+        key=lambda t: astro.mond(ORT, *astro.dunkelheit(ORT, t)[:2]).anteil,
+    )
+    assert zunehmend(voll - timedelta(days=5)) and not zunehmend(voll + timedelta(days=5))
+
+
 def test_wetter_aus(c, attrappen):
     _einschalten(c, **DATEN)
     attrappen.aus.add("api.open-meteo.com")
     seite, kachel = c.get("/astro").text, c.get("/teile/astro").text
     assert "Der Wetterdienst antwortet gerade nicht" in seite and "Adresse" not in seite
     assert "Passt heute Nacht" in seite and seite.count("° hoch im") > 3
-    for text in (seite, kachel):
-        assert re.search(r"(Dunkel|dunkel,) von \d\d:\d\d bis \d\d:\d\d Uhr\. Der Mond", text)
+    assert re.search(r"(Dunkel|dunkel,) von \d\d:\d\d bis \d\d:\d\d Uhr\. Der Mond", seite)
+    assert kachel == ""
     assert "Die nächsten Nächte" not in seite, "ohne Wetter stünden dort nur Striche"
 
 
