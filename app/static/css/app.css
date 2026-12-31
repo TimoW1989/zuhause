@@ -227,6 +227,7 @@ details > summary { min-height: 2.75rem; padding: 0.6rem 0; color: var(--farbe-a
 }
 
 @media (max-width: 40rem) {
+  main { overflow-x: clip; } /* die Reihen reichen bis an den Rand, auch bei großer Schrift */
   :root :is(.reiter, .sprung) ul {
     display: flex; flex-wrap: nowrap; gap: 0.5rem; margin: 0 -1rem; padding: 3px 1rem; overflow-x: auto; scrollbar-width: none;
   }
