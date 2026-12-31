@@ -149,7 +149,12 @@ def test_unbrauchbare_links(c, falsch):
 
 
 def test_schluessel_verschluesselt_und_nie_wieder_sichtbar(verbunden, tmp_path):
-    for pfad in ("/einstellungen/verbindungen", "/", "/teile/foto"):
+    for pfad in (
+        "/einstellungen/verbindungen/immich",
+        "/einstellungen/verbindungen/homeassistant",
+        "/einstellungen",
+        "/teile/foto",
+    ):
         text = verbunden.get(pfad).text
         assert TOKEN not in text
     for datei in tmp_path.glob("zuhause.sqlite3*"):
@@ -202,7 +207,7 @@ def test_kalenderauswahl(verbunden, attrappen):
         assert einstellungen.lesen(con, "kalender_muell") == "calendar.muell"
         assert einstellungen.lesen(con, "kalender") == ["calendar.familie"]
     attrappen.aus = {"ha.example"}
-    assert "nicht erreichbar" in verbunden.get("/einstellungen/verbindungen").text
+    assert "nicht erreichbar" in verbunden.get("/einstellungen/verbindungen/homeassistant").text
     verbunden.post("/einstellungen/verbindungen/kalender", data={"muell": ""})
     with verbunden.app.state.db.lesen() as con:
         assert einstellungen.lesen(con, "kalender_muell") == "calendar.muell"
@@ -215,9 +220,9 @@ def test_wochenleiste(verbunden, attrappen):
     seite = verbunden.get("/teile/woche").text
     assert seite.count('class="tag') >= 7
     assert "Biotonne rausstellen" in verbunden.get("/teile/anstehend").text
-    assert "19:30 Elternabend" in seite and seite.count("Ferien") == 4  # drei Tage und die Liste
-    liste = seite[seite.index("Diese Woche") :]
-    assert liste.index("Biotonne") < liste.index("Ferien") < liste.index("Elternabend")
+    assert "19:30 Elternabend" in seite and seite.count("Ferien") == 6  # drei Tage, zweimal
+    handy = seite[seite.index("woche-handy") :]
+    assert "<strong>19:30</strong> Elternabend" in handy and "<strong>Ganzer Tag</strong>" in handy
     anzahl = len(attrappen.aufrufe)
     verbunden.get("/teile/woche")
     assert len(attrappen.aufrufe) == anzahl  # aus dem Zwischenspeicher
@@ -364,14 +369,14 @@ def test_seite_fragt_nur_kurz(verbunden, attrappen, monkeypatch):
         return echt(r)
 
     attrappen.handler = _antwort
-    verbunden.get("/einstellungen/verbindungen")
+    verbunden.get("/einstellungen/verbindungen/homeassistant")
     _stand(verbunden, "immich")
     assert zeiten and max(zeiten) <= 3
 
 
 def test_trennen_fragt_nach(verbunden):
-    seite = verbunden.get("/einstellungen/verbindungen").text
-    assert "formaction" not in seite and seite.count("Jetzt trennen") == 2
+    seite = verbunden.get("/einstellungen/verbindungen/immich").text
+    assert "formaction" not in seite and seite.count("Jetzt trennen") == 1
     assert seite.index("werden gelöscht") < seite.index("Jetzt trennen")
 
 

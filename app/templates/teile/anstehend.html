@@ -1,8 +1,12 @@
 {# Tippen geht vor: bricht ein laufendes Nachladen ab, sonst verschwände der Knopf mitten im Antworten #}
-{% macro zeile(p) %}<li><span class="zeichen{{ ' zeichen-tonne' if p.symbol == 'tonne' }}{{ ' zeichen-warnung' if p.faellig < heute and not p.zuruecknehmen }}">{{ symbol(p.symbol) }}</span><span class="text">{% if p.ziel %}<a href="{{ p.ziel }}">{{ p.titel }}</a>{% else %}<span>{{ p.titel }}</span>{% endif %}<span class="leise klein">{{ p.text }}</span></span>{% if p.erledigen %}<button class="knopf knopf-klein" type="button" hx-post="{{ p.erledigen }}" hx-swap="none" hx-sync="closest .stapel:replace" aria-label="{{ p.titel }} erledigt">Erledigt</button>{% elif p.zuruecknehmen %}<button class="knopf knopf-klein" type="button" hx-post="{{ p.zuruecknehmen }}" hx-swap="none" hx-sync="closest .stapel:replace" aria-label="Rückgängig: {{ p.titel }}">Rückgängig</button>{% endif %}</li>{% endmacro %}
-<section class="karte" aria-labelledby="t-anstehend">
-  <h2 id="t-anstehend">Steht an</h2>
-  {% if punkte %}<ul class="punkte">{% for p in punkte[:zeigen] %}{{ zeile(p) }}{% endfor %}</ul>
-  {% if punkte | length > zeigen %}<details><summary>{{ punkte | length - zeigen }} weitere</summary><ul class="punkte">{% for p in punkte[zeigen:] %}{{ zeile(p) }}{% endfor %}</ul></details>{% endif %}
+{% macro haken(p, weg, name) %}<button class="abhaken" type="button" hx-post="{{ weg }}" hx-swap="none" hx-sync="closest .stapel:replace" aria-label="{{ name }}">{{ symbol("haken") }}</button>{% endmacro %}
+{% macro zeile(p, davor) %}<li class="{{ 'erledigt' if p.zuruecknehmen }}{{ ' spaeter' if davor >= 3 }}{{ ' viel-spaeter' if davor >= 6 }}">{% if p.erledigen %}{{ haken(p, p.erledigen, p.titel ~ " erledigt") }}{% elif p.zuruecknehmen %}{{ haken(p, p.zuruecknehmen, "Rückgängig: " ~ p.titel) }}{% else %}<span class="zeichen{{ ' zeichen-tonne' if p.symbol == 'tonne' }}{{ ' zeichen-warnung' if p.faellig < heute }}">{{ symbol(p.symbol) }}</span>{% endif %}<span class="text">{% if p.ziel %}<a href="{{ p.ziel }}">{{ p.titel }}</a>{% else %}<span>{{ p.titel }}</span>{% endif %}<span class="klein {{ 'ueberfaellig' if p.faellig < heute and p.erledigen else 'leise' }}">{{ p.text }}{% if p.zuruecknehmen %}, noch einmal tippen nimmt es zurück{% endif %}</span></span></li>{% endmacro %}
+<section class="karte zu-tun" aria-labelledby="t-anstehend">
+  {% set offen = punkte | rejectattr("zuruecknehmen") | list | length %}
+  <div class="kopfzeile"><h2 id="t-anstehend">Zu tun</h2>{% if offen %}<span class="leise klein">{{ offen }} offen</span>{% endif %}</div>
+  {% if punkte %}{# Gekürzt wird nach drei (am Handy) oder sechs offenen Punkten, Abgehaktes zählt nicht mit #}
+  <ul class="punkte">{% set n = namespace(offen=0) %}{% for p in punkte %}{{ zeile(p, n.offen) }}{% if not p.zuruecknehmen %}{% set n.offen = n.offen + 1 %}{% endif %}{% endfor %}</ul>
+  {% set am_handy, sonst = [offen - 3, 0] | max, [offen - 6, 0] | max %}
+  {% if am_handy %}<input class="mehr-zeigen" type="checkbox" id="mehr-zu-tun"><label class="mehr-knopf{{ ' erst-handy' if not sonst }}" for="mehr-zu-tun"><span class="nur-handy">{{ am_handy }} weitere zeigen</span><span class="nur-breit">{{ sonst }} weitere zeigen</span><span class="zu">Weniger zeigen</span></label>{% endif %}
   {% else %}<p class="leise">Heute ist nichts zu tun.</p>{% endif %}
 </section>

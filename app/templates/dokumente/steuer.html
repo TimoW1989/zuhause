@@ -1,4 +1,5 @@
 {% extends "dokumente/rahmen.html" %}
+{% block zurueck %}{{ f.reiter("steuer") }}{% endblock %}
 {% block ueberschrift %}Steuermappe {{ jahr }}{% endblock %}
 {% block neben %}{% if themen_liste or lohn %}<a class="knopf" href="/dokumente/steuer/{{ jahr }}/mappe.zip">Als ZIP laden</a>{% endif %}{% endblock %}
 {% block unter %}<nav class="jahre" aria-label="Steuerjahr">{% for j in jahre %}<a href="/dokumente/steuer?jahr={{ j }}"{% if j == jahr %} aria-current="page"{% endif %}>{{ j }}</a>{% endfor %}</nav>{% endblock %}

@@ -16,8 +16,8 @@ from tests.attrappen import MODELL, OPENROUTER, TOKEN, Attrappen
 from tests.lernhilfe import fragen, lesen, modell_verbinden
 
 TAG = date(2026, 12, 30)
-SEITE = "/einstellungen/verbindungen"
-WECHSELN = f"{SEITE}/sprachmodell/wechseln"
+SEITE = "/einstellungen/verbindungen/sprachmodell"
+WECHSELN = f"{SEITE}/wechseln"
 HAIKU, SONNET, OPUS = (f"~anthropic/claude-{x}-latest" for x in ("haiku", "sonnet", "opus"))
 ALT = "anthropic/claude-haiku-4.5"
 NEU = "anthropic/claude-haiku-5.5"
@@ -219,7 +219,7 @@ def test_erste_einrichtung_braucht_nur_den_schluessel(an, attrappen):
     (r,) = attrappen.aufrufe
     assert r.url == f"{OPENROUTER}/models" and "authorization" not in r.headers
     daten = {"adresse": OPENROUTER, "schluessel": TOKEN} | empfohlen
-    assert an.post(f"{SEITE}/sprachmodell", data=daten).status_code == 303
+    assert an.post(f"{SEITE}", data=daten).status_code == 303
     assert len(fragen(attrappen)) == 1
     assert _benutzt(an) == {HAIKU: ["modell", "sammeln"], OPUS: ["planen"], SONNET: ["lektion"]}
     seite = an.get(SEITE).text
@@ -293,13 +293,13 @@ def test_liste_nicht_erreichbar(an, attrappen):
     g = _gewaehlt(seite)
     assert g["planen"] == ALT and g["modell"] == "eigen/modell"
     daten = {"adresse": OPENROUTER, "schluessel": ""} | g | {"lektion": SONNET}
-    assert an.post(f"{SEITE}/sprachmodell", data=daten).status_code == 303
+    assert an.post(f"{SEITE}", data=daten).status_code == 303
     assert _benutzt(an)[ALT] == ["planen"] and _benutzt(an)[SONNET] == ["lektion"]
 
 
 def test_getrennt_und_neu_verbunden_behaelt_die_auswahl(an):
     _bestand(an, NEU, {"planen": SONNET})
-    an.post(f"{SEITE}/sprachmodell/trennen")
+    an.post(f"{SEITE}/trennen")
     g = _gewaehlt(an.get(SEITE).text)
     assert g["modell"] == g["lektion"] == NEU and g["planen"] == SONNET
 

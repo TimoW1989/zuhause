@@ -1,0 +1,4 @@
+<section class="karte jetzt" aria-labelledby="t-jetzt"><div class="kopfzeile"><h2 id="t-jetzt">Gerade eben</h2><span class="leise klein">{{ uhr }} Uhr</span></div>
+{% if fehler %}<p class="leise">{{ fehler }}</p>{% else %}<p class="satz">{{ satz }}</p>
+<dl class="fluss">{% for name, wert in kacheln %}<div><dt>{{ name }}</dt><dd>{{ wert }}</dd></div>{% endfor %}</dl>
+{% if akku is not none %}<div class="akku"><label for="akkustand">Akku {{ akku | round | int }}&nbsp;%</label><progress id="akkustand" max="100" value="{{ akku | round | int }}"></progress></div>{% endif %}{% endif %}</section>

@@ -1,5 +1,5 @@
-// Handy und iPad: Ein Tipp in die Leiste öffnet darüber die Unterseiten des Bereichs, ein Tipp auf
-// einen Raum seine Aufgaben. Am PC, ohne JavaScript und bei Fehlern sind es gewöhnliche Links.
+// Handy und iPad: „Eintragen“ öffnet ein Blatt über der Leiste, ein Tipp auf einen Raum seine
+// Aufgaben. Am PC, ohne JavaScript und bei Fehlern sind es gewöhnliche Links.
 (() => {
   const leiste = document.querySelector(".zuhause-menue");
   const inhalt = document.getElementById("inhalt");
@@ -16,7 +16,7 @@
   blatt.hidden = true;
   leiste.before(schleier, blatt);
 
-  let menue = null, ausloeser = null, geaendert = false, lauf = 0;
+  let eintragen = null, ausloeser = null, geaendert = false, lauf = 0;
 
   // --- Auf und zu ---------------------------------------------------------------------------
   function markieren(a) {
@@ -61,7 +61,7 @@
   schleier.addEventListener("click", () => schliessen());
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") schliessen(); });
   addEventListener("pageshow", (e) => { if (e.persisted) schliessen(false); });
-  klein.addEventListener("change", () => (klein.matches ? laden() : schliessen(false)));
+  klein.addEventListener("change", () => (klein.matches || schliessen(false)));
 
   // Nach unten wischen schließt, solange im Blatt nichts zu scrollen ist
   let ab = null;
@@ -73,61 +73,83 @@
     ab = null;
   }, { passive: true });
 
-  // --- Unterseiten --------------------------------------------------------------------------
-  const pfad = location.pathname.replace(/(.)\/$/, "$1");
-  const drin = (ziel) => pfad === ziel || pfad.startsWith(`${ziel}/`);
-
-  function zeigen(ziel, von) {
-    const teil = menue?.querySelector(`[data-menue="${ziel}"]`);
-    if (!teil) return false;
-    const kopie = teil.cloneNode(true);
-    oeffnen([kopie], teil.getAttribute("aria-label"), von);
-    return true;
+  // --- Reiter -------------------------------------------------------------------------------
+  // Die Reihe lässt sich schieben: Die eigene Seite soll gleich zu sehen sein
+  for (const a of document.querySelectorAll(".reiter a[aria-current], .seiten a[aria-current]")) {
+    const reihe = a.closest("ul"), weite = a.offsetLeft - reihe.offsetLeft;
+    reihe.scrollLeft = weite - (reihe.clientWidth - a.offsetWidth) / 2;
   }
 
-  const laden = () => menue || fetch("/teile/menue", { headers: { "HX-Request": "true" } })
-    .then((r) => (r.ok && !r.redirected ? r.text() : Promise.reject(new Error(r.status))))
-    .then((t) => {
-      menue = document.createElement("div");
-      menue.innerHTML = t;
-      for (const teil of menue.children) {
-        // Der längste passende Weg gewinnt: /haushalt/einkauf vor /haushalt
-        const links = [...teil.querySelectorAll(".blatt-liste a")];
-        const hier = links.filter((a) => drin(a.getAttribute("href")))
-          .sort((a, b) => b.getAttribute("href").length - a.getAttribute("href").length)[0];
-        hier?.setAttribute("aria-current", "page");
-        const a = leiste.querySelector(`a[href="${teil.dataset.menue}"]`);
-        a?.setAttribute("aria-haspopup", "dialog");
-        a?.setAttribute("aria-expanded", "false");
-      }
-    })
-    .catch(() => wurzel.classList.add("ohne-blatt"));
-  if (klein.matches) laden(); // am PC gibt es das Menü nicht
-
+  // --- Eintragen ----------------------------------------------------------------------------
+  const knopf = leiste.querySelector(".plus a");
   const einfach = (e) => klein.matches && e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
 
-  leiste.addEventListener("click", (e) => {
-    const a = e.target.closest("a");
-    if (!a || !einfach(e)) return;
-    const offen = wurzel.classList.contains("blatt-offen") && ausloeser === a;
-    let ziel = a.getAttribute("href");
-    if (offen) {
+  const laden = () => (eintragen ??= fetch("/teile/eintragen", { headers: { "HX-Request": "true" } })
+    .then((r) => (r.ok && !r.redirected ? r.text() : Promise.reject(new Error(r.status))))
+    .catch((f) => { eintragen = null; throw f; }));
+
+  function schritt(was) {
+    for (const s of blatt.querySelectorAll("[data-schritt]")) {
+      s.hidden = s.dataset.schritt !== was;
+      if (s.hidden) continue;
+      blatt.setAttribute("aria-label", s.getAttribute("aria-label"));
+      // Gleich hier, noch im Tipp: Sonst bleibt am iPhone die Tastatur zu
+      (s.querySelector("input:not([type=hidden])") ?? blatt).focus({ preventScroll: true });
+    }
+  }
+
+  if (knopf) {
+    knopf.setAttribute("aria-haspopup", "dialog");
+    knopf.setAttribute("aria-expanded", "false");
+    knopf.addEventListener("pointerdown", () => { if (klein.matches) laden().catch(() => {}); });
+    knopf.addEventListener("click", async (e) => {
+      if (!einfach(e)) return;
       e.preventDefault();
-      return schliessen();
-    }
-    if (ziel === "/mehr") {
-      // Wer schon in einem Bereich hinter „Mehr“ ist, will meist dessen Unterseiten
-      const hier = menue?.querySelector('[data-menue="/mehr"] a[data-tiefer][aria-current]');
-      ziel = hier?.getAttribute("href") ?? ziel;
-    }
-    if (zeigen(ziel, a)) e.preventDefault();
-  });
+      if (wurzel.classList.contains("blatt-offen") && ausloeser === knopf) return schliessen();
+      const meiner = ++lauf;
+      try {
+        const t = document.createElement("div");
+        t.innerHTML = await laden();
+        if (meiner === lauf) oeffnen([t], "Was möchtest du eintragen?", knopf);
+      } catch {
+        if (meiner === lauf) location.assign(knopf.href);
+      }
+    });
+  }
 
   blatt.addEventListener("click", (e) => {
     if (e.target.closest("[data-blatt-zu]")) return schliessen();
-    const zurueck = e.target.closest("[data-menue-zurueck]"), tiefer = e.target.closest("a[data-tiefer]");
-    if (zurueck) zeigen("/mehr", ausloeser);
-    else if (tiefer && einfach(e) && zeigen(tiefer.getAttribute("href"), ausloeser)) e.preventDefault();
+    const weiter = e.target.closest("[data-weiter]");
+    if (!weiter) return;
+    e.preventDefault();
+    schritt(weiter.dataset.weiter);
+  });
+
+  // Einkauf: Das Blatt bleibt offen, meist fehlt noch etwas
+  blatt.addEventListener("submit", async (e) => {
+    const f = e.target;
+    if (!f.hasAttribute("data-bleibt")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (f.dataset.unterwegs) return;
+    f.dataset.unterwegs = "1";
+    const daten = new FormData(f, e.submitter), meldung = f.querySelector("[role=status]");
+    const feld = f.querySelector("input:not([type=hidden])"), was = feld.value.trim();
+    meldung.textContent = "";
+    let text = "Das hat gerade nicht geklappt. Bitte noch einmal versuchen.", gut = false;
+    try {
+      const r = await fetch(f.action, { method: "POST", body: new URLSearchParams(daten) });
+      const seite = new DOMParser().parseFromString(await r.text(), "text/html");
+      gut = r.ok;
+      text = gut ? `„${was}“ steht auf der Liste ${e.submitter.textContent.trim()}.`
+        : seite.querySelector(".meldung-fehler")?.textContent.trim() || text;
+    } catch { /* ohne Netz bleibt der Text oben */ }
+    delete f.dataset.unterwegs;
+    meldung.textContent = text;
+    meldung.classList.toggle("fehler", !gut);
+    if (gut) feld.value = "";
+    if (gut) document.body.dispatchEvent(new CustomEvent("einkauf"));
+    feld.focus({ preventScroll: true });
   });
 
   // --- Raum ---------------------------------------------------------------------------------

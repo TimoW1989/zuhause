@@ -1,11 +1,13 @@
 {% extends "base.html" %}
-{% block titel %}Mehr{% endblock %}
+{% block titel %}Alles{% endblock %}
 {% block inhalt %}
-<h1>Mehr</h1>
+<div class="gruss"><h1>Alles</h1><a class="knopf" href="/einstellungen">{{ symbol("regler") }}Einstellungen</a></div>
 <form class="suchfeld" action="/suche" role="search">
   <input type="search" name="q" aria-label="Wonach suchst du?" placeholder="Alles durchsuchen" autocomplete="off" maxlength="100">
-  <button class="knopf knopf-haupt" type="submit">Suchen</button>
+  <button class="knopf nur-symbol" type="submit" aria-label="Suchen">{{ symbol("lupe") }}</button>
 </form>
-<ul class="kacheln">{% for m in menue if m.klasse != "nur-klein" and m.ziel != "/" %}<li><a href="{{ m.ziel }}"><span class="zeichen">{{ symbol(m.symbol) }}</span>{{ m.name }}</a></li>{% endfor %}</ul>
-<form method="post" action="/abmelden"><button class="knopf" type="submit">Abmelden</button></form>
+{% macro karte(name, ziel, zeichen, stand="", seiten=()) %}<li class="karte alles-karte"><a class="alles-kopf" href="{{ ziel }}"><span class="zeichen">{{ symbol(zeichen) }}</span><span><strong>{{ name }}</strong>{% if stand %}<span class="leise klein">{{ stand }}</span>{% endif %}</span></a>
+  {% if seiten %}<ul class="chips" aria-label="{{ name }}">{% for n, z in seiten %}<li><a href="{{ z }}">{{ n }}</a></li>{% endfor %}</ul>{% endif %}</li>{% endmacro %}
+<ul class="alles">{% for b in bereiche %}{{ karte(b.name, b.ziel, b.symbol, b.stand, b.seiten) }}
+{% endfor %}{% if energie %}{{ karte("Energie", energie, "sonne", "Sonne, Akku, Netz und Verbrauch") }}{% endif %}</ul>
 {% endblock %}

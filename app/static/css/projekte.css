@@ -94,6 +94,10 @@
 .klaeren a { display: flex; align-items: center; min-height: 2.75rem; font-weight: 500; }
 .sprung ul { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin: 0; padding: 0; list-style: none; }
 .sprung a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+@media (max-width: 40rem) {
+  .anderer-teil { display: none !important; }
+  .zwei > .stapel:not(:has(> [data-teil]:not(.anderer-teil))):has(> [data-teil]) { display: none; }
+}
 #schritte, #kosten, #angebote, #unterlagen, #tagebuch, #abnahme, #foerderung, #nachtraege, .eintrag { scroll-margin-top: 5rem; }
 .erledigte .punkte { margin-bottom: 0.75rem; }
 .erledigte + .punkte > li:first-child { border-top: 1px solid var(--farbe-rahmen); }

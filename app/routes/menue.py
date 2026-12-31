@@ -1,99 +1,148 @@
-"""Das Menü über der Leiste auf Handy und iPad: zu jedem Bereich seine Unterseiten."""
+"""„Alles“ mit jedem Bereich samt Unterseiten und der Knopf „Eintragen“ in der Leiste."""
 
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request
 
-from app import einstellungen, finanzen, haushalt
+from app import einstellungen, essen, finanzen, haushalt, lernen, schutz
 from app.personen import Person
-from app.routes.einstellungen import unterseiten as einstellungsseiten
+from app.routes import haushalt as einkauf
 from app.web import angemeldet, heute, menue, render
 
 router = APIRouter()
 
-# Kennung → (Name, Adresse, Symbol). Wer hier fehlt, hat nur eine Seite und öffnet sich direkt.
+# Kennung → (Name, Adresse). Dieselben stehen im Bereich selbst oben als Reiter.
 UNTERSEITEN = {
     "haushalt": (
-        ("Aufgaben", "/haushalt", "haken"),
-        ("Einkauf", "/haushalt/einkauf", "korb"),
-        ("Geräte", "/haushalt/geraete", "werkzeug"),
-        ("Eure Woche", "/haushalt/woche", "kalender"),
-        ("Nachrichten aufs Handy", "/haushalt/nachricht", "glocke"),
+        ("Aufgaben", "/haushalt"),
+        ("Einkauf", "/haushalt/einkauf"),
+        ("Geräte", "/haushalt/geraete"),
+        ("Eure Woche", "/haushalt/woche"),
     ),
     "essen": (
-        ("Diese Woche", "/essen", "kalender"),
-        ("Rezepte", "/essen/rezepte", "buch"),
-        ("Einkauf", "/essen/einkauf", "korb"),
+        ("Diese Woche", "/essen"),
+        ("Rezepte", "/essen/rezepte"),
+        ("Einkauf", "/essen/einkauf"),
     ),
     "finanzen": (
-        ("Übersicht", "/finanzen", "tabelle"),
-        ("Budget", "/finanzen/budget", "euro"),
-        ("Verträge", "/finanzen/vertraege", "dokument"),
-        ("Sparziele", "/finanzen/ziele", "stern"),
-        ("Kredit", "/finanzen/kredit", "haus"),
-        ("Vermögen", "/finanzen/vermoegen", "puls"),
-        ("Vorhaben", "/finanzen/vorhaben", "werkzeug"),
+        ("Übersicht", "/finanzen"),
+        ("Budget", "/finanzen/budget"),
+        ("Verträge", "/finanzen/vertraege"),
+        ("Sparziele", "/finanzen/ziele"),
+        ("Kredit", "/finanzen/kredit"),
+        ("Vermögen", "/finanzen/vermoegen"),
+        ("Vorhaben", "/finanzen/vorhaben"),
     ),
     "dokumente": (
-        ("Alle Dokumente", "/dokumente", "tabelle"),
-        ("Neue Post", "/dokumente/neu", "dokument"),
-        ("Steuermappe", "/dokumente/steuer", "euro"),
-        ("Regeln", "/dokumente/regeln", "regler"),
+        ("Übersicht", "/dokumente"),
+        ("Neue Post", "/dokumente/neu"),
+        ("Steuermappe", "/dokumente/steuer"),
+        ("Regeln", "/dokumente/regeln"),
     ),
     "projekte": (
-        ("Alle Projekte", "/projekte", "werkzeug"),
-        ("Investitionsplan", "/projekte/plan", "kalender"),
-        ("Steuer", "/projekte/steuer", "euro"),
+        ("Projekte", "/projekte"),
+        ("Investitionsplan", "/projekte/plan"),
+        ("Steuer", "/projekte/steuer"),
     ),
     "lernen": (
-        ("Heute", "/lernen", "buch"),
-        ("Karten", "/lernen/karten", "tabelle"),
-        ("Themen", "/lernen/themen", "stern"),
-        ("Lernen einstellen", "/lernen/einstellungen", "regler"),
+        ("Heute", "/lernen"),
+        ("Karten", "/lernen/karten"),
+        ("Themen", "/lernen/themen"),
+    ),
+    "astro": (
+        ("Heute Nacht", "/astro"),
+        ("Aufnahmen", "/astro/aufnahmen"),
     ),
 }
-# Der häufigste Handgriff gleich dazu
-KNOPF = {
-    "haushalt": ("Neue Aufgabe", "/haushalt/neu"),
-    "essen": ("Rezept holen", "/essen/holen"),
-    "finanzen": ("Ausgabe eintragen", "/finanzen/budget"),
-    "lernen": ("Neues Thema", "/lernen/themen/neu"),
-    "dokumente": ("Hochladen", "/dokumente/hochladen"),
-}
-SYMBOLE = {
-    "personen": "haus",
-    "bereiche": "tabelle",
-    "verbindungen": "netz",
-    "astro": "stern",
-    "links": "plus",
-    "zugang": "tuer",
-}
+# Name, Bereich, Adresse, Symbol
+EINTRAGEN = (
+    ("Ausgabe", "finanzen", "/finanzen/budget", "euro"),
+    ("Einkauf", "haushalt", "/haushalt/einkauf", "korb"),
+    ("Aufgabe", "haushalt", "/haushalt/neu", "haken"),
+    ("Dokument", "dokumente", "/dokumente/hochladen", "dokument"),
+    ("Rezept", "essen", "/essen/holen", "topf"),
+    ("Projekt", "projekte", "/projekte", "werkzeug"),
+)
 
 
-@router.get("/teile/menue")
-def menue_teil(request: Request, ich: Person = Depends(angemeldet)):
-    """Alles auf einmal, damit es beim Antippen sofort da ist. Keine Beträge: Das Menü steht vor
-    der Passwortfrage der Finanzen."""
-    state, tag = request.app.state, heute()
+def _anzahl(n: int, eins: str, viele: str) -> str:
+    return "" if not n else f"Ein{eins}" if n == 1 else f"{n} {viele}"
+
+
+def staende(con, ich: Person, aktive: list[str]) -> dict[str, str]:
+    """Je Bereich eine kurze Auskunft, nur aus der eigenen Datenbank. Keine Beträge: Diese Seite
+    steht vor der Passwortfrage der Finanzen."""
+    tag, out = heute(), {}
+    if "haushalt" in aktive:
+        n = haushalt.heute_offen(con, ich.id, tag)
+        out["haushalt"] = f"{n} heute" if n else "Heute ist nichts dran"
+    if "essen" in aktive:
+        g = essen.plan(con, tag, tag, tag).get(tag)
+        out["essen"] = f"Heute: {g.name}" if g else "Heute ist nichts geplant"
+    if "finanzen" in aktive:
+        n = sum(p.ziel.startswith("/finanzen/vertraege") for p in finanzen.steht_an(con, tag))
+        out["finanzen"] = _anzahl(n, " Vertrag ist zu prüfen", "Verträge sind zu prüfen")
+    if "projekte" in aktive:
+        sql = "SELECT COUNT(*) FROM projekte_projekt WHERE stand = 'laeuft' AND verworfen IS NULL"
+        n = con.execute(sql).fetchone()[0]
+        out["projekte"] = _anzahl(n, "s läuft", "laufen")
+    if "lernen" in aktive:
+        n = lernen.heute(con, ich.id, tag).stapel.offen
+        out["lernen"] = _anzahl(n, "e Karte für heute", "Karten für heute")
+    return out
+
+
+@router.get("/mehr")
+def alles(request: Request, ich: Person = Depends(angemeldet)):
+    state = request.app.state
     with state.db.lesen() as con:
         aktive = einstellungen.aktive_bereiche(con, state.bereiche)
-        zahlen = {}
-        if "haushalt" in aktive:
-            zahlen["/haushalt"] = haushalt.heute_offen(con, ich.id, tag)
-        if "finanzen" in aktive:
-            punkte = finanzen.steht_an(con, tag)
-            vertraege = [p for p in punkte if p.ziel.startswith("/finanzen/vertraege")]
-            zahlen["/finanzen/vertraege"] = len(vertraege)
-        eigene = einstellungsseiten(ich, aktive)
-    seiten = {f"/{k}": u for k, u in UNTERSEITEN.items() if k in aktive}
-    seiten["/einstellungen"] = [(n, f"/einstellungen/{k}", SYMBOLE[k]) for k, n in eigene]
-    punkte = menue(aktive, state.bausteine)
+        stand = staende(con, ich, aktive)
+    energie = next((b for b in state.bausteine if b.energie and b.kennung in aktive), None)
     return render(
         request,
-        "teile/menue.html",
-        blaetter=[p for p in punkte if p["ziel"] in seiten],
-        weitere=[p for p in punkte if p["klasse"] == "nur-gross"],
-        seiten=seiten,
-        zahlen=zahlen,
-        knoepfe={f"/{k}": v for k, v in KNOPF.items()},
+        "mehr.html",
+        bereiche=[
+            p
+            | {"stand": stand.get(p["ziel"][1:], ""), "seiten": UNTERSEITEN.get(p["ziel"][1:], ())}
+            for p in menue(aktive, state.bausteine)
+            if p["ziel"] not in ("/", "/eintragen", "/mehr", "/einstellungen")
+        ],
+        energie=energie and energie.basis + energie.energie,
+        pfad="/mehr",
     )
+
+
+def _eintragen(request: Request) -> dict:
+    state = request.app.state
+    with state.db.lesen() as con:
+        aktive = einstellungen.aktive_bereiche(con, state.bereiche)
+        budget = "finanzen" in aktive and not schutz.nachfrage(con)
+    listen, zuletzt = einkauf._listen(request) if "haushalt" in aktive else ([], "")
+    if listen and einkauf._verbindung(request) is None:
+        listen = []
+    gleich = {"Ausgabe": budget, "Einkauf": bool(listen)}  # geht direkt hier, ohne Seitenwechsel
+    return {
+        "wahl": [
+            (name, f"/eintragen?was={name.lower()}" if gleich.get(name) else ziel, zeichen, name)
+            for name, bereich, ziel, zeichen in EINTRAGEN
+            if bereich in aktive
+        ],
+        "toepfe": finanzen.BUDGETGRUPPEN if budget else {},
+        "listen": sorted(listen, key=lambda x: x["kennung"] != zuletzt),
+    }
+
+
+@router.get("/teile/eintragen", dependencies=[Depends(angemeldet)])
+def eintragen_teil(request: Request):
+    """Alles auf einmal, damit es beim Antippen sofort da ist."""
+    return render(request, "teile/eintragen.html", was="", **_eintragen(request))
+
+
+@router.get("/eintragen", dependencies=[Depends(angemeldet)])
+def eintragen(request: Request, was: str = ""):
+    """Dasselbe als Seite, ohne JavaScript oder wenn das Blatt nicht lädt."""
+    ctx = _eintragen(request)
+    if not ((was == "ausgabe" and ctx["toepfe"]) or (was == "einkauf" and ctx["listen"])):
+        was = "wahl"
+    return render(request, "eintragen.html", was=was, pfad="/eintragen", **ctx)

@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% block titel %}Einstellungen{% endblock %}
+{% block titel %}{{ titel }}{% endblock %}
 {% block inhalt %}
-<h1>{{ "Zuhause einrichten" if einrichtung else "Einstellungen" }}{% if not einrichtung %}{% for k, n in seiten if k == seite %}<span class="unterseite">: {{ n }}</span>{% endfor %}{% endif %}</h1>
+<div class="einstell-kopf">{% if not einrichtung and seite != "uebersicht" %}<a class="rund" href="{{ zurueck or "/einstellungen" }}" aria-label="Zurück{{ " zu den Einstellungen" if not zurueck }}"><span class="pfeil" aria-hidden="true"></span></a>{% endif %}<h1>{{ "Zuhause einrichten" if einrichtung else titel }}</h1></div>
 <div class="mit-seiten">
   {% if einrichtung %}
   <ol class="schritte" aria-label="Schritte">{% for k, n in schritte %}<li{% if k == seite %} aria-current="step"{% endif %}>{{ n }}</li>{% endfor %}</ol>
   {% else %}
-  <nav class="seiten unterseiten" aria-label="Einstellungen"><ul>{% for k, n in seiten %}<li><a href="/einstellungen/{{ k }}"{% if k == seite %} aria-current="page"{% endif %}>{{ n }}</a></li>{% endfor %}</ul></nav>
+  <nav class="seiten nur-pc" aria-label="Einstellungen"><ul><li><a href="/einstellungen"{% if seite == "uebersicht" %} aria-current="page"{% endif %}>Übersicht</a></li>{% for k, n in seiten %}<li><a href="/einstellungen/{{ k }}"{% if k == seite %} aria-current="page"{% endif %}>{{ n }}</a></li>{% endfor %}</ul></nav>
   {% endif %}
-  <div class="stapel">
+  <div class="stapel{{ " einstellungen" if seite == "uebersicht" }}">
     {% block seite %}{% endblock %}
     {% if einrichtung and seite != "bereiche" %}
     {% if weiter == "fertig" %}<form method="post" action="/einstellungen/fertig"><button class="knopf knopf-haupt" type="submit">Einrichtung abschließen</button></form>

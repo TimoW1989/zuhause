@@ -1,4 +1,5 @@
-<section class="karte" aria-labelledby="t-essen">
+{% from "teile/makros.html" import handykachel %}
+<section class="karte nur-breit" aria-labelledby="t-essen">
   <div class="kopfzeile"><h2 id="t-essen">{{ "Heute gibt es" if g else "Essen" }}</h2><a href="/essen">Woche</a></div>
   {% if g %}<p class="satz">{{ g.name }}</p>
   {% if g.rezept %}<div class="knopfleiste">{% if g.rezept.anleitung %}<a class="knopf knopf-haupt" href="/essen/rezepte/{{ g.rezept.id }}/kochen?p={{ g.portionen }}">{{ symbol("topf") }}Kochen</a>{% endif %}<a class="knopf" href="/essen/rezepte/{{ g.rezept.id }}?p={{ g.portionen }}">Rezept</a></div>{% endif %}
@@ -7,3 +8,4 @@
   {% for d in dazu %}<p>Dazu: <a class="tippziel" href="/essen/rezepte/{{ d.rezept.id }}?p={{ d.portionen }}">{{ d.name }}</a></p>{% endfor %}
   {% if morgen %}<p class="leise klein abstand">Morgen: {{ morgen.name }}</p>{% endif %}
 </section>
+{% if g %}{{ handykachel("Heute gibt es", "/essen/rezepte/" ~ g.rezept.id ~ "?p=" ~ g.portionen if g.rezept else "/essen", symbol("topf"), g.name, "Rezept öffnen" if g.rezept else ("Morgen: " ~ morgen.name if morgen else "")) }}{% endif %}

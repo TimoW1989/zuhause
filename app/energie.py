@@ -52,3 +52,17 @@ def kacheln(m: dict[str, float | None]) -> list[tuple[str, str]]:
             k, t = max(da, key=lambda x: m[x[0]] or 0)
             out.append((t if _an(m, k) else ruhe, zahl(m[k])))
     return out
+
+
+def kurz(m: dict[str, float | None]) -> tuple[str, str] | None:
+    """Für die kleine Kachel am Handy: was gerade zählt und woher der Strom kommt."""
+    akku = m.get("akku")
+    stand = f"Akku {round(akku)}\u00a0%" if akku is not None else ""
+    if _an(m, "sonne"):
+        lage = ", lädt" if _an(m, "laden") else ""
+        return f"{zahl(m['sonne'])} Sonne", stand + lage if stand else "vom Dach"
+    if _an(m, "entladen") and stand:
+        return stand, "versorgt gerade das Haus"
+    if "bezug" in m:
+        return f"{zahl(m['bezug'])} Netz", stand or "aus dem Netz"
+    return None

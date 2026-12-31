@@ -13,3 +13,12 @@
 {% endmacro %}
 {# Was beim Öffnen im Formular stand, siehe app/formstand.py #}
 {% macro ausgang(werte) %}{% if werte.ausgangswerte %}<input type="hidden" name="ausgangswerte" value="{{ werte.ausgangswerte }}">{% endif %}{% endmacro %}
+{# Die kurze Fassung einer Kachel auf der Startseite am Handy: eine Aussage, ein Tipp öffnet sie #}
+{% macro handykachel(name, ziel, zeichen, wert, text="") %}<{{ "a" if ziel else "div" }} class="handykachel"{% if ziel %} href="{{ ziel }}"{% endif %}><span>{{ zeichen }}{{ name }}</span><strong>{{ wert }}</strong>{% if text %}<span class="leise klein">{{ text }}</span>{% endif %}</{{ "a" if ziel else "div" }}>{% endmacro %}
+{# Ein gespeichertes Geheimnis: Ein leeres Feld sähe aus, als fehlte es #}
+{% macro geheim(titel, kennung, da, hilfe, offen=false, neu="einfügen") %}{% if not da %}{{ feld("schluessel", titel, art="password", hilfe=hilfe, kennung=kennung) }}{% else %}<div class="feld geheim">
+  <span class="geheim-titel">{{ titel }}</span>
+  <details{% if offen %} open{% endif %}><summary><span class="geheim-da">{{ symbol("haken") }}<span><strong>Ist gespeichert</strong><span class="klein">Wird aus Sicherheit nicht angezeigt</span></span></span><span class="knopf"><span class="zu">Ersetzen</span><span class="auf">Doch nicht</span></span></summary>
+    <label for="{{ kennung }}">Neu {{ neu }}</label>
+    <input id="{{ kennung }}" name="schluessel" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="{{ kennung }}-hilfe">
+    <p class="leise klein" id="{{ kennung }}-hilfe">Bis du speicherst, gilt der bisherige weiter.</p></details></div>{% endif %}{% endmacro %}

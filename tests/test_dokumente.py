@@ -185,7 +185,7 @@ def test_verbinden(an, attrappen):
     assert r.status_code == 422
     assert _verbinden(an, link="https://post.example/").status_code == 303
     assert _lesen(an, d.ab, date(2000, 1, 1)) == heute()
-    seite = an.get("/einstellungen/verbindungen").text
+    seite = an.get("/einstellungen/verbindungen/paperless").text
     assert "https://post.example" in seite and TOKEN not in seite
     assert 'href="https://post.example/documents/1/details"' in an.get("/dokumente/1").text
     # Neu verbinden setzt den Anfang nicht zurück

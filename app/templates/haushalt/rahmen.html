@@ -4,9 +4,9 @@
 {% block titel %}Haushalt{% endblock %}
 {% block stil %}<link rel="stylesheet" href="/static/css/haushalt.css">{% endblock %}
 {% block inhalt %}
-<div class="kopfzeile haushalt-kopf"><h1>{% block ueberschrift %}Haushalt{% endblock %}</h1>{% block neben %}{% endblock %}</div>
-<nav class="reiter unterseiten" aria-label="Haushalt"><ul>
-  {% for k, n, ziel in (("aufgaben", "Aufgaben", ""), ("einkauf", "Einkauf", "/einkauf"), ("geraete", "Geräte", "/geraete"), ("nachricht", "Nachricht", "/nachricht")) %}<li><a href="/haushalt{{ ziel }}"{% if k == reiter %} aria-current="page"{% endif %}>{{ n }}</a></li>
+<div class="kopfzeile haushalt-kopf"><h1>{% block ueberschrift %}Haushalt{% endblock %}</h1><span class="kopf-knoepfe">{% block neben %}{% endblock %}<a class="knopf nur-symbol" href="{{ "/einstellungen#t-bereiche" }}" aria-label="Haushalt einstellen">{{ symbol("regler") }}</a></span></div>
+<nav class="reiter" aria-label="Haushalt"><ul>
+  {% for k, n, ziel in (("aufgaben", "Aufgaben", ""), ("einkauf", "Einkauf", "/einkauf"), ("geraete", "Geräte", "/geraete"), ("woche", "Eure Woche", "/woche")) %}<li><a href="/haushalt{{ ziel }}"{% if k == reiter %} aria-current="page"{% endif %}>{{ n }}</a></li>
   {% endfor %}
 </ul></nav>
 {% block seite %}{% endblock %}

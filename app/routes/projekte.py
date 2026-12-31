@@ -739,7 +739,7 @@ def _formular_speichern(request: Request, art, pid: int, x, w: dict):
             return _formular(request, con, art, pid, x, w, str(f), planen=planen)
     was = "Angebot" if art is Angebot else "Zahlung" if planen else "Rechnung"
     hinweis(request, f"{was} gespeichert.")
-    return _zu(f"/projekte/{pid}")
+    return _zu(f"/projekte/{pid}#{'angebote' if art is Angebot else 'kosten'}")
 
 
 ARTEN = {"angebote": Angebot, "rechnungen": Rechnung}
@@ -848,5 +848,4 @@ def rechnung_tun(request: Request, nr: int, tun: str):
     if tun != "entfernen":
         mehr = " Skonto ist abgezogen." if tun == "skonto" else ""
         hinweis(request, f"Heute als Tag der Zahlung eingetragen.{mehr}")
-        return _zu(f"/projekte/{r.projekt_id}")
     return _zu(f"/projekte/{r.projekt_id}#kosten")

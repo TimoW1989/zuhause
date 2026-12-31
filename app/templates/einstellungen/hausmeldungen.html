@@ -5,14 +5,13 @@
   {% if hilfe %}<p class="leise klein" id="{{ id }}-hilfe">{{ hilfe }}</p>{% endif %}</div>{% endmacro %}
 {% macro messwert(x) %}<form method="post" action="/einstellungen/verbindungen/hausmeldungen/messwert{% if x.id %}/{{ x.id }}{% endif %}" class="formular abstand">
   {% if offen == x.id %}{{ m.fehlermeldung(fehler) }}{% endif %}
-  {{ m.feld("name", "So heißt es unter „Steht an“", x.name, hilfe="Zum Beispiel „Filter wechseln“", kennung="m-name-" ~ x.id) }}
+  {{ m.feld("name", "So heißt es unter „Zu tun“", x.name, hilfe="Zum Beispiel „Filter wechseln“", kennung="m-name-" ~ x.id) }}
   {{ auswahl("m-wert-" ~ x.id, "kennung", "Wert in Home Assistant", x.liste, x.kennung, "bitte auswählen") }}
   <div class="paar"><div class="feld"><label for="m-richtung-{{ x.id }}">Melden, wenn der Wert</label><select id="m-richtung-{{ x.id }}" name="richtung"><option value="unter"{% if x.richtung != "ueber" %} selected{% endif %}>unter</option><option value="ueber"{% if x.richtung == "ueber" %} selected{% endif %}>über</option></select></div>
   {{ m.feld("schwelle", "dieser Schwelle liegt", x.schwelle, kennung="m-schwelle-" ~ x.id) }}</div>
   <div><button class="knopf" type="submit">{{ "Speichern" if x.id else "Hinzufügen" }}</button></div>
 </form>{% endmacro %}
 {% block seite %}
-<p><a class="tippen" href="/einstellungen/verbindungen">Zurück zu Verbindungen</a></p>
 {% if not verbunden %}<section class="karte"><p>Dafür muss Home Assistant verbunden sein.</p></section>
 {% else %}
 {% if stoerung %}<div class="meldung meldung-warnung">{{ stoerung }} Deshalb fehlen hier Werte zur Auswahl.</div>{% endif %}
@@ -20,7 +19,7 @@
   <h2 id="t-melden">Müll und Unwetter</h2>
   <p class="leise">„Zuhause“ liest nur mit und ändert in Home Assistant nichts.</p>
   <form method="post" action="/einstellungen/verbindungen/hausmeldungen" class="formular abstand">
-    {{ auswahl("muell", "muell", "Schalter „Müll steht draußen“", schalter, a.muell, "keiner", "Ist er an, verschwindet die Müllabfuhr von „Steht an“. Er zählt von 17 Uhr am Vortag bis 10 Uhr am Tag der Abfuhr.") }}
+    {{ auswahl("muell", "muell", "Schalter „Müll steht draußen“", schalter, a.muell, "keiner", "Ist er an, verschwindet die Müllabfuhr von „Zu tun“. Er zählt von 17 Uhr am Vortag bis 10 Uhr am Tag der Abfuhr.") }}
     {{ auswahl("unwetter", "unwetter", "Sensor mit der Warnstufe", warnungen, a.unwetter, "keiner", "Zum Beispiel vom Deutschen Wetterdienst. Die Warnung steht auf der Startseite und als erste Zeile in der Nachricht am Morgen.") }}
     <div class="feld"><label for="stufe">Warnen ab Stufe</label><select id="stufe" name="stufe">{% for s, n in stufen.items() %}<option value="{{ s }}"{% if s == a.stufe %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
     <div><button class="knopf knopf-haupt" type="submit">Speichern</button></div>
@@ -28,7 +27,7 @@
 </section>
 <section class="karte" aria-labelledby="t-wartung">
   <h2 id="t-wartung">Wartung nach Messwert</h2>
-  <p class="leise">Steht unter „Steht an“, solange der Wert die Schwelle verletzt, und verschwindet danach von selbst.</p>
+  <p class="leise">Steht unter „Zu tun“, solange der Wert die Schwelle verletzt, und verschwindet danach von selbst.</p>
   {% if formulare | length > 1 %}<ul class="punkte">{% for x in formulare if x.id %}<li class="umbruch"><span class="text"><span>{{ x.name }}</span><span class="leise klein">{{ "über" if x.richtung == "ueber" else "unter" }} {{ x.schwelle }}, {{ x.jetzt }}</span></span>
     <details{% if offen == x.id %} open{% endif %}><summary>Ändern<span class="nur-sr"> ({{ x.name }})</span></summary>{{ messwert(x) }}
       <form class="abstand" method="post" action="/einstellungen/verbindungen/hausmeldungen/messwert/{{ x.id }}/entfernen"><button class="knopf" type="submit">Entfernen</button></form></details></li>{% endfor %}</ul>{% endif %}

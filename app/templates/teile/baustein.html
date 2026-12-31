@@ -1,5 +1,6 @@
-<section class="karte" aria-labelledby="t-{{ b.kennung }}">
+<section class="karte nur-breit" aria-labelledby="t-{{ b.kennung }}">
   <div class="kopfzeile"><h2 id="t-{{ b.kennung }}">{{ b.name }}</h2><a href="{{ b.basis }}/">Öffnen</a></div>
   {% if stand %}<p class="wert">{{ stand.wert }}</p><p class="leise">{{ stand.text }}</p>
   {% else %}<p class="leise">Die Zahlen lassen sich gerade nicht laden.</p>{% endif %}
 </section>
+

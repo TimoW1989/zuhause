@@ -1,6 +1,6 @@
 {% extends "lernen/rahmen.html" %}
 {% block titel %}Themen{% endblock %}
-{% block ueberschrift %}Lernen<span class="unterseite">: Themen</span>{% endblock %}
+{% block ueberschrift %}Lernen{% endblock %}
 {% block neben %}<a class="knopf knopf-haupt" href="/lernen/themen/neu">{{ symbol("plus") }}Neues Thema</a>{% endblock %}
 {% block seite %}
 {% if recherchen %}<section class="karte" aria-labelledby="t-recherche"><h2 id="t-recherche">Neue Lernpläne</h2><ul class="punkte">{{ l.recherchen(recherchen) }}</ul></section>{% endif %}

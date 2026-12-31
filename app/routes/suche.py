@@ -50,7 +50,7 @@ def seite(request: Request, q: str = "", person: Person = Depends(angemeldet)):
         bereiche = [
             Treffer(m["name"], "Bereich", m["ziel"], "Bereiche")
             for m in menue(aktive, state.bausteine)
-            if klein in m["name"].casefold() and m["klasse"] != "nur-klein"
+            if klein in m["name"].casefold() and m["ziel"] not in ("/eintragen", "/mehr")
         ]
         einkauf = haushalt.einkauf_suche(request, text) if "haushalt" in aktive else []
         gruppen = {

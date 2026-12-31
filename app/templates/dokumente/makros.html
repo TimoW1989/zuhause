@@ -10,3 +10,4 @@
   <input type="search" name="q" value="{{ q }}" aria-label="In allen Dokumenten suchen" placeholder="In allen Dokumenten suchen" autocomplete="off" minlength="2" required>
   <button class="knopf" type="submit">{{ symbol("lupe") }}<span class="nur-sr">Suchen</span></button>
 </form>{% endmacro %}
+{% macro reiter(seite) %}<nav class="reiter" aria-label="Dokumente"><ul>{% for k, n, ziel in (("", "Übersicht", ""), ("neu", "Neue Post", "/neu"), ("steuer", "Steuermappe", "/steuer"), ("regeln", "Regeln", "/regeln")) %}<li><a href="/dokumente{{ ziel }}"{% if k == seite %} aria-current="page"{% endif %}>{{ n }}</a></li>{% endfor %}</ul></nav>{% endmacro %}

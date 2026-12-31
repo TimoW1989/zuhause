@@ -1,3 +1,4 @@
-{% if foto %}<a href="{{ adresse }}/photos/{{ foto.kennung }}" rel="noreferrer" aria-label="In Immich öffnen"><img src="/foto/{{ foto.kennung }}" alt="Foto des Tages"></a>
+<section class="karte foto nur-breit" aria-label="Foto des Tages">{% if foto %}<a href="{{ adresse }}/photos/{{ foto.kennung }}" rel="noreferrer" aria-label="In Immich öffnen"><img src="/foto/{{ foto.kennung }}" alt="Foto des Tages"></a>
 <p><strong>{{ foto.text }}</strong></p>
-{% else %}<p><strong>Foto des Tages</strong><br><span class="leise">{{ fehler }}</span>{% if person.verwalter %} <a href="/einstellungen/verbindungen">Verbindungen öffnen</a>{% endif %}</p>{% endif %}
+{% else %}<p><strong>Foto des Tages</strong><br><span class="leise">{{ fehler }}</span>{% if person.verwalter %} <a href="/einstellungen/verbindungen">Verbindungen öffnen</a>{% endif %}</p>{% endif %}</section>
+{% if foto %}<a class="handykachel bild" href="{{ adresse }}/photos/{{ foto.kennung }}" rel="noreferrer" aria-label="In Immich öffnen"><img src="/foto/{{ foto.kennung }}" alt="Foto des Tages"><span class="klein">{{ foto.text }}</span></a>{% endif %}

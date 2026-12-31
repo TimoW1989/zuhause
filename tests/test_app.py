@@ -209,8 +209,8 @@ def test_abmelden_ohne_anmeldung(leer):
     assert leer.post("/abmelden").status_code == 303
 
 
-def test_abmelden_steht_auch_unter_mehr(c):
-    for pfad in ("/mehr", "/teile/menue", "/einstellungen/zugang"):
+def test_abmelden_steht_in_den_einstellungen(c):
+    for pfad in ("/einstellungen", "/einstellungen/zugang"):
         assert 'action="/abmelden"' in c.get(pfad).text
 
 
@@ -229,8 +229,7 @@ def test_nur_verwalter_verwalten(c):
         assert c.get(f"/einstellungen/{pfad}").status_code == 403
         assert c.post(f"/einstellungen/{pfad}").status_code in (403, 405)
     assert c.post("/einstellungen/personen/1/entfernen").status_code == 403
-    assert c.get("/einstellungen").headers["location"] == "/einstellungen/links"
-    seite = c.get("/einstellungen/links").text
+    seite = c.get("/einstellungen").text
     assert "/einstellungen/zugang" in seite and "/einstellungen/personen" not in seite
 
 

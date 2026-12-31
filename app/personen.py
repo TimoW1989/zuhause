@@ -199,6 +199,8 @@ def entfernen(con: sqlite3.Connection, p: Person, von: Person) -> None:
     if p.id == von.id:
         raise PersonenFehler("Der eigene Zugang lässt sich nicht entfernen.")
     con.execute("DELETE FROM person WHERE id = ?", (p.id,))
+    eigene = [f"{k}_{p.id}" for k in ("start", "haushalt_budget", "haushalt_nachricht")]
+    con.executemany("DELETE FROM einstellung WHERE schluessel = ?", [(k,) for k in eigene])
 
 
 def main() -> int:

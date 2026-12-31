@@ -3,7 +3,8 @@
 {% block titel %}Astro{% endblock %}
 {% block stil %}<link rel="stylesheet" href="/static/css/astro.css">{% endblock %}
 {% block inhalt %}
-<div class="kopfzeile"><h1>Astro</h1>{% if person.verwalter %}<a href="/einstellungen/astro">Einstellungen</a>{% endif %}</div>
+<div class="kopfzeile"><h1>Astro</h1>{% if person.verwalter %}<a class="knopf nur-symbol" href="/einstellungen/astro" aria-label="Astro einstellen">{{ symbol("regler") }}</a>{% endif %}</div>
+{{ m.reiter("Heute Nacht") }}
 {% if ohne_ort %}<section class="karte"><p>Für Sonne, Mond und Wetter fehlt noch der Standort.</p>{% if person.verwalter %}<p class="abstand"><a class="knopf knopf-haupt" href="/einstellungen/astro">Standort eintragen</a></p>{% endif %}</section>{% endif %}
 {% if fehler %}<p class="meldung meldung-warnung">{{ fehler }}</p>{% endif %}
 {% if n %}

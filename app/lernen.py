@@ -685,7 +685,7 @@ def woche(con: sqlite3.Connection, person: int, ab: date) -> Woche:
     )
 
 
-# --- Suche und „Steht an“ ----------------------------------------------------------------------
+# --- Suche und „Zu tun“ ----------------------------------------------------------------------
 
 
 def suchen(con: sqlite3.Connection, text: str, person: int) -> list[suche.Treffer]:

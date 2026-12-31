@@ -28,7 +28,7 @@ Eine Startseite für den Haushalt, nutzbar auf Handy, iPad und PC, auch als Star
 5. **Dokumente (gebaut):** neue Post aus Paperless einordnen, Regeln, Fristen und Beträge bestätigen, Unterlagen je Bereich, Steuermappe
 6. **Finanzen (gebaut):** was im Monat frei bleibt, Vorschau mit Rücklage, Budget, Verträge und Fristen, Sparziele, Kredit, Vermögen, Vorschläge aus dem Kontoauszug
 7. **Hausprojekte (gebaut):** Ideen, Schritte mit Vorlagen, Angebote, Kosten, Lohnanteil für die Steuer, Gewährleistung, Investitionsplan über sechs Jahre. Für Großes dazu Angebotsvergleich, Zahlungsplan, Nachträge, Unterlagen aus Paperless und ein Tagebuch
-8. **Suche (gebaut)** über alle Bereiche, dazu eine gemeinsame Liste „Steht an“ auf der Startseite
+8. **Suche (gebaut)** über alle Bereiche, dazu eine gemeinsame Liste „Zu tun“ auf der Startseite
 9. **Essen (gebaut):** ein Gericht je Tag, Rezepte per Link, Text, Foto oder von Hand, in Kategorien und als PDF, Kochansicht mit Wecker, Einkauf auf die Liste in Home Assistant. Bewusst ohne Kalorien, Sterne und Vorratsverwaltung
 
 Jede Stufe ist für sich nutzbar. Die nächste beginnt, wenn die vorige im Alltag benutzt wird.
@@ -43,7 +43,7 @@ Sie passen nur zu einem bestimmten Haus und liegen deshalb in einem eigenen, pri
 
 ## Lernen
 
-Der Lernstand gehört immer einer Person. Ein Thema kann gemeinsam sein: Plan, Lektionen und Quellen sind dann geteilt, Notizen, Karten im Stapel und eigene Karten nicht. Lernen hat eine eigene Kachel; unter „Steht an“ kommt nur ein fertiger Plan, der auf die Freigabe wartet, oder eine Recherche, die nicht weiterkommt, und nur bei der Person, die sie bestellt hat. Name, Ziel und Zeit eines geteilten Themas ändert nur, wer es angelegt hat.
+Der Lernstand gehört immer einer Person. Ein Thema kann gemeinsam sein: Plan, Lektionen und Quellen sind dann geteilt, Notizen, Karten im Stapel und eigene Karten nicht. Lernen hat eine eigene Kachel; unter „Zu tun“ kommt nur ein fertiger Plan, der auf die Freigabe wartet, oder eine Recherche, die nicht weiterkommt, und nur bei der Person, die sie bestellt hat. Name, Ziel und Zeit eines geteilten Themas ändert nur, wer es angelegt hat.
 
 **Recherche** (`app/recherche.py`) in drei Schritten, jeder gesichert: Ein günstiges Modell sucht im Netz, `app/quellenpruefung.py` prüft jede Quelle selbst (Webseite erreichbar und Titel passend, YouTube über oEmbed, Bücher über die DNB), ein stärkeres Modell schreibt ohne Suche den Plan als JSON. Geprüft wird vor dem Planen, damit der Plan nur Bestätigtes nennen kann. Suchen geht nur mit OpenRouter; andere Anbieter schreiben Pläne ohne Quellen. Seiten, die automatische Abrufe ablehnen, fallen weg, das wird nicht umgangen.
 
@@ -59,7 +59,7 @@ Alles bleibt in Paperless, „Zuhause“ merkt sich nur Nummer, Titel, Absender,
 
 ## Essen
 
-Zutaten stehen als Text im Rezept, eine je Zeile. Gerechnet wird erst beim Anzeigen (`app/zutaten.py`). „Zuletzt gekocht“ ergibt sich aus dem Wochenplan. Das heutige Gericht hat eine eigene Kachel und steht deshalb nicht noch einmal unter „Steht an“; in die Nachricht am Morgen kommt es auf Wunsch.
+Zutaten stehen als Text im Rezept, eine je Zeile. Gerechnet wird erst beim Anzeigen (`app/zutaten.py`). „Zuletzt gekocht“ ergibt sich aus dem Wochenplan. Das heutige Gericht hat eine eigene Kachel und steht deshalb nicht noch einmal unter „Zu tun“; in die Nachricht am Morgen kommt es auf Wunsch.
 
 **Rezept holen** (`app/rezeptauftrag.py`): Zuerst liest das Dashboard, was die Seite maschinenlesbar mitliefert (JSON-LD, sonst Mikrodaten). Fehlt das, liest auf Knopfdruck das Sprachmodell den Text; Grenzen und Kosten teilt es sich mit dem Lernen. Gespeichert wird erst nach dem Prüfschritt. Mengen und Zutaten vom Modell werden dort mit dem Originaltext verglichen und sonst markiert, bei Fotos gibt es keinen Vergleich. Nicht gespeicherte Entwürfe verschwinden, sobald nach sieben Tagen wieder etwas geholt wird.
 
@@ -70,6 +70,16 @@ Zutaten stehen als Text im Rezept, eine je Zeile. Gerechnet wird erst beim Anzei
 **Weitergeben** (`app/rezeptpdf.py`): Das PDF setzt der Server mit fpdf2, ohne Netz, mit Grenzen für Seiten und Zeit. Darin steht nur das Rezept, keine Namen, keine Adresse des Dashboards, kein „zuletzt gekocht“. Einen öffentlichen Link gibt es nicht. Die Schrift kennt nur westeuropäische Zeichen, anderes wird ersetzt. Vom Home-Bildschirm gestartet läuft alles über das Teilen-Menü, weil iOS ein PDF sonst ohne Weg zurück zeigt.
 
 **Einkauf:** Je Woche und Zutat merkt sich das Dashboard, welcher Bedarf schon verschickt ist. Ein zweiter Tipp schickt nichts, ein neues Gericht nur, was noch fehlt. Steht der eigene Eintrag noch offen und unverändert auf der Liste, bekommt er stattdessen die Gesamtmenge (`app/nachkauf.py`). Erkannt wird er an der Kennung aus Home Assistant; was jemand von Hand eingetragen oder geändert hat, bleibt.
+
+## Bedienung
+
+**Leiste** (`menue()` in `app/web.py`): Am Handy stehen unten Start, zwei Bereiche nach Wahl der Person, der runde Knopf „Eintragen“ und „Alles“. Auf dem quer gehaltenen iPad stehen oben drei Bereiche, am PC alle. „Alles“ (`/mehr`) zeigt jeden Bereich mit seinem Stand und seinen Unterseiten (`UNTERSEITEN` in `app/routes/menue.py`); eine neue Unterseite gehört dorthin und in die Reiter des Bereichs.
+
+**Eintragen** öffnet am Handy ein Blatt über der Leiste. Ausgabe und Einkauf gehen gleich darin, der Rest führt ins passende Formular. Ohne JavaScript ist es die Seite `/eintragen`.
+
+**Startseite am Handy:** Jede Kachelvorlage bringt eine kurze Fassung mit (Makro `handykachel`). Hat sie nichts zu sagen, fällt sie weg. Welche Kacheln erscheinen, wählt jede Person für sich.
+
+**Einstellungen** sind eine Liste nach Gruppen, auch Verbindungen, Astro und Nachrichten stehen dort. Jeder Dienst hat seine eigene Seite. Ein gespeicherter Schlüssel wird nie angezeigt, aber als gespeichert benannt und lässt sich ersetzen.
 
 ## Startseite und Suche
 
@@ -107,7 +117,7 @@ Später: Folgekosten und Ersparnisse, unregelmäßige Einnahmen, Kredit direkt a
 
 ## Zwischen den Bereichen
 
-Nichts wird doppelt eingetippt: Ein eingeordnetes Dokument lässt sich als Rechnung oder Angebot in ein Projekt, als Gerät mit Garantie oder als Vertrag übernehmen (`?dokument=<Nummer>` an den Formularen, gefüllt aus `dokumente.uebernahme`). Hat ein Dokument eine Frist zum Zahlen und im Projekt eine Rechnung, erledigt „bezahlt“ auf der einen Seite auch die andere, und unter „Steht an“ kommt es nur einmal (`Punkt.gleich`). Bei mehreren offenen Rechnungen zu einem Dokument entscheidet ein Mensch. Die Steuermappe nimmt die Lohnanteile der Projektrechnungen als Tabelle mit; was Paperless nicht als Datei liefert, steht darin als fehlend. Im Menü stehen die eigenen Bereiche vor den Bausteinen, weil unten am Handy nur vier Platz haben.
+Nichts wird doppelt eingetippt: Ein eingeordnetes Dokument lässt sich als Rechnung oder Angebot in ein Projekt, als Gerät mit Garantie oder als Vertrag übernehmen (`?dokument=<Nummer>` an den Formularen, gefüllt aus `dokumente.uebernahme`). Hat ein Dokument eine Frist zum Zahlen und im Projekt eine Rechnung, erledigt „bezahlt“ auf der einen Seite auch die andere, und unter „Zu tun“ kommt es nur einmal (`Punkt.gleich`). Bei mehreren offenen Rechnungen zu einem Dokument entscheidet ein Mensch. Die Steuermappe nimmt die Lohnanteile der Projektrechnungen als Tabelle mit; was Paperless nicht als Datei liefert, steht darin als fehlend. Im Menü stehen die eigenen Bereiche vor den Bausteinen, weil unten am Handy nur vier Platz haben.
 
 ## Aus Stufe 1 noch offen
 

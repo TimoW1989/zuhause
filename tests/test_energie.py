@@ -6,6 +6,8 @@ import pytest
 from app import einstellungen, energie
 from tests.attrappen import HA, TOKEN
 
+SONNE = "sensor.haus_solar_generated_power"
+
 
 @pytest.mark.parametrize(
     ("werte", "satz"),
@@ -53,13 +55,13 @@ def _auswahl(c):
 def test_sensoren_werden_vorgeschlagen_und_gespeichert(verbunden):
     c = verbunden
     assert "Noch keine Sensoren" in c.get("/teile/energie").text
-    seite = c.get("/einstellungen/verbindungen").text
+    seite = c.get("/einstellungen/verbindungen/homeassistant").text
     assert "schon ausgewählt" in seite and seite.count(" selected") == 7
     assert "Haus temperature" not in seite and "Kalender der Müllabfuhr" not in seite
-    daten = {"sonne": "sensor.haus_solar_generated_power", "haus": "sensor.gibt_es_nicht"}
+    daten = {"sonne": SONNE, "haus": "sensor.gibt_es_nicht"}
     assert c.post("/einstellungen/verbindungen/energie", data=daten).status_code == 303
-    assert _auswahl(c) == {"sonne": "sensor.haus_solar_generated_power"}
-    assert "schon ausgewählt" not in c.get("/einstellungen/verbindungen").text
+    assert _auswahl(c) == {"sonne": SONNE}
+    assert "schon ausgewählt" not in c.get("/einstellungen/verbindungen/homeassistant").text
 
 
 def test_kachel(verbunden, attrappen):
@@ -80,3 +82,31 @@ def test_kachel(verbunden, attrappen):
     c.app.state.speicher.leeren()
     attrappen.aus.add("ha.example")
     assert "nicht erreichbar" in c.get("/teile/energie").text
+
+
+@pytest.mark.parametrize(
+    ("werte", "kurz"),
+    [
+        ({"sonne": 3.4, "laden": 1.9, "akku": 63.6}, ("3,4 kW Sonne", "Akku 64\u00a0%, lädt")),
+        ({"sonne": 3.4}, ("3,4 kW Sonne", "vom Dach")),
+        ({"sonne": 0, "entladen": 0.5, "akku": 40}, ("Akku 40\u00a0%", "versorgt gerade das Haus")),
+        ({"sonne": 0, "bezug": 0.7, "akku": 5}, ("0,7 kW Netz", "Akku 5\u00a0%")),
+        ({"sonne": None}, None),
+        ({}, None),
+    ],
+)
+def test_kurz_fuer_das_handy(werte, kurz):
+    da = energie.kurz(werte)
+    assert (da and tuple(x.replace("\u00a0kW", " kW") for x in da)) == kurz
+
+
+def test_kopf_der_energieseite(verbunden, attrappen):
+    """Diese Teilansicht holt sich der Baustein: ohne Sensoren leer, sonst genau eine Karte."""
+    c = verbunden
+    assert c.get("/teile/energie?seite=1").text.strip() == ""
+    c.post("/einstellungen/verbindungen/energie", data={"sonne": SONNE})
+    text = c.get("/teile/energie?seite=1").text.strip()
+    assert text.startswith('<section class="karte jetzt" aria-labelledby="t-jetzt">')
+    assert text.count("<section") == 1 and "<dt>Sonne</dt>" in text
+    c.cookies.clear()
+    assert "jetzt" not in c.get("/teile/energie?seite=1").text

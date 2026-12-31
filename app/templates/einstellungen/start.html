@@ -1,0 +1,12 @@
+{% extends "einstellungen/rahmen.html" %}
+{% block seite %}
+<form class="stapel" method="post" action="/einstellungen/start">
+  {% if leiste | length > 2 %}<section class="karte"><h2>Unten in der Leiste</h2>
+    <p class="leise">Am Handy und iPad stehen dort Start, zwei Bereiche deiner Wahl, „Eintragen“ und „Alles“. Alle übrigen findest du unter „Alles“.</p>
+    <div class="paar abstand">{% for feld, titel in (("links", "Erster Bereich"), ("rechts", "Zweiter Bereich")) %}<div class="feld"><label for="{{ feld }}">{{ titel }}</label><select id="{{ feld }}" name="{{ feld }}">{% for k, n in leiste %}<option value="{{ k }}"{% if k == unten[0 if feld == "links" else 1] %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>{% endfor %}</div></section>{% endif %}
+  {% if kacheln %}<section class="karte"><h2 id="t-kacheln">Auf der Startseite</h2>
+    <p class="leise">Was gerade nichts Neues hat, fällt am Handy von selbst weg.</p>
+    <fieldset aria-labelledby="t-kacheln">{% for k, n in kacheln %}<label class="wahl"><input type="checkbox" name="kachel" value="{{ k }}"{% if k not in aus %} checked{% endif %}><span>{{ {"haushalt": "Einkauf", "dokumente": "Neue Post"}.get(k, n) }}</span></label>{% endfor %}</fieldset></section>{% endif %}
+  <div><button class="knopf knopf-haupt" type="submit">Speichern</button></div>
+</form>
+{% endblock %}

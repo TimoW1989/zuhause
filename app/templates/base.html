@@ -27,7 +27,7 @@
       <a class="zuhause-marke" href="/">Zuhause</a>
       <nav aria-label="Bereiche">
         <ul class="zuhause-punkte">
-          {% for m in menue %}<li{% if m.klasse %} class="{{ m.klasse }}"{% endif %}><a href="{{ m.ziel }}"{% if m.ziel == pfad %} aria-current="page"{% elif m.klasse == "nur-klein" and pfad in menue | selectattr("klasse", "eq", "nur-gross") | map(attribute="ziel") | list %} aria-current="true"{% endif %}>{{ symbol(m.symbol) }}<span>{{ m.name }}</span></a></li>
+          {% for m in menue %}<li{% if m.klasse %} class="{{ m.klasse }}"{% endif %}><a href="{{ m.ziel }}"{% if m.ziel == pfad %} aria-current="page"{% elif m.ziel == "/mehr" and pfad in menue | selectattr("klasse", "in", ("nur-gross", "ab-ipad")) | map(attribute="ziel") | list %} aria-current="true"{% endif %}>{{ symbol(m.symbol) }}<span>{{ m.name }}</span></a></li>
           {% endfor %}
         </ul>
       </nav>

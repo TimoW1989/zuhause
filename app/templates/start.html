@@ -1,23 +1,24 @@
 {% extends "base.html" %}
 {% import "finanzen/makros.html" as g %}
-{% block stil %}{% if "haushalt" in aktive %}<link rel="stylesheet" href="/static/css/haushalt.css">{% endif %}{% if topf %}<link rel="stylesheet" href="/static/css/finanzen.css">{% endif %}{% endblock %}
+{% block stil %}<link rel="stylesheet" href="/static/css/haushalt.css">{% if topf %}<link rel="stylesheet" href="/static/css/finanzen.css">{% endif %}{% endblock %}
 {% block inhalt %}
 <div class="gruss"><div><h1>{{ gruss }}, {{ person.name[:1] | upper }}{{ person.name[1:] }}</h1><p class="leise">{{ datum }}</p></div><a class="knopf nur-symbol" href="/suche" aria-label="Suchen">{{ symbol("lupe") }}</a></div>
 {% if haus %}<div class="stapel" hx-get="/teile/hausmeldungen" hx-trigger="load, every 15m"></div>
 {% endif %}{% if "termine" in aktive %}
 <div class="stapel" hx-get="/teile/woche" hx-trigger="load, every 15m"><section class="karte leise">Termine werden geladen …</section></div>
 {% endif %}
-{% macro kachel(b) %}<div class="stapel" hx-get="/teile/{{ b.kennung }}" hx-trigger="load, every {{ b.takt }}"><section class="karte leise">{{ b.name }}: wird geladen …</section></div>{% endmacro %}
+{% macro kachel(b) %}<div class="stapel platz platz-{{ b.kennung }}" hx-get="/teile/{{ b.kennung }}" hx-trigger="load, every {{ b.takt }}{{ ", einkauf from:body" if b.kennung == "haushalt" }}"><section class="karte leise">{{ b.name }}: wird geladen …</section></div>{% endmacro %}
 {% set oben_an = kacheln | selectattr("kachel", "eq", "oben") | list %}
 {% set links_an = kacheln | selectattr("kachel", "eq", "links") | list %}
 {% set rechts_an = kacheln | selectattr("kachel", "eq", "rechts") | list %}
-{% if "foto" in aktive or kacheln or steht_an or topf %}
-<div class="zwei">
+{% set mit_foto = "foto" in aktive and "foto" not in aus %}
+{% if mit_foto or kacheln or steht_an or topf %}
+<div class="zwei start{{ " abend" if abend }}">
   {% if oben_an or links_an or steht_an or topf %}<div class="stapel">
-    {% if steht_an %}<div class="stapel" hx-get="/teile/anstehend" hx-trigger="load, every 15m, anstehend from:body" hx-sync="this:queue last"><section class="karte leise">Wird geladen …</section></div>{% endif %}
-    {% if eure_woche %}<section class="karte" aria-labelledby="t-eure-woche"><div class="kopfzeile"><h2 id="t-eure-woche">Eure Woche</h2><a href="/haushalt/woche">Ansehen</a></div><p>{{ eure_woche }}</p></section>{% endif %}
+    {% if steht_an %}<div class="stapel platz platz-tun" hx-get="/teile/anstehend" hx-trigger="load, every 15m, anstehend from:body" hx-sync="this:queue last"><section class="karte leise">Wird geladen …</section></div>{% endif %}
+    {% if eure_woche %}<section class="karte platz platz-eure-woche" aria-labelledby="t-eure-woche"><div class="kopfzeile"><h2 id="t-eure-woche">Eure Woche</h2><a href="/haushalt/woche">Ansehen</a></div><p>{{ eure_woche }}</p></section>{% endif %}
     {% for b in oben_an %}{{ kachel(b) }}{% endfor %}
-    {% if topf %}<section class="karte" aria-labelledby="t-ausgabe">
+    {% if topf %}{# am Handy steht das unter „Eintragen“ in der Leiste #}<section class="karte nur-breit" aria-labelledby="t-ausgabe">
       <div class="kopfzeile"><h2 id="t-ausgabe">Ausgabe eintragen</h2><a href="/finanzen/budget">Öffnen</a></div>
       <form method="post" action="/finanzen/budget/ausgabe" class="formular"><input type="hidden" name="von" value="start">
         <p class="leise">{{ topf.rest | abs | euro_rund }} {{ "übrig" if topf.rest >= 0 else "zu viel" }} von {{ topf.gesamt | euro_rund }} im Monat</p>
@@ -28,10 +29,10 @@
     </section>{% endif %}
     {% for b in links_an %}{{ kachel(b) }}{% endfor %}
   </div>{% endif %}
-  {% if "foto" in aktive or rechts_an or bausteine %}<div class="stapel">
-    {% if "foto" in aktive %}<section class="karte foto" aria-label="Foto des Tages" hx-get="/teile/foto" hx-trigger="load, every 60m"><p class="leise">Foto wird geladen …</p></section>{% endif %}
+  {% if mit_foto or rechts_an or bausteine %}<div class="stapel">
+    {% if mit_foto %}<div class="stapel platz platz-foto" hx-get="/teile/foto" hx-trigger="load, every 60m"><section class="karte leise">Foto wird geladen …</section></div>{% endif %}
     {% for b in rechts_an %}{{ kachel(b) }}{% endfor %}
-    {% for b in bausteine %}<div class="stapel" hx-get="/teile/baustein/{{ b.kennung }}" hx-trigger="load, every 15m"><section class="karte leise">{{ b.name }}: wird geladen …</section></div>{% endfor %}
+    {% for b in bausteine %}<div class="stapel platz platz-baustein" hx-get="/teile/baustein/{{ b.kennung }}" hx-trigger="load, every 15m"><section class="karte leise">{{ b.name }}: wird geladen …</section></div>{% endfor %}
   </div>{% endif %}
 </div>
 {% endif %}

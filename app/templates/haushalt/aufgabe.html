@@ -28,7 +28,7 @@
     <div class="feld"><label for="punkte">Checkliste</label><textarea id="punkte" name="punkte" rows="3" aria-describedby="punkte-hilfe">{{ werte.punkte or "" }}</textarea><p class="leise klein" id="punkte-hilfe">Ein Unterpunkt je Zeile. Nach dem Erledigen beginnt die Liste von vorn.</p></div>
     {{ f.auswahl("aufwand", "Aufwand", aufwand, werte.aufwand or "15", hilfe="Zählt für „Wie viel am Tag?“.") }}
     {{ f.auswahl("zaehlt", "Der nächste Termin zählt ab", ((() if a else (("", "passend"),)) + (("erledigen", "dem Tag, an dem es erledigt ist"), ("termin", "dem Fälligkeitstermin"))), werte.zaehlt or "", hilfe="Beim Putzen meist ab dem Erledigen, beim TÜV ab dem Termin.") }}
-    {{ f.auswahl("vorlauf", "Unter „Steht an“ zeigen", (() if a else (("", "passend"),)) + vorlauf, werte.vorlauf or "") }}
+    {{ f.auswahl("vorlauf", "Unter „Zu tun“ zeigen", (() if a else (("", "passend"),)) + vorlauf, werte.vorlauf or "") }}
     {% if geraete | length > 1 %}{{ f.auswahl("geraet", "Gehört zu", geraete, werte.geraet or "") }}{% endif %}
     {{ f.notiz(werte.notiz or "") }}
   </div></details>
@@ -45,7 +45,7 @@
   {% set takt = "Einmalig" if a.ohne_termin else a.rhythmus[0] | upper ~ a.rhythmus[1:] %}
   <p class="leise">{{ takt }}{% if a.wer %}, {{ "als Nächstes " if a.zustaendig == "wechsel" }}{{ a.wer }}{% endif %}{% if a.bereich %}, im Bereich <a href="/haushalt/bereiche/{{ a.bereich_id }}">{{ a.bereich }}</a>{% endif %}{% if a.geraet %}, gehört zu <a href="/haushalt/geraete/{{ a.geraet_id }}">{{ a.geraet }}</a>{% endif %}</p>
   {{ f.balken(a.frische(heute), zustand(a.frische(heute))) }}
-  {% if a.faellig and a.ruht(heute, pause) %}<p class="leise abstand">Pause: Solange steht das nicht unter „Steht an“.</p>{% endif %}
+  {% if a.faellig and a.ruht(heute, pause) %}<p class="leise abstand">Pause: Solange steht das nicht unter „Zu tun“.</p>{% endif %}
   {% if a.notiz %}<p class="notiz abstand">{{ a.notiz }}</p>{% endif %}
   {% if a.liste and a.offen %}<form id="checkliste" class="abstand" method="post" action="{{ ziel }}/punkt" aria-label="Checkliste"><ul class="artikelliste">{% for i, t, ja in a.liste %}<li><button class="artikel{{ ' fertig' if ja }}" type="submit" name="nr" value="{{ i }}" aria-pressed="{{ 'true' if ja else 'false' }}"><span class="abhaken">{{ symbol("haken") }}</span><span>{{ t }}</span></button></li>{% endfor %}</ul></form>{% endif %}
   {% if a.offen %}

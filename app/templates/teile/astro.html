@@ -1,6 +1,8 @@
-<section class="karte" aria-labelledby="t-astro">
+{% from "teile/makros.html" import handykachel %}
+<section class="karte nur-breit" aria-labelledby="t-astro">
   <div class="kopfzeile"><h2 id="t-astro">Astro heute Nacht</h2><a href="/astro">Öffnen</a></div>
   {% if n and n.punkte is not none %}<p class="wert">{{ ueberschrift }}</p><p class="leise">{{ n.punkte }} von 100. {{ text }}</p><p class="leise klein">Wetter von {{ stand }} Uhr</p>
   {% elif n %}<p class="leise">{{ "Gerade ohne Wettervorhersage." if fehler else "Noch keine Vorhersage." }} {{ text }}</p>
   {% else %}<p class="leise">Es fehlt noch der Standort.{% if person.verwalter %} <a href="/einstellungen/astro">Eintragen</a>{% endif %}</p>{% endif %}
 </section>
+{% if n and n.punkte is not none and n.urteil in ("gut", "mittel") %}{{ handykachel("Heute Nacht", "/astro", symbol("stern"), ueberschrift, n.punkte ~ " von 100 Punkten") }}{% endif %}

@@ -1,0 +1,24 @@
+{# `was` leer: im Blatt von unten, menue.js zeigt immer nur einen Teil #}
+{% macro kopf(titel, zurueck=false) %}<div class="blatt-kopf">{% if zurueck %}<button class="rund zurueck-pfeil" type="button" data-weiter="wahl" aria-label="Zurück zur Auswahl"><span class="pfeil" aria-hidden="true"></span></button>{% endif %}<h2>{{ titel }}</h2><button class="rund" type="button" data-blatt-zu aria-label="Schließen"><span class="kreuz" aria-hidden="true"></span></button></div>{% endmacro %}
+{% if was in ("", "wahl") %}<section data-schritt="wahl" aria-label="Was möchtest du eintragen?">
+  {% if not was %}{{ kopf("Was möchtest du eintragen?") }}{% endif %}
+  {% if wahl %}<ul class="eintragswahl">{% for name, ziel, zeichen, _ in wahl %}<li><a href="{{ ziel }}"{% if ziel.startswith("/eintragen") %} data-weiter="{{ name | lower }}"{% endif %}>{{ symbol(zeichen) }}<strong>{{ name }}</strong></a></li>{% endfor %}</ul>
+  {% else %}<p class="leise">Sobald ein Bereich eingeschaltet ist, geht das Eintragen hier.</p>{% endif %}
+</section>{% endif %}
+{% if toepfe and was in ("", "ausgabe") %}<section data-schritt="ausgabe" aria-label="Ausgabe eintragen"{% if not was %} hidden{% endif %}>
+  {% if not was %}{{ kopf("Ausgabe eintragen", true) }}{% endif %}
+  <form method="post" action="/finanzen/budget/ausgabe" class="eintragsform"><input type="hidden" name="von" value="start">
+    <label for="eintrag-betrag">Betrag in Euro</label>
+    <input class="gross" id="eintrag-betrag" name="betrag" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" maxlength="20" required>
+    <p class="leise" id="eintrag-wofuer">Wofür? Ein Tipp speichert.</p>
+    <div class="eintragsknoepfe" role="group" aria-labelledby="eintrag-wofuer">{% for k, name in toepfe.items() %}<button class="knopf" type="submit" name="gruppe" value="{{ k }}">{{ name }}</button>{% endfor %}</div>
+  </form></section>{% endif %}
+{% if listen and was in ("", "einkauf") %}<section data-schritt="einkauf" aria-label="Auf die Einkaufsliste"{% if not was %} hidden{% endif %}>
+  {% if not was %}{{ kopf("Auf die Einkaufsliste", true) }}{% endif %}
+  <form method="post" action="/haushalt/einkauf" class="eintragsform" data-bleibt>
+    <label for="eintrag-artikel">Was fehlt?</label>
+    <input id="eintrag-artikel" name="artikel" type="text" maxlength="100" autocomplete="off" enterkeyhint="done" required>
+    <p class="leise" id="eintrag-liste">{% if listen | length > 1 %}Auf welche Liste? Ein Tipp speichert.{% else %}Ein Tipp speichert.{% endif %}</p>
+    <div class="eintragsknoepfe" role="group" aria-labelledby="eintrag-liste">{% for x in listen %}<button class="knopf" type="submit" name="liste" value="{{ x.kennung }}">{{ x.name }}</button>{% endfor %}</div>
+    <p class="eintragsmeldung" role="status"></p>
+  </form></section>{% endif %}

@@ -55,7 +55,7 @@
   stroke-linejoin: round;
 }
 
-.zuhause-punkte .nur-klein { display: none; }
+.zuhause-punkte :is(.nur-klein, .nur-unten) { display: none; }
 
 /* Alle Bereiche samt „Nebenkosten“ passen erst ab 1400 px mit vollem Abstand. Die Umbrüche stehen in rem:
  * Mit doppelt so großer Schrift wird aus dem PC die Ansicht fürs iPad. */
@@ -69,6 +69,8 @@
 }
 
 @media screen and (max-width: 63.99rem) {
+  .zuhause-punkte .nur-unten { display: list-item; }
+  .zuhause-punkte .ab-ipad { display: none; }
   body.mit-menue { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
   .zuhause-menue {
     position: fixed;
@@ -90,7 +92,60 @@
     padding: 0 0.25rem;
     font-size: min(0.8125rem, 3.65vw); /* fünf Bereiche passen auch mit großer Schrift */
   }
+  /* „Eintragen“: rund und in der Mitte, der Name steht nur für den Bildschirmleser da */
+  .zuhause-punkte .plus a {
+    width: min(3.5rem, 16vw);
+    height: min(3.5rem, 16vw);
+    min-height: 0;
+    margin: 0 auto;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--farbe-akzent);
+    color: var(--farbe-akzent-text);
+  }
+  .plus .symbol { width: 1.625rem; height: 1.625rem; stroke-width: 2.2; transition: transform 0.2s; }
+  .plus a[aria-expanded="true"] .symbol { transform: rotate(45deg); }
+  .plus span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+
+/* Blatt von unten, siehe menue.js */
+.schleier { position: fixed; z-index: 18; inset: 0; background: rgb(10 20 32 / 0.45); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.vonunten {
+  position: fixed; z-index: 19; inset: auto 0 0; max-width: 40rem; max-height: 85dvh; margin: 0 auto; overflow-y: auto; overscroll-behavior: contain;
+  padding: 0.6rem 1rem calc(var(--leiste, 5rem) + 1rem); border-radius: 20px 20px 0 0; background: var(--farbe-flaeche);
+  transform: translateY(100%); transition: transform 0.24s ease-out;
+}
+.vonunten:focus { outline: 0; }
+.blatt-offen .schleier { opacity: 1; pointer-events: auto; }
+.blatt-offen .vonunten { transform: none; }
+.blatt-offen { overflow: hidden; }
+.griff { width: 2.5rem; height: 5px; margin: 0 auto 0.6rem; border-radius: 3px; background: var(--farbe-rahmen); }
+.blatt-kopf { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; }
+.blatt-kopf h2 { flex: 1; margin: 0; }
+.rund { display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 50%; background: var(--farbe-flaeche-2); color: var(--farbe-text); cursor: pointer; }
+.pfeil { width: 0.6rem; height: 0.6rem; border: solid currentcolor; border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.zurueck-pfeil .pfeil { transform: translateX(2px) rotate(-135deg); }
+.kreuz { position: relative; width: 1rem; height: 1rem; }
+.kreuz::before, .kreuz::after { content: ""; position: absolute; inset: 7px 0 auto; height: 2px; border-radius: 1px; background: currentcolor; transform: rotate(45deg); }
+.kreuz::after { transform: rotate(-45deg); }
+.vonunten .knopf-haupt { width: 100%; justify-content: center; }
+
+/* Eintragen */
+[data-schritt][hidden] { display: none; }
+.eintragswahl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: 0.625rem; margin: 0.75rem 0 0; padding: 0; list-style: none; }
+.eintragswahl a { display: grid; align-content: space-between; gap: 0.75rem; min-height: 5.25rem; padding: 0.875rem; border-radius: 14px; background: var(--farbe-flaeche-2); color: var(--farbe-text); text-decoration: none; }
+.eintragswahl strong { font-weight: 600; }
+.eintragswahl .symbol { color: var(--farbe-akzent); }
+.eintragsform { display: grid; gap: 0.625rem; margin-top: 0.5rem; }
+.eintragsform label { font-weight: 600; }
+.eintragsform p { margin: 0; }
+.eintragsform .gross { min-height: 3.75rem; font-size: 1.625rem; font-weight: 600; }
+.eintragsknoepfe { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: 0.625rem; }
+.eintragsknoepfe .knopf { justify-content: center; min-height: 3.125rem; margin: 0; overflow-wrap: anywhere; white-space: normal; }
+.eintragsmeldung { min-height: 1.5em; color: var(--farbe-ok); font-weight: 600; }
+.eintragsmeldung.fehler { color: var(--farbe-fehler); }
+@media (min-width: 64rem) { .vonunten, .schleier { display: none; } }
+@media (prefers-reduced-motion: reduce) { .vonunten, .schleier { transition: none; } }
 
 /* iOS ab 26 legt bei Apps vom Home-Bildschirm einen Weichzeichner über den oberen Rand, außer dort
  * liegt etwas Festes, Einfarbiges über die ganze Breite. Unter etwa 10 px Höhe zählt es nicht. */

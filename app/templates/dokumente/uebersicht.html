@@ -4,6 +4,7 @@
 {% block stil %}<link rel="stylesheet" href="/static/css/dokumente.css">{% endblock %}
 {% block inhalt %}
 <div class="kopfzeile"><h1>Dokumente</h1>{% if verbunden %}<a class="knopf" href="/dokumente/hochladen">{{ symbol("plus") }}Hochladen</a>{% endif %}</div>
+{% if verbunden or anzahl or regeln %}{{ f.reiter("") }}{% endif %}
 {% if verbunden %}{{ f.suchfeld() }}{% endif %}
 <div class="zwei">
   <div class="stapel">

@@ -1,5 +1,4 @@
 {% extends "lernen/rahmen.html" %}
-{% block neben %}<a class="tippen" href="/lernen/einstellungen">Einstellungen</a>{% endblock %}
 {% block seite %}
 {% if recherchen %}<section class="karte" aria-labelledby="t-recherche"><h2 id="t-recherche">Neue Lernpläne</h2><ul class="punkte">{{ l.recherchen(recherchen) }}</ul></section>{% endif %}
 {% if not h.wege %}

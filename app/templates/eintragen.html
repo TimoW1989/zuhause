@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block titel %}Eintragen{% endblock %}
+{% block breite %}schmal{% endblock %}
+{% block inhalt %}
+<h1>{{ {"ausgabe": "Ausgabe eintragen", "einkauf": "Auf die Einkaufsliste"}.get(was, "Was möchtest du eintragen?") }}</h1>
+<div class="karte">{% include "teile/eintragen.html" %}</div>
+{% endblock %}

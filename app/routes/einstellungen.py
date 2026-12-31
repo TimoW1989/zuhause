@@ -11,19 +11,20 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.background import BackgroundTasks
 from starlette.concurrency import run_in_threadpool
 
-from app import dokumente, ki, modellwahl, passkey, personen, schutz
+from app import dokumente, haushalt, ki, lernkarten, modellwahl, passkey, personen, schutz
 from app import einstellungen as e
 from app.astro import TELESKOPE, Ort
 from app.bausteine import Baustein
 from app.dienste import homeassistant, immich, paperless, sprachmodell
 from app.dienste.abruf import DienstFehler
 from app.personen import Person, PersonenFehler
-from app.web import angemeldet, heute, hinweis, render, sitzung_beginnen, verwalter
+from app.web import angemeldet, heute, hinweis, menue, render, sitzung_beginnen, verwalter
 
 router = APIRouter(prefix="/einstellungen")
 
 # Kennung, Name, nur für Verwalter
 SEITEN = (
+    ("start", "Startseite und Leiste", False),
     ("personen", "Personen", True),
     ("bereiche", "Bereiche", True),
     ("verbindungen", "Verbindungen", True),
@@ -82,6 +83,7 @@ def _seite(request: Request, seite: str, status: int = 200, vorlage: str = "", *
         f"einstellungen/{vorlage or seite}.html",
         status,
         seite=seite,
+        titel=ctx.pop("titel", "") or dict(unterseiten(p, aktive)).get(seite, "Einstellungen"),
         seiten=unterseiten(p, aktive),
         einrichtung=offen and seite in EINRICHTUNG,
         schritte=[(k, n) for k, n, _ in SEITEN if k in EINRICHTUNG],
@@ -91,9 +93,205 @@ def _seite(request: Request, seite: str, status: int = 200, vorlage: str = "", *
     )
 
 
+def _zahl(n: int, eins: str, viele: str) -> str:
+    return f"{n} {eins if n == 1 else viele}"
+
+
+# Wofür eine Verbindung da ist
+WOFUER = {
+    "homeassistant": "Kalender, Einkauf, Energie, Nachrichten",
+    "paperless": "Dokumente und neue Post",
+    "immich": "Foto des Tages",
+    "sprachmodell": "Lernpläne und Rezepte, freiwillig",
+}
+DIENSTSYMBOL = {
+    "homeassistant": "netz",
+    "paperless": "dokument",
+    "immich": "foto",
+    "sprachmodell": "buch",
+}
+
+
+def _noetig(request: Request, aktive: list[str]) -> list[str]:
+    """Mehrere Bereiche können denselben Dienst brauchen."""
+    da = [b for b in request.app.state.bereiche if b.kennung in aktive]
+    return list(dict.fromkeys(d for b in da for d in (b.dienst, b.auch) if d))
+
+
+def _dienstzeilen(con, noetig: list[str]) -> list[dict]:
+    verbunden = e.verbundene(con)
+    return [
+        {
+            "name": DIENSTE[d][0],
+            "symbol": DIENSTSYMBOL[d],
+            "text": WOFUER[d],
+            "ziel": f"/einstellungen/verbindungen/{d}",
+            "dienst": d,
+            "verbunden": d in verbunden,
+        }
+        for d in noetig
+    ]
+
+
 @router.get("")
-def uebersicht(p: Person = Depends(angemeldet)):
-    return _zur("personen" if p.verwalter else "links")
+def uebersicht(request: Request, p: Person = Depends(angemeldet)):
+    """Alles, was sich einstellen lässt, in einer Liste mit seinem Stand."""
+    state, darf = request.app.state, p.verwalter
+    with state.db.lesen() as con:
+        if darf and e.lesen(con, "einrichtung_offen", False):
+            return _zur("personen")
+        aktive = e.aktive_bereiche(con, state.bereiche)
+        mein = haushalt.nachricht_einstellung(con, p.id)
+        budget = haushalt.budget(con, p.id)
+        listen = e.lesen(con, "haushalt_einkauf") or {}
+        regeln = len(dokumente.regeln(con))
+        karten = lernkarten.wahl(con, p.id).karten
+        astro, links, alle = e.astro(con), len(e.links(con)), personen.alle(con)
+        dienste = _dienstzeilen(con, _noetig(request, aktive)) if darf else []
+        geraete = len(passkey.alle(con, p.id))
+    morgens = mein.get("handy") and mein.get("morgens", True)
+
+    def z(name: str, symbol: str, text: str, ziel: str, da: bool = True) -> list[dict]:
+        return [{"name": name, "symbol": symbol, "text": text, "ziel": ziel}] if da else []
+
+    im_haushalt, namen = "haushalt" in aktive, [x.name for x in alle]
+    gruppen = [
+        (
+            "Für dich",
+            z("Startseite und Leiste", "haus", "Kacheln und die Bereiche unten", "/start")
+            + z(
+                "Nachrichten aufs Handy",
+                "glocke",
+                f"Morgens um {mein['uhr']} Uhr" if morgens else "Morgens kommt keine",
+                "!/haushalt/nachricht",
+                im_haushalt,
+            )
+            + z(
+                "Passwort und Geräte",
+                "tuer",
+                "Anmelden ohne Passwort ist eingerichtet" if geraete else "Mein Zugang",
+                "/zugang",
+            ),
+        ),
+        ("Verbindungen", dienste),
+        (
+            "Bereiche",
+            z(
+                "Haushalt",
+                "besen",
+                f"Am Tag {haushalt.BUDGETS[budget]}" if budget else "Wie viel am Tag, Pause",
+                "!/haushalt#einstellen",
+                im_haushalt,
+            )
+            + z(
+                "Einkaufslisten",
+                "korb",
+                _zahl(len(listen["listen"]), "Liste ausgewählt", "Listen ausgewählt")
+                if listen.get("listen")
+                else "Aus Home Assistant auswählen",
+                "!/haushalt/einkauf?auswahl=1",
+                im_haushalt,
+            )
+            + z(
+                "Hinweise fürs Haus",
+                "schirm",
+                "Müll, Unwetter und Wartung",
+                "/verbindungen/hausmeldungen",
+                darf and any(d["dienst"] == "homeassistant" and d["verbunden"] for d in dienste),
+            )
+            + z(
+                "Dokumente",
+                "dokument",
+                _zahl(regeln, "Regel fürs Einordnen", "Regeln fürs Einordnen"),
+                "!/dokumente/regeln",
+                "dokumente" in aktive,
+            )
+            + z(
+                "Lernen",
+                "buch",
+                f"Höchstens {karten} Karten am Tag",
+                "!/lernen/einstellungen",
+                "lernen" in aktive,
+            )
+            + z(
+                "Astro",
+                "stern",
+                f"Nachricht ab {astro.ab} Punkten" if astro.handy else "Standort und Teleskop",
+                "/astro",
+                darf and "astro" in aktive,
+            )
+            + z(
+                "Bereiche ein- und ausblenden",
+                "tabelle",
+                f"{len(aktive)} sind an",
+                "/bereiche",
+                darf,
+            ),
+        ),
+        (
+            "Zugang und Links",
+            z("Personen", "haus", " und ".join(namen[:2]) + " …" * (len(namen) > 2), "/personen")
+            * darf
+            + z("Unsere Links", "plus", _zahl(links, "Link", "Links"), "/links"),
+        ),
+    ]
+    for _, zeilen in gruppen:
+        for x in zeilen:
+            if not x["ziel"].startswith("/einstellungen"):
+                x["ziel"] = x["ziel"][1:] if x["ziel"][0] == "!" else "/einstellungen" + x["ziel"]
+    return _seite(request, "uebersicht", gruppen=[g for g in gruppen if g[1]])
+
+
+# --- Startseite und Leiste -----------------------------------------------------------------------
+
+
+@router.get("/start")
+def start_seite(request: Request, p: Person = Depends(angemeldet)):
+    state = request.app.state
+    with state.db.lesen() as con:
+        aktive = e.aktive_bereiche(con, state.bereiche)
+        wahl = e.startwahl(con, p.id)
+    punkte = menue(aktive, state.bausteine, wahl["unten"])
+    fest = ("/", "/eintragen", "/mehr", "/einstellungen")
+    leiste = [(x["ziel"].strip("/"), x["name"]) for x in punkte if x["ziel"] not in fest]
+    unten = [x["ziel"].strip("/") for x in punkte if not x["klasse"] and x["ziel"] != "/"]
+    return _seite(
+        request,
+        "start",
+        leiste=leiste,
+        unten=[*unten, "", ""][:2],
+        kacheln=_kacheln(state, aktive),
+        aus=wahl["aus"],
+    )
+
+
+def _kacheln(state, aktive: list[str]) -> list[tuple[str, str]]:
+    out = [(b.kennung, b.name) for b in e.BEREICHE if b.kachel or b.kennung == "foto"]
+    out += [(b.kennung, b.name) for b in state.bausteine]
+    return [(k, n) for k, n in out if k in aktive]
+
+
+@router.post("/start")
+def start_speichern(
+    request: Request,
+    links: str = Form(""),
+    rechts: str = Form(""),
+    kachel: list[str] = Form(default=[]),
+    p: Person = Depends(angemeldet),
+):
+    state = request.app.state
+    with state.db.schreiben() as con:
+        aktive = e.aktive_bereiche(con, state.bereiche)
+        wahl = e.startwahl(con, p.id)
+        # Die Adresse eines Bausteins kann anders heißen als er selbst
+        namen = {b.basis.strip("/"): b.kennung for b in state.bausteine}
+        unten = [namen.get(k, k) for k in dict.fromkeys((links, rechts)) if k]
+        hier = [k for k, _ in _kacheln(state, aktive)]
+        # Kacheln gerade ausgeschalteter Bereiche behalten ihre Einstellung
+        aus = [k for k in wahl["aus"] if k not in hier] + [k for k in hier if k not in kachel]
+        e.setzen(con, f"start_{p.id}", {"unten": [k for k in unten if k in aktive], "aus": aus})
+    hinweis(request, "Gespeichert. Das gilt nur für dich.")
+    return _zur("start")
 
 
 @router.post("/fertig", dependencies=[Depends(verwalter)])
@@ -463,13 +661,11 @@ def _verbindungen(
     texte=None,
     anbieter: str = "",
 ):
+    """Ein Dienst auf seiner Seite. Beim Einrichten ohne `dienst` alle auf einmal."""
     state = request.app.state
     with state.db.lesen() as con:
         aktive = e.aktive_bereiche(con, state.bereiche)
-        # Mehrere Bereiche können denselben Dienst brauchen
-        noetig = dict.fromkeys(
-            d for b in state.bereiche if b.kennung in aktive for d in (b.dienst, b.auch) if d
-        )
+        noetig = [dienst] if dienst else _noetig(request, aktive)
         stand = {d: e.verbindung(con, d, state.settings.secret_key) for d in noetig}
         muell, weitere = e.lesen(con, "kalender_muell", ""), e.lesen(con, "kalender", [])
         energie = e.lesen(con, "energie", None)
@@ -500,10 +696,12 @@ def _verbindungen(
         messwerte=homeassistant.MESSWERTE,
         energie=homeassistant.vorschlag(sensoren) if energie is None else energie,
         energie_neu=energie is None,
+        titel=DIENSTE[dienst][0] if dienst else "",
+        einzeln=bool(dienst),
         kalender_fehler=kalender_fehler,
         muell=muell,
         weitere=weitere,
-        betroffen=dienst,
+        betroffen=dienst if fehler else "",
         eingabe=adresse,
         modell=modell,
         ki=_modellfelder(
@@ -512,7 +710,7 @@ def _verbindungen(
             anbieter,
             {"modell": modell, **rollen},
             texte or {},
-            adresse if dienst == "sprachmodell" else None,
+            adresse if dienst == "sprachmodell" and fehler else None,
             (benutzte, preise),
         )
         if "sprachmodell" in noetig
@@ -573,10 +771,17 @@ def _modellfelder(state, v, anbieter: str, gewaehlt: dict, texte: dict, eingabe,
     }
 
 
+def _zurueck(request: Request, dienst: str) -> RedirectResponse:
+    """Auf die Seite des Dienstes. Beim Einrichten stehen alle untereinander."""
+    with request.app.state.db.lesen() as con:
+        offen = e.lesen(con, "einrichtung_offen", False)
+    return _zur("verbindungen" if offen else f"verbindungen/{dienst}")
+
+
 def _verbindung_geaendert(request: Request, dienst: str) -> RedirectResponse:
     """Bausteine holen danach vielleicht lange Daten nach, darauf wartet hier niemand."""
     request.app.state.speicher.leeren()
-    antwort = _zur("verbindungen")
+    antwort = _zurueck(request, dienst)
     antwort.background = BackgroundTasks()
     for b in request.app.state.bausteine:
         if b.dienst == dienst and b.neu_verbunden:
@@ -585,8 +790,20 @@ def _verbindung_geaendert(request: Request, dienst: str) -> RedirectResponse:
 
 
 @router.get("/verbindungen", dependencies=[Depends(verwalter)])
-def verbindungen_seite(request: Request, anbieter: str = ""):
-    return _verbindungen(request, anbieter=anbieter)
+def verbindungen_seite(request: Request):
+    with request.app.state.db.lesen() as con:
+        if e.lesen(con, "einrichtung_offen", False):
+            return _verbindungen(request)
+        aktive = e.aktive_bereiche(con, request.app.state.bereiche)
+        zeilen = _dienstzeilen(con, _noetig(request, aktive))
+    return _seite(request, "verbindungen", vorlage="uebersicht", gruppen=[("", zeilen)])
+
+
+@router.get("/verbindungen/{dienst}", dependencies=[Depends(verwalter)])
+def verbindung_seite(request: Request, dienst: str, anbieter: str = ""):
+    if dienst not in DIENSTE:
+        raise HTTPException(404)
+    return _verbindungen(request, dienst=dienst, anbieter=anbieter)
 
 
 @router.post("/verbindungen/kalender", dependencies=[Depends(verwalter)])
@@ -600,13 +817,13 @@ def kalender_speichern(
         bekannt = homeassistant.kalender(v, state.transport) if v else {}
     except DienstFehler as f:
         hinweis(request, str(f), "fehler")
-        return _zur("verbindungen")
+        return _zurueck(request, "homeassistant")
     with state.db.schreiben() as con:
         e.setzen(con, "kalender_muell", muell if muell in bekannt else "")
         e.setzen(con, "kalender", [k for k in bekannt if k in kalender and k != muell])
     state.speicher.leeren()
     hinweis(request, "Kalender gespeichert.")
-    return _zur("verbindungen")
+    return _zurueck(request, "homeassistant")
 
 
 @router.post("/verbindungen/energie", dependencies=[Depends(verwalter)])
@@ -626,7 +843,7 @@ async def energie_speichern(request: Request):
         hinweis(request, "Sensoren gespeichert.")
 
     await run_in_threadpool(speichern)
-    return _zur("verbindungen")
+    return _zurueck(request, "homeassistant")
 
 
 @router.post("/verbindungen/sprachmodell/wechseln", dependencies=[Depends(verwalter)])
@@ -648,7 +865,7 @@ def modell_wechseln(request: Request, von: str = Form(""), auf: str = Form("")):
         else:
             text = ""
     hinweis(request, text or "Das hat sich inzwischen geändert.", "ok" if text else "warnung")
-    return _zur("verbindungen")
+    return _zurueck(request, "sprachmodell")
 
 
 def _gewaehlt(aufgabe: str, wert: str, anderes: str, pflicht: bool) -> str:

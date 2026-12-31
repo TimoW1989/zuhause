@@ -60,7 +60,13 @@ def test_sitzung_bleibt_getrennt(verbunden):
     innen = verbunden.get("/beispiel/umgebung").json()
     assert innen["wer"]["name"] == "Alex"
     assert innen["wer"]["verwalter"] is True
-    assert [m["name"] for m in innen["wer"]["menue"]] == ["Start", "Beispiel", "Einstellungen"]
+    assert [m["name"] for m in innen["wer"]["menue"]] == [
+        "Start",
+        "Beispiel",
+        "Eintragen",
+        "Einstellungen",
+        "Alles",
+    ]
     assert (innen["adresse"], innen["ordner"]) == ("http://testserver/beispiel/", "beispiel")
     assert verbunden.get("/").status_code == 200  # weiter als Alex angemeldet
     verbunden.post("/abmelden")
@@ -110,7 +116,7 @@ def test_leser_verwalten(verbunden):
 
 
 def test_verbindung_kommt_im_baustein_an(verbunden):
-    assert verbunden.get("/einstellungen/verbindungen").text.count(">Home Assistant</h2>") == 1
+    assert verbunden.get("/einstellungen/verbindungen").text.count(">Home Assistant<") == 1
     gemeldet = verbunden.app.state.bausteine[0].app.state.verbunden
     assert gemeldet == [(HA, TOKEN)]  # Immich geht den Baustein nichts an
     verbunden.post("/einstellungen/verbindungen/homeassistant/trennen")

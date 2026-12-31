@@ -134,32 +134,48 @@ def hinweis(request: Request, text: str, art: str = "ok") -> None:
     ]
 
 
-MENUE_KLEIN = 5  # so viele Punkte passen unten auf Handy und iPad
+UNTEN = 2  # so viele Bereiche stehen unten am Handy neben „Start“, „Eintragen“ und „Alles“
+OBEN = 3  # so viele passen auf dem iPad im Querformat in die Zeile oben
 
 
-def menue(aktive: list[str], bausteine) -> list[dict]:
+def menue(aktive: list[str], bausteine, unten: list[str] = ()) -> list[dict]:
     """Die Bereiche im Menü; dieselbe Liste bekommt jeder Baustein mit.
 
-    `klasse` „nur-gross“ fehlt auf kleinen Bildschirmen und steht dort unter „Mehr“.
+    `unten` sind die Bereiche, die sich jemand für die Leiste am Handy ausgesucht hat.
+    `klasse` sagt, wo ein Punkt fehlt: „ab-ipad“ in der Leiste unten, „nur-gross“ auch in der
+    schmalen Zeile oben. Beides steht dann unter „Alles“. „nur-unten“ gibt es nur in der Leiste.
     """
-    punkte = [{"name": "Start", "ziel": "/", "symbol": "haus"}]
-    punkte += [
-        {"name": b.name, "ziel": f"/{b.kennung}", "symbol": b.symbol}
+    punkte = [
+        {"name": b.name, "ziel": f"/{b.kennung}", "symbol": b.symbol, "kennung": b.kennung}
         for b in einstellungen.BEREICHE
         if b.symbol and b.kennung in aktive
     ]
     # Bausteine dahinter: Unten am Handy stehen die Bereiche für jeden Tag
     punkte += [
-        {"name": b.name, "ziel": f"{b.basis}/", "symbol": b.symbol}
+        {"name": b.name, "ziel": f"{b.basis}/", "symbol": b.symbol, "kennung": b.kennung}
         for b in bausteine
         if b.kennung in aktive
     ]
-    punkte.append({"name": "Einstellungen", "ziel": "/einstellungen", "symbol": "regler"})
-    if len(punkte) <= MENUE_KLEIN:
-        return [{**p, "klasse": ""} for p in punkte]
-    fest = MENUE_KLEIN - 1
-    mehr = {"name": "Mehr", "ziel": "/mehr", "symbol": "mehr", "klasse": "nur-klein"}
-    return [{**p, "klasse": "" if i < fest else "nur-gross"} for i, p in enumerate(punkte)] + [mehr]
+    alle = [p["kennung"] for p in punkte]
+    vorn = [k for k in unten if k in alle]
+    vorn = [*vorn, *(k for k in alle if k not in vorn)][:UNTEN]
+    oben = [*vorn, *(k for k in alle if k not in vorn)][:OBEN]
+    knapp = len(alle) > OBEN
+    out = [{"name": "Start", "ziel": "/", "symbol": "haus", "klasse": ""}]
+    plus = {"name": "Eintragen", "ziel": "/eintragen", "symbol": "plus", "klasse": "nur-unten plus"}
+    for p in punkte:
+        k = p.pop("kennung")
+        klasse = "" if k in vorn else "ab-ipad" if k in oben else "nur-gross"
+        out.append({**p, "klasse": klasse})
+        if vorn and k == min(vorn, key=alle.index):
+            out.append(plus)
+    if not vorn:
+        out.append(plus)
+    einstellen = {"name": "Einstellungen", "ziel": "/einstellungen", "symbol": "regler"}
+    out.append({**einstellen, "klasse": "nur-gross" if knapp else "ab-ipad"})
+    alles = {"name": "Alles", "ziel": "/mehr", "symbol": "tabelle"}
+    out.append({**alles, "klasse": "nur-klein" if knapp else "nur-unten"})
+    return out
 
 
 def render(request: Request, vorlage: str, status_code: int = 200, **ctx):
@@ -171,7 +187,8 @@ def render(request: Request, vorlage: str, status_code: int = 200, **ctx):
             state = request.app.state
             with state.db.lesen() as con:
                 aktive = einstellungen.aktive_bereiche(con, state.bereiche)
-            ctx["menue"] = menue(aktive, state.bausteine)
+                unten = einstellungen.startwahl(con, p.id)["unten"]
+            ctx["menue"] = menue(aktive, state.bausteine, unten)
     return templates.TemplateResponse(request, vorlage, ctx, status_code=status_code)
 
 

@@ -188,9 +188,9 @@ def test_jede_route_lehnt_formulare_fremder_seiten_ab(voll):
 
 
 def test_nur_verwalter(voll, app):
-    """Alles unter Einstellungen außer den Links und dem eigenen Zugang."""
+    """Alles unter Einstellungen außer den Links, der eigenen Startseite und dem eigenen Zugang."""
     vorher = _inhalt(voll)
-    offen = ("/einstellungen/links", "/einstellungen/zugang")
+    offen = ("/einstellungen/links", "/einstellungen/start", "/einstellungen/zugang")
     with TestClient(app, follow_redirects=False) as kim:
         anmelden(kim, "Kim")
         for methode, pfad in _alle(kim, "/einstellungen/"):

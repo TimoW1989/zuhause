@@ -152,6 +152,7 @@ def start(request: Request):
         anfang = erste_schritte(con, aktive)
         eure_woche = rueckblick.zeile(con, aktive, jetzt)
         haus = hausmeldungen.eingerichtet(con)
+        aus = einstellungen.startwahl(con, request.state.person.id)["aus"]
     darf = request.state.person.verwalter
     return render(
         request,
@@ -159,6 +160,8 @@ def start(request: Request):
         gruss=_gruss(jetzt.hour),
         datum=f"{WOCHENTAGE[jetzt.weekday()]}, {jetzt.day}. {MONATE[jetzt.month - 1]} {jetzt.year}",
         aktive=[k for k in aktive if k not in fehlt],
+        aus=aus,
+        abend=jetzt.hour >= 17,
         # Verbindungen richtet ein, wer verwaltet; alle anderen sehen nur, was sie selbst können
         fehlt=[x for x in fehlt.values() if darf or not x[1].startswith("/einstellungen")],
         haus=haus,
@@ -170,9 +173,9 @@ def start(request: Request):
         kacheln=[
             b
             for b in einstellungen.BEREICHE
-            if b.kachel and b.kennung in aktive and b.kennung not in fehlt
+            if b.kachel and b.kennung in aktive and b.kennung not in (*fehlt, *aus)
         ],
-        bausteine=[b for b in request.app.state.bausteine if b.kennung in aktive],
+        bausteine=[b for b in state.bausteine if b.kennung in aktive and b.kennung not in aus],
         links=links,
         topf=topf,
         anfang=anfang,
@@ -180,11 +183,6 @@ def start(request: Request):
         gruppen=finanzen.BUDGETGRUPPEN,
         pfad="/",
     )
-
-
-@router.get("/mehr")
-def mehr(request: Request):
-    return render(request, "mehr.html", pfad="/mehr")
 
 
 def muellhinweise(termine, kalender: str, tag, draussen=()) -> list[anstehend.Punkt]:
@@ -223,7 +221,7 @@ def _stand(request: Request, b) -> dict | None:
             log.exception("Kennzahlen von %s nicht lesbar", b.kennung)
             return None
 
-    # Kachel und „Steht an“ brauchen dasselbe zur gleichen Zeit
+    # Kachel und „Zu tun“ brauchen dasselbe zur gleichen Zeit
     return request.app.state.speicher.holen(("stand", b.kennung), 10, laden)
 
 
@@ -252,7 +250,7 @@ def anstehend_teil(request: Request):
     lage = hausmeldungen.lage(state, datetime.now(TZ), warten=False)
     punkte = [*muellhinweise(termine or [], muell, tag, lage.draussen), *punkte, *lage.wartung]
     punkte += _von_bausteinen(request, aktive, tag)
-    return render(request, "teile/anstehend.html", punkte=punkte, heute=tag, zeigen=6)
+    return render(request, "teile/anstehend.html", punkte=punkte, heute=tag)
 
 
 def termine_holen(
@@ -309,14 +307,6 @@ def woche(request: Request):
             }
             for t in tage
         ],
-        # am Handy als Liste, Mehrtägiges nur einmal
-        liste=[
-            {
-                "tag": f"{WOCHENTAGE[t.tag.weekday()]}, {t.tag.day}. {MONATE[t.tag.month - 1]}",
-                "t": t,
-            }
-            for t in sorted({(t.kalender, t.titel, t.uhrzeit): t for t in termine[::-1]}.values())
-        ],
         fehler=fehler,
     )
     if muellhinweise(termine, muell, tag):
@@ -326,7 +316,7 @@ def woche(request: Request):
 
 @router.get("/teile/hausmeldungen")
 def hausmeldungen_teil(request: Request):
-    """Zeigt nur die Unwetterwarnung. Der Rest erscheint unter „Steht an“, das danach neu lädt."""
+    """Zeigt nur die Unwetterwarnung. Der Rest erscheint unter „Zu tun“, das danach neu lädt."""
     lage = hausmeldungen.lage(request.app.state, datetime.now(TZ))
     antwort = render(request, "teile/hausmeldungen.html", unwetter=lage.unwetter)
     if lage.draussen or lage.wartung:
@@ -335,7 +325,8 @@ def hausmeldungen_teil(request: Request):
 
 
 @router.get("/teile/energie")
-def energie_teil(request: Request):
+def energie_teil(request: Request, seite: bool = False):
+    """Mit `seite` der Kopf der Energieseite im Baustein, sonst die Kachel der Startseite."""
     v, state = _verbindung(request, "energie"), request.app.state
     with state.db.lesen() as con:
         auswahl = einstellungen.lesen(con, "energie", {})
@@ -352,10 +343,13 @@ def energie_teil(request: Request):
             )
         except DienstFehler as e:
             fehler = str(e)
+    if seite and (v is None or not auswahl):
+        return Response("", media_type="text/html")
     ziele = (b.basis + b.energie for b in state.bausteine if b.energie and b.kennung in aktive)
     return render(
         request,
-        "teile/energie.html",
+        "teile/energie_jetzt.html" if seite else "teile/energie.html",
+        kurz=energie.kurz(werte) if werte else None,
         satz=energie.satz(werte) if werte else "",
         kacheln=energie.kacheln(werte) if werte else [],
         akku=(werte or {}).get("akku"),

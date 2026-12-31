@@ -7,3 +7,4 @@
   <div class="feld"><label for="minuten">Belichtet, in Minuten</label><input id="minuten" name="minuten" type="text" inputmode="numeric" value="{{ w.minuten }}" autocomplete="off" aria-describedby="minuten-hilfe"><p class="leise klein" id="minuten-hilfe">Kann leer bleiben.</p></div>
   <div class="feld"><label for="notiz">Notiz</label><textarea id="notiz" name="notiz" rows="3" maxlength="2000" aria-describedby="notiz-hilfe">{{ w.notiz }}</textarea><p class="leise klein" id="notiz-hilfe">Zum Beispiel Filter, Himmel oder was du beim nächsten Mal anders machst.</p></div>
   <div class="knopfleiste"><button class="knopf knopf-haupt" type="submit">{{ knopf }}</button></div></form>{% endmacro %}
+{% macro reiter(seite) %}<nav class="reiter" aria-label="Astro"><ul>{% for n, ziel in (("Heute Nacht", "/astro"), ("Aufnahmen", "/astro/aufnahmen")) %}<li><a href="{{ ziel }}"{% if n == seite %} aria-current="page"{% endif %}>{{ n }}</a></li>{% endfor %}</ul></nav>{% endmacro %}

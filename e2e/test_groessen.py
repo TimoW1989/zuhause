@@ -27,6 +27,8 @@ GROESSEN = {
 SEITEN = [
     "/",
     "/mehr",
+    "/eintragen",
+    "/eintragen?was=einkauf",
     "/suche?q=staub",
     "/haushalt?ansicht=bereiche",
     "/haushalt/bereiche/1",
@@ -162,8 +164,14 @@ SEITEN = [
     "/einstellungen/astro",
     "/einstellungen/personen",
     "/einstellungen/bereiche",
+    "/einstellungen",
+    "/einstellungen/start",
     "/einstellungen/verbindungen",
-    "/einstellungen/verbindungen?anbieter=anderer",
+    "/einstellungen/verbindungen/homeassistant",
+    "/einstellungen/verbindungen/immich",
+    "/einstellungen/verbindungen/paperless",
+    "/einstellungen/verbindungen/sprachmodell",
+    "/einstellungen/verbindungen/sprachmodell?anbieter=anderer",
     "/einstellungen/verbindungen/hausmeldungen",
     "/einstellungen/links",
     "/einstellungen/zugang",
@@ -237,7 +245,8 @@ def pruefen(seite, groesse, schema, name):
     assert (dunkel == "rgb(15, 23, 34)") == (schema == "dark")
     zu_klein = seite.evaluate(
         """() => [...document.querySelectorAll('.knopf, .zuhause-punkte a, .seiten a, .links a,' +
-            ' .reiter a, .abhaken, .artikel, .rechnung a, .export')]
+            ' .reiter a, .chips a, .sprung a, .einstellliste a, .handykachel,' +
+            ' .abhaken, .artikel, .rechnung a, .export')]
             .filter(e => e.offsetParent && e.getBoundingClientRect().height < 44)
             .map(e => e.textContent.trim())"""
     )
@@ -419,12 +428,14 @@ def haushalt_fuellen(s):
     expect(s.get_by_role("button", name="Wieder auf die Liste: Brot")).to_be_visible()
     # dasselbe von der Startseite aus
     s.goto("/")
+    s.get_by_text("weitere zeigen").filter(visible=True).click()
     s.get_by_role("button", name="Müll sortieren erledigt").click()
     s.get_by_role("button", name="Rückgängig: Müll sortieren").click()
     expect(s.get_by_role("button", name="Müll sortieren erledigt")).to_be_visible()
+    expect(s.locator(".platz-haushalt .handykachel")).to_contain_text("Milch")
+    s.locator(".platz-haushalt .handykachel").click()
     s.get_by_role("button", name="Abhaken: Milch").click()
-    expect(s.get_by_text("Milch")).to_have_count(0)
-    s.goto("/haushalt/einkauf")
+    expect(s.get_by_role("button", name="Abhaken: Milch")).to_have_count(0)
     s.get_by_text("Zuletzt abgehakt").click()
     s.get_by_role("button", name="Wieder auf die Liste: Milch").click()
     expect(s.get_by_role("button", name="Wieder auf die Liste: Brot")).to_be_visible()  # bleibt auf
@@ -632,6 +643,7 @@ def plan_fuellen(s):
         werte = {"name": name, "stand": "idee", "dringend": dringend, "jahr": str(wann)}
         senden(pfad, **werte, kosten_von=von, kosten_bis=bis)
     s.goto("/projekte/1")
+    abschnitt(s, "Kosten")
     s.get_by_role("link", name="Zahlung planen").click()
     s.get_by_label("Wofür?").fill("Schlussrechnung")
     s.get_by_label("An wen?").fill("Badwerk Beispiel")
@@ -647,6 +659,11 @@ def entsperren(seite):
     seite.get_by_label("Passwort").fill(PASSWORT)
     seite.get_by_role("button", name="Weiter").click()
     expect(seite).not_to_have_url(re.compile("entsperren"))
+
+
+def abschnitt(s, name):
+    """Am Handy zeigt ein großes Projekt immer nur einen Abschnitt."""
+    s.locator(".sprung").get_by_role("link", name=name).click()
 
 
 def projekte_fuellen(s):
@@ -721,6 +738,7 @@ def projekte_fuellen(s):
     s.get_by_text("Mit fertigen Schritten beginnen").click()
     s.get_by_role("button", name="Garten oder Terrasse").click()
     s.goto("/")
+    s.get_by_text("weitere zeigen").filter(visible=True).click()
     name = "Angebote für Sanitär, Fliesen und Elektro einholen"
     s.get_by_role("button", name=f"{name} erledigt").click()
     s.get_by_role("button", name=f"Rückgängig: {name}").click()
@@ -786,6 +804,7 @@ def grossprojekt(s):
     pruefen(s, "handy", "light", "gross-rechnung")
     s.get_by_role("button", name="Speichern").click()
     s.goto("/projekte/10")
+    abschnitt(s, "Kosten")
     pruefen(s, "handy", "light", "gross-skonto-moeglich")
     s.get_by_role("button", name="mit Skonto bezahlt").click()
     expect(s.get_by_text("Skonto ist abgezogen")).to_be_visible()
@@ -835,6 +854,7 @@ def grossprojekt(s):
     s.get_by_label("Abnahme am").fill(in_tagen(5))
     s.get_by_label("Gewährleistung ab der Abnahme").select_option("5")
     s.get_by_role("button", name="Speichern").click()
+    abschnitt(s, "Schritte")
     s.get_by_role("button", name="Dachdecker aussuchen erledigt").click()
     expect(s.get_by_text("1 von 4 erledigt")).to_be_visible()
 
@@ -905,6 +925,7 @@ def zustand(browser, server):
         base_url=url, viewport={"width": 390, "height": 844}, color_scheme="light"
     )
     s = kontext.new_page()
+    s.set_default_timeout(15000)
     s.goto("/")
     pruefen(s, "handy", "light", "einrichten")
     s.get_by_label("Einmalcode").fill(code)
@@ -970,15 +991,15 @@ def zustand(browser, server):
     s.get_by_label("Notiz").fill("Klarer Himmel, wenig Wind.\nBeim nächsten Mal als Mosaik.")
     s.get_by_role("button", name="Festhalten").click()
     expect(s.get_by_text("1 Std. 35 Min. belichtet")).to_be_visible()
-    s.goto("/einstellungen/verbindungen")
+    s.goto("/einstellungen")
     expect(s.get_by_text("verbunden", exact=True)).to_have_count(4)
-    s.get_by_role("link", name="Müll, Unwetter").click()
+    s.get_by_role("link", name="Hinweise fürs Haus").click()
     s.get_by_label("Schalter „Müll steht draußen“").select_option("Tonne steht an der Straße")
     s.get_by_label("Sensor mit der Warnstufe").select_option("Warnstufe Wind")
     s.get_by_role("button", name="Speichern", exact=True).click()
     expect(s.get_by_role("status")).to_contain_text("Hinweise gespeichert")
     s.get_by_text("Messwert hinzufügen").click()
-    s.get_by_label("So heißt es unter „Steht an“").fill("Filter wechseln")
+    s.get_by_label("So heißt es unter „Zu tun“").fill("Filter wechseln")
     s.get_by_label("Wert in Home Assistant").select_option("Filter Rest")
     s.get_by_label("dieser Schwelle liegt").fill("20")
     s.get_by_role("button", name="Hinzufügen").click()
@@ -994,6 +1015,31 @@ def zustand(browser, server):
     stand = kontext.storage_state()
     kontext.close()
     return stand
+
+
+def startseite_am_handy(s):
+    """Kurz: der Tag, drei Aufgaben und je Bereich höchstens eine kleine Kachel."""
+    for kennung in ("haushalt", "dokumente", "essen", "energie", "lernen", "foto"):
+        expect(s.locator(f".platz-{kennung} .handykachel")).to_be_visible()
+    expect(s.locator(".bild img")).to_have_js_property("naturalWidth", 1)
+    zeilen = s.locator(".zu-tun li:not(.erledigt)").filter(visible=True)
+    expect(zeilen).to_have_count(3)
+    s.get_by_text("weitere zeigen").filter(visible=True).click()
+    assert zeilen.count() > 3
+    expect(s.get_by_text("Altglas wegbringen")).to_be_visible()
+    s.get_by_text("Weniger zeigen").click()
+    expect(zeilen).to_have_count(3)
+    # Ein Tipp auf den Tag zeigt, was dort steht
+    termin = s.locator(".tagesplan").get_by_text("Elternabend")
+    tage = s.locator(".tagewahl-woche label.voll")
+    gefunden = False
+    for i in range(tage.count()):
+        tage.nth(i).click()
+        gefunden = gefunden or termin.is_visible()
+    assert gefunden
+    s.locator(".tagewahl-woche label").first.click()
+    hoehe = s.evaluate("document.documentElement.scrollHeight")
+    assert hoehe < 2.2 * 844, f"{hoehe} px sind zu viel zum Wischen"
 
 
 @pytest.mark.parametrize("schema", ["light", "dark"])
@@ -1021,19 +1067,22 @@ def test_passt_auf_den_bildschirm(browser, server, zustand, pfad, groesse, schem
             expect(seite.get_by_text("Biotonne rausstellen")).to_be_visible()
             expect(seite.get_by_text("Sturmböen bis zum Abend")).to_be_visible()
             if groesse == "handy":
-                seite.get_by_text("Diese Woche:").click()
-            sichtbar = seite.get_by_text("Elternabend").filter(visible=True)
-            expect(sichtbar.last).to_be_visible()
-            expect(seite.get_by_text("120 €")).to_be_visible()
-            expect(seite.get_by_alt_text("Foto des Tages")).to_have_js_property("naturalWidth", 1)
-            expect(seite.get_by_text("lädt den Akku")).to_be_visible()
-            expect(seite.get_by_text("Astro heute Nacht")).to_be_visible()
-            expect(seite.get_by_role("link", name="Weiterlernen")).to_be_visible()
-            expect(seite.get_by_text("Altglas wegbringen")).to_be_visible()
-            expect(seite.get_by_role("button", name="Abhaken: Milch")).to_be_visible()
-            einzeln = [t for t in teile if not t.endswith(("/anstehend", "/menue"))]
+                startseite_am_handy(seite)
+            else:
+                sichtbar = seite.get_by_text("Elternabend").filter(visible=True)
+                expect(sichtbar.last).to_be_visible()
+                expect(seite.get_by_text("120 €")).to_be_visible()
+                bild = seite.locator(".foto img")
+                expect(bild).to_have_js_property("naturalWidth", 1)
+                expect(seite.get_by_text("lädt den Akku")).to_be_visible()
+                expect(seite.get_by_text("Astro heute Nacht")).to_be_visible()
+                expect(seite.get_by_role("link", name="Weiterlernen")).to_be_visible()
+                expect(seite.get_by_text("Altglas wegbringen")).to_be_visible()
+                expect(seite.get_by_role("button", name="Abhaken: Milch")).to_be_visible()
+                expect(seite.get_by_role("heading", name="Neue Post")).to_be_visible()
+                assert not seite.locator(".handykachel").filter(visible=True).count()
+            einzeln = [t for t in teile if not t.endswith("/anstehend")]
             assert len(einzeln) == 10, "jeder Teil wird genau einmal geladen"
-            expect(seite.get_by_role("heading", name="Neue Post")).to_be_visible()
         if pfad == "/haushalt/woche":
             expect(seite.get_by_text("Elternabend")).to_be_visible()
         if pfad == "/lernen/karten":
@@ -1102,11 +1151,19 @@ def test_ausgabe_von_der_startseite(browser, server, zustand, groesse, schema):
     try:
         assert seite.request.post(frage, form={"passwort": PASSWORT}).ok
         seite.goto("/")
-        expect(seite.get_by_role("heading", name="Ausgabe eintragen")).to_be_visible()
-        expect(seite.locator("#einkauf")).to_be_visible()
-        pruefen(seite, groesse, schema, "start-ausgabe")
-        seite.get_by_label("Betrag").fill("3,20")
-        seite.get_by_role("button", name="Freizeit").click()
+        if groesse == "handy":
+            seite.get_by_role("link", name="Eintragen").click()
+            blatt = seite.get_by_role("dialog")
+            blatt.get_by_role("link", name="Ausgabe").click()
+            expect(blatt.get_by_label("Betrag")).to_be_focused()
+            seite.screenshot(path=f"{BILDER}/eintragen-ausgabe.png") if BILDER else None
+        else:
+            expect(seite.get_by_role("heading", name="Ausgabe eintragen")).to_be_visible()
+            expect(seite.locator("#einkauf")).to_be_visible()
+            pruefen(seite, groesse, schema, "start-ausgabe")
+        wo = blatt if groesse == "handy" else seite
+        wo.get_by_label("Betrag").fill("3,20")
+        wo.get_by_role("button", name="Freizeit").click()
         expect(seite.get_by_role("status")).to_contain_text("3,20\u00a0€ bei Freizeit eingetragen")
         assert seite.url.rstrip("/") == server[0].rstrip("/")
     finally:
@@ -1592,8 +1649,14 @@ def test_sprachmodell_auswaehlen(browser, server, zustand, groesse, schema):
             karte.screenshot(path=f"{BILDER}/sprachmodell-{name}-{groesse}-{schema}.png")
 
     try:
-        s.goto("/einstellungen/verbindungen")
-        karte = s.get_by_role("region", name="Sprachmodell")
+        s.goto("/einstellungen/verbindungen/sprachmodell")
+        karte = s.get_by_role("region", name="Zugang")
+        neu = karte.locator("#sprachmodell-schluessel")  # Ersetzen geht auch ohne JavaScript
+        expect(karte.get_by_text("Ist gespeichert")).to_be_visible()
+        expect(neu).to_be_hidden()
+        karte.get_by_text("Ersetzen").click()
+        expect(neu).to_be_visible()
+        karte.get_by_text("Doch nicht").click()
         wahl = karte.get_by_label("Lektionen und Tutor")
         kennung = karte.locator("#sprachmodell-lektion-anderes")
         expect(wahl).to_have_value("~anthropic/claude-sonnet-latest")
@@ -1617,7 +1680,7 @@ def test_sprachmodell_auswaehlen(browser, server, zustand, groesse, schema):
 
 @pytest.mark.parametrize("schema", ["light", "dark"])
 @pytest.mark.parametrize("groesse", GROESSEN)
-def test_menue_ueber_der_leiste(browser, server, zustand, groesse, schema):
+def test_leiste_und_eintragen(browser, server, zustand, groesse, schema):
     breite, hoehe = GROESSEN[groesse]
     kontext = browser.new_context(
         base_url=server[0],
@@ -1635,57 +1698,98 @@ def test_menue_ueber_der_leiste(browser, server, zustand, groesse, schema):
             s.screenshot(path=f"{BILDER}/{name}-{groesse}-{schema}.png")
 
     leiste, blatt = s.locator(".zuhause-menue"), s.locator(".vonunten")
+    knopf = leiste.get_by_role("link", name="Eintragen")
     try:
         s.goto("/")
-        punkt = leiste.get_by_role("link", name="Haushalt")
-        if breite >= 1024:  # am PC führt der Tipp wie bisher auf die Seite
-            punkt.click()
-            s.wait_for_url("**/haushalt")
-            assert not punkt.get_attribute("aria-haspopup")
-            expect(s.get_by_role("navigation", name="Haushalt")).to_be_visible()
-            expect(blatt).to_be_hidden()
+        leiste.get_by_role("link", name="Haushalt").click()  # führt sofort in den Bereich
+        s.wait_for_url("**/haushalt")
+        reiter = s.get_by_role("navigation", name="Haushalt")
+        reiter.get_by_role("link", name="Einkauf").click()
+        s.wait_for_url("**/haushalt/einkauf")
+        expect(reiter.locator("[aria-current]")).to_have_text("Einkauf")
+        if breite >= 1024:
+            expect(knopf).to_be_hidden()
             return
-        expect(punkt).to_have_attribute("aria-expanded", "false")
-        punkt.click()
-        expect(blatt.get_by_role("link", name="Einkauf")).to_be_visible()
-        expect(punkt).to_have_attribute("aria-expanded", "true")
-        assert s.url.rstrip("/") == server[0]
-        bild("menue-haushalt")
+        expect(leiste.get_by_role("link")).to_have_count(5)
+        expect(knopf).to_have_attribute("aria-expanded", "false")
+        knopf.click()
+        expect(blatt.get_by_role("link", name="Rezept")).to_be_visible()
+        expect(knopf).to_have_attribute("aria-expanded", "true")
+        bild("eintragen")
         klein = blatt.evaluate(
-            "b => [...b.querySelectorAll('a, button')].filter(e =>"
+            "b => [...b.querySelectorAll('a, button')].filter(e => e.offsetParent &&"
             " e.getBoundingClientRect().height < 44).map(e => e.textContent)"
         )
         assert not klein, "zu klein zum Tippen"
-        punkt.click()  # noch einmal schließt
+        knopf.click()  # noch einmal schließt
         expect(blatt).to_be_hidden()
-        punkt.click()
+        knopf.click()
         s.locator(".schleier").click(position={"x": 20, "y": 20})
         expect(blatt).to_be_hidden()
-        punkt.click()
+        knopf.click()
         s.keyboard.press("Escape")
         expect(blatt).to_be_hidden()
-        expect(punkt).to_be_focused()
-        punkt.click()
+        expect(knopf).to_be_focused()
+        # Einkauf: bleibt offen und sagt, was angekommen ist
+        knopf.click()
         blatt.get_by_role("link", name="Einkauf").click()
-        s.wait_for_url("**/haushalt/einkauf")
-        expect(s.get_by_role("navigation", name="Haushalt")).to_be_hidden()
-        expect(punkt).to_have_attribute("aria-expanded", "false")
-        punkt.click()
-        expect(blatt.locator("[aria-current]")).to_have_text("Einkauf")
-        s.keyboard.press("Escape")
-        # hinter „Mehr“ eine Ebene tiefer und zurück
-        mehr = leiste.get_by_role("link", name="Mehr")
-        mehr.click()
-        bild("menue-mehr")
-        blatt.get_by_role("link", name="Einstellungen").click()
-        expect(blatt.get_by_role("link", name="Mein Zugang")).to_be_visible()
-        blatt.get_by_role("button", name="Zurück").click()
-        blatt.get_by_role("link", name="Einstellungen").click()
-        blatt.get_by_role("link", name="Links").click()
-        s.wait_for_url("**/einstellungen/links")
-        mehr.click()  # öffnet gleich die Unterseiten von hier
-        expect(blatt.locator("[aria-current]")).to_have_text("Links")
+        feld = blatt.get_by_label("Was fehlt?")
+        expect(feld).to_be_focused()
+        artikel = f"Hefe {groesse} {schema}"
+        feld.fill(artikel)
+        bild("eintragen-einkauf")
+        liste = blatt.locator(".eintragsknoepfe button").first
+        liste.click()
+        expect(blatt.get_by_role("status")).to_contain_text(f"„{artikel}“ steht auf der Liste")
+        expect(feld).to_have_value("")
+        feld.fill(artikel)
+        liste.click()
+        expect(blatt.get_by_role("status")).to_contain_text("steht dort schon")
+        expect(feld).to_have_value(artikel)
+        fehler[:] = [f for f in fehler if "422" not in f]
+        blatt.get_by_role("button", name="Zurück zur Auswahl").click()
+        blatt.get_by_role("link", name="Aufgabe").click()
+        s.wait_for_url("**/haushalt/neu")
+        # Alles: jede Unterseite einen Tipp entfernt
+        leiste.get_by_role("link", name="Alles").click()
+        s.wait_for_url("**/mehr")
+        s.get_by_role("link", name="Investitionsplan").click()
+        s.wait_for_url("**/projekte/plan")
         assert not fehler
+    finally:
+        kontext.close()
+
+
+@pytest.mark.parametrize("schema", ["light", "dark"])
+@pytest.mark.parametrize("groesse", GROESSEN)
+def test_projekt_in_abschnitten(browser, server, zustand, groesse, schema):
+    breite, hoehe = GROESSEN[groesse]
+    kontext = browser.new_context(
+        base_url=server[0],
+        viewport={"width": breite, "height": hoehe},
+        color_scheme=schema,
+        storage_state=zustand,
+    )
+    s = kontext.new_page()
+    try:
+        s.goto("/projekte/10")
+        reihe, kosten = s.locator(".sprung"), s.locator("#kosten")
+        if groesse != "handy":  # hier passt alles nebeneinander
+            expect(kosten).to_be_visible()
+            expect(s.locator("#angebote")).to_be_visible()
+            return
+        expect(kosten).to_be_hidden()
+        reihe.get_by_role("link", name="Kosten").click()
+        expect(kosten).to_be_visible()
+        expect(s.locator("#angebote")).to_be_hidden()
+        expect(reihe.locator("[aria-current]")).to_have_text("Kosten")
+        pruefen(s, groesse, schema, "projekt-kosten")
+        s.go_back()
+        expect(kosten).to_be_hidden()
+        s.goto("/projekte/10#nachtraege")  # ein Ziel mitten im Abschnitt
+        s.reload()
+        expect(s.locator("#nachtraege")).to_be_visible()
+        expect(reihe.locator("[aria-current]")).to_have_text("Kosten")
     finally:
         kontext.close()
 

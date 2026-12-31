@@ -824,7 +824,7 @@ def einsortieren(con: sqlite3.Connection) -> int:
 
 # --- Pause -------------------------------------------------------------------------------------
 #
-# Während einer Pause steht nichts unter „Steht an“ und nichts in der Nachricht am Morgen.
+# Während einer Pause steht nichts unter „Zu tun“ und nichts in der Nachricht am Morgen.
 # Was im Rhythmus ab dem Erledigen oder an festen Wochentagen läuft, rückt beim Beginn hinter das
 # Ende und verteilt sich dort auf sieben Tage. Feste Termine wie der TÜV bleiben, wo sie sind.
 

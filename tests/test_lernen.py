@@ -404,11 +404,11 @@ def test_suche_findet_quellen_und_eigenes(an):
 
 
 def test_verbinden_prueft_mit_einer_kleinen_anfrage(an, attrappen):
-    seite = an.get("/einstellungen/verbindungen").text
+    seite = an.get("/einstellungen/verbindungen/sprachmodell").text
     assert "https://openrouter.ai/api/v1" in seite and "nie Namen" in seite
     assert modell_verbinden(an).status_code == 303
     assert len(fragen(attrappen)) == 1
-    seite = an.get("/einstellungen/verbindungen").text
+    seite = an.get("/einstellungen/verbindungen/sprachmodell").text
     assert 'value="beispiel/klein"' in seite and TOKEN not in seite
     assert "1 von 100 Anfragen" in an.get("/lernen/einstellungen").text
 

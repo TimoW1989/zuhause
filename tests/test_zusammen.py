@@ -8,10 +8,9 @@ from datetime import date, timedelta
 from app import anstehend, haushalt
 from app import dokumente as d
 from app import projekte as pr
-from app.web import heute, menue
+from app.web import heute
 from tests.attrappe_paperless import PAPERLESS
 from tests.attrappen import TOKEN
-from tests.test_menue import _bausteine
 
 ALLE = ["dokumente", "projekte", "haushalt", "finanzen"]
 
@@ -248,14 +247,6 @@ def test_liegengebliebenes_verteilen(c):
 def test_wenig_liegengebliebenes_bekommt_kein_angebot(c):
     _aufgaben(c, 5, 3, 1)
     assert "liegen geblieben" not in c.get("/haushalt").text
-
-
-def test_bausteine_stehen_im_menue_hinter_den_bereichen():
-    m = menue(["b0", "haushalt", "finanzen", "dokumente", "projekte"], _bausteine(1))
-    klein = [p["name"] for p in m if p["klasse"] != "nur-gross"]
-    assert klein == ["Start", "Haushalt", "Finanzen", "Dokumente", "Mehr"]
-    gross = [p["name"] for p in m if p["klasse"] != "nur-klein"]
-    assert gross[-3:] == ["Projekte", "B0", "Einstellungen"]
 
 
 def test_zugang_loeschen_fragt_nach(c):

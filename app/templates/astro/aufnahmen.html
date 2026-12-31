@@ -3,8 +3,8 @@
 {% block titel %}Aufnahmen{% endblock %}
 {% block stil %}<link rel="stylesheet" href="/static/css/haushalt.css"><link rel="stylesheet" href="/static/css/astro.css">{% endblock %}
 {% block inhalt %}
-<p><a class="zurueck" href="/astro">Zurück zu Astro</a></p>
 <h1>Aufnahmen</h1>
+{{ m.reiter("Aufnahmen") }}
 <div class="zwei oben">
 <section class="karte" aria-labelledby="t-alle"><h2 id="t-alle">Bisher</h2>
   {% if aufnahmen %}{{ m.liste(aufnahmen, datum) }}{% else %}<p class="leise">Noch keine Aufnahme festgehalten.</p>{% endif %}</section>

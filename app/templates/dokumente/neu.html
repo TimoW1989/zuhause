@@ -1,4 +1,5 @@
 {% extends "dokumente/rahmen.html" %}
 {% block breite %}schmal{% endblock %}
+{% block zurueck %}{{ f.reiter("neu") }}{% endblock %}
 {% block ueberschrift %}Neue Post{% endblock %}
 {% block seite %}{% include "teile/dokumente_neu.html" %}{% endblock %}

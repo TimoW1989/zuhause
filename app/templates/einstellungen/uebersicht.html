@@ -1,0 +1,10 @@
+{% extends "einstellungen/rahmen.html" %}
+{% block seite %}
+{% for name, zeilen in gruppen %}<section class="karte einstellliste"{% if name %} aria-labelledby="t-{{ name.split()[0] | lower }}"{% endif %}>
+  {% if name %}<h2 id="t-{{ name.split()[0] | lower }}">{{ name }}</h2>{% endif %}
+  <ul>{% for z in zeilen %}<li><a href="{{ z.ziel }}"><span class="zeichen">{{ symbol(z.symbol) }}</span><span class="text"><span>{{ z.name }}</span><span class="leise klein">{{ z.text }}</span></span>{% if z.dienst %}{% if z.verbunden %}<span aria-live="polite" hx-get="/einstellungen/verbindungen/{{ z.dienst }}/stand" hx-trigger="load"><span class="marke">eingerichtet</span></span>{% else %}<span class="marke">nicht verbunden</span>{% endif %}{% endif %}<span class="pfeil" aria-hidden="true"></span></a></li>
+  {% else %}<li class="leise">Für die gewählten Bereiche ist keine Verbindung nötig.</li>{% endfor %}</ul>
+</section>
+{% endfor %}
+{% if seite == "uebersicht" %}<form method="post" action="/abmelden"><button class="knopf" type="submit">Abmelden</button></form>{% endif %}
+{% endblock %}

@@ -17,8 +17,8 @@
 {% else %}
 {% include "teile/haushalt_aufgaben.html" %}
 {% endif %}
-<div class="knopfleiste"><a class="knopf" href="/haushalt/vorschlaege">Weitere Vorschläge</a><a class="knopf" href="/haushalt/verlauf">Zuletzt erledigt</a><a class="knopf" href="/haushalt/woche">Eure Woche</a></div>
-<section class="karte einstellen" aria-label="Einstellen">
+<div class="knopfleiste"><a class="knopf" href="/haushalt/vorschlaege">Weitere Vorschläge</a><a class="knopf" href="/haushalt/verlauf">Zuletzt erledigt</a></div>
+<section class="karte einstellen" id="einstellen" aria-label="Einstellen">
   <details><summary>Wie viel am Tag?{% if budget %}{% set t = budgets | selectattr(0, "equalto", budget) | map(attribute=1) | first %} {{ t[0] | upper }}{{ t[1:] }}{% endif %}</summary>
     <form class="formular" method="post" action="/haushalt/budget"><p class="leise">Mit einer Grenze zeigt „Heute“ nur so viel, wie hineinpasst, das Dringendste zuerst. Feste Termine stehen immer da, der Rest unter „Kann warten“. Das gilt nur für dich, auch auf der Startseite und in der Nachricht am Morgen.</p>
       {{ f.auswahl("budget", "Höchstens", budgets, budget) }}<div><button class="knopf" type="submit">Speichern</button></div></form></details>

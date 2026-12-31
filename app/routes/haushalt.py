@@ -167,7 +167,7 @@ def _ueblich(con) -> list[str]:
 
 
 def _erledigt_antwort(request: Request, ziel: str, pid: int, bereich: str = ""):
-    """Mit htmx die neue Liste, dazu das Zeichen für „Steht an“ auf der Startseite."""
+    """Mit htmx die neue Liste, dazu das Zeichen für „Zu tun“ auf der Startseite."""
     if not _htmx(request):
         return _zu(ziel)
     with request.app.state.db.lesen() as con:
@@ -355,7 +355,7 @@ def wochenrueckblick(request: Request, ab: str = ""):
     return _seite(
         request,
         "woche",
-        reiter="aufgaben",
+        reiter="woche",
         name=namen.get((von - inhalt["diese"]).days, f"Woche vom {h.datum(von, tag)}"),
         bis=von + timedelta(days=6),
         zurueck=zurueck,
@@ -1041,7 +1041,7 @@ def _nachricht_seite(request: Request, ich: Person, werte=None, fehler=None):
         request,
         "nachricht",
         422 if fehler else 200,
-        reiter="nachricht",
+        reiter="",
         verbunden=v is not None,
         handys=handys,
         werte=werte,

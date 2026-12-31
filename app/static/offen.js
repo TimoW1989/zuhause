@@ -2,10 +2,14 @@
 // Sekunden im Einkauf). Gilt für jedes <details> mit id.
 let offen = [];
 document.addEventListener("htmx:beforeSwap", (e) => {
-  offen = [...e.detail.target.querySelectorAll("details[open][id]")].map((d) => d.id);
+  offen = [...e.detail.target.querySelectorAll("details[open][id], .mehr-zeigen:checked")].map((d) => d.id);
 });
 document.addEventListener("htmx:afterSwap", () => {
-  for (const id of offen) document.getElementById(id)?.setAttribute("open", "");
+  for (const id of offen) {
+    const teil = document.getElementById(id);
+    if (teil?.type === "checkbox") teil.checked = true;
+    else teil?.setAttribute("open", "");
+  }
   offen = [];
 });
 // Ein Link auf ein <details> zeigt es gleich aufgeklappt

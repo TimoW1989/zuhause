@@ -1,11 +1,6 @@
-"""Das Menü über der Leiste und der Raum als Blatt."""
-
-import re
+"""Der Raum als Blatt über der Leiste."""
 
 import pytest
-
-from app.routes.menue import KNOPF, UNTERSEITEN
-from app.web import heute
 
 HTMX = {"HX-Request": "true"}
 
@@ -20,39 +15,6 @@ def m(c):
 def _bereich(c, name="Küche"):
     r = c.post("/haushalt/bereiche", data={"name": name}, follow_redirects=False)
     return r.headers["location"]
-
-
-def test_menue_kennt_nur_seiten_die_es_gibt(m):
-    text = m.get("/teile/menue").text
-    ziele = {z for u in UNTERSEITEN.values() for _, z, _ in u} | {z for _, z in KNOPF.values()}
-    assert all(f'href="{z}"' in text for z in ziele)
-    for ziel in set(re.findall(r'href="([^"]+)"', text)):
-        assert m.get(ziel, follow_redirects=True).status_code == 200, ziel
-
-
-def test_menue_zeigt_nur_aktive_bereiche(m):
-    m.post("/einstellungen/bereiche", data={"bereich": ["haushalt"]})
-    text = m.get("/teile/menue").text
-    assert 'data-menue="/haushalt"' in text and "/finanzen" not in text
-
-
-def test_menue_braucht_eine_anmeldung(m):
-    m.cookies.clear()
-    r = m.get("/teile/menue", follow_redirects=False)
-    assert "data-menue" not in r.text
-
-
-def test_zahl_im_menue_zaehlt_was_heute_ansteht(m):
-    def zahl():
-        t = re.search(r'href="/haushalt">.*?</a>', m.get("/teile/menue").text, re.S).group()
-        treffer = re.search(r'class="zahl">(\d+)', t)
-        return int(treffer.group(1)) if treffer else 0
-
-    assert zahl() == 0
-    daten = {"name": "Bad putzen", "faellig": heute().isoformat(), "anzahl": "1"}
-    m.post("/haushalt/neu", data=daten | {"einheit": "wochen"})
-    m.post("/haushalt/aufgaben", data=daten | {"einheit": "wochen"})
-    assert zahl() == 1
 
 
 def test_blatt_zeigt_den_raum_und_nimmt_aufgaben_an(m):

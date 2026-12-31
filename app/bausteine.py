@@ -94,7 +94,9 @@ class Einhaengung:
         p = aktuelle_person(request)
         person = None
         if p:
-            person = {"name": p.name, "menue": menue(aktive, state.bausteine)}
+            with state.db.lesen() as con:
+                unten = einstellungen.startwahl(con, p.id)["unten"]
+            person = {"name": p.name, "menue": menue(aktive, state.bausteine, unten)}
             person["verwalter"] = p.verwalter
         return self.baustein.kennung in aktive, person
 

@@ -84,7 +84,7 @@ def _fertig_neu_laden() -> Response:
 
 @router.get("/teile/lernen")
 def kachel(request: Request, ich: int = Ich):
-    """Auf der Startseite statt unter „Steht an“: Dort sehen beide dasselbe."""
+    """Auf der Startseite statt unter „Zu tun“: Dort sehen beide dasselbe."""
     with request.app.state.db.lesen() as con:
         if not lernkarten.wahl(con, ich).startseite:
             return Response("", media_type="text/html")

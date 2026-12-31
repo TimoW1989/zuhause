@@ -11,3 +11,8 @@ document.addEventListener("submit", (e) => {
 addEventListener("pageshow", () => {
   for (const f of document.querySelectorAll("form[data-gesendet]")) delete f.dataset.gesendet;
 });
+// „Doch nicht“: Was schon eingetippt war, geht beim Speichern nicht mehr mit
+document.addEventListener("toggle", (e) => {
+  if (e.target.open || !e.target.closest?.(".geheim")) return;
+  for (const f of e.target.querySelectorAll("input")) f.value = "";
+}, true);

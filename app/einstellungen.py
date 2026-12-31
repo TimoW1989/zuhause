@@ -36,7 +36,7 @@ class Bereich:
     text: str
     dienst: str | None = None  # nutzt diese Verbindung
     symbol: str = ""  # mit eigener Seite `/<kennung>` und Menüpunkt
-    # „oben“ (gleich nach „Steht an“), „links“ oder „rechts“: Platz auf der Startseite,
+    # „oben“ (gleich nach „Zu tun“), „links“ oder „rechts“: Platz auf der Startseite,
     # die Kachel lädt `/teile/<kennung>`
     kachel: str = ""
     takt: str = "15m"  # so oft lädt die Kachel neu
@@ -124,6 +124,15 @@ class Link:
 def lesen(con: sqlite3.Connection, schluessel: str, vorgabe=None):
     z = con.execute("SELECT wert FROM einstellung WHERE schluessel = ?", (schluessel,)).fetchone()
     return json.loads(z["wert"]) if z else vorgabe
+
+
+def verbundene(con: sqlite3.Connection) -> set[str]:
+    return {z["dienst"] for z in con.execute("SELECT dienst FROM verbindung")}
+
+
+def startwahl(con: sqlite3.Connection, pid: int) -> dict:
+    """Was jede Person für sich wählt: Bereiche unten am Handy und ausgeblendete Kacheln."""
+    return {"unten": [], "aus": []} | (lesen(con, f"start_{pid}") or {})
 
 
 def setzen(con: sqlite3.Connection, schluessel: str, wert) -> None:

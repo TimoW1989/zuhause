@@ -1,1 +1,6 @@
-{% include "teile/haushalt_einkauf.html" %}
+{% from "teile/makros.html" import handykachel %}
+{% set namen = gruppen | map(attribute="offen") | sum(start=[]) | map(attribute="name") | list %}
+{# Im Gerüst, nicht in der Karte: Die tauscht htmx bei jedem Haken aus #}
+<div class="nur-breit">{% include "teile/haushalt_einkauf.html" %}</div>
+{% if stoerung %}{{ handykachel("Einkauf", "/haushalt/einkauf", symbol("korb"), "Nicht erreichbar", "Home Assistant antwortet nicht") }}
+{% elif namen %}{{ handykachel("Einkauf", "/haushalt/einkauf", symbol("korb"), namen | length ~ (" Artikel"), namen[:4] | join(", ")) }}{% endif %}
