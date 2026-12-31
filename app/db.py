@@ -759,6 +759,16 @@ MIGRATIONEN = (
         schwelle REAL NOT NULL
     );
     """,
+    # Astro: Aufnahmesitzungen
+    """
+    CREATE TABLE astro_aufnahme (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        objekt TEXT NOT NULL,  -- Kennung aus app/objekte.py
+        tag TEXT NOT NULL,  -- der Abend, an dem die Nacht begann
+        minuten INTEGER CHECK (minuten > 0),  -- Belichtung, leer: nicht notiert
+        notiz TEXT NOT NULL DEFAULT ''
+    );
+    """,
 )
 
 TAEGLICH, VOR_MIGRATION = 7, 3  # so viele Sicherungen bleiben

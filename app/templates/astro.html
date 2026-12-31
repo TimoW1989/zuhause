@@ -1,5 +1,7 @@
 {% extends "base.html" %}
+{% import "astro/makros.html" as m %}
 {% block titel %}Astro{% endblock %}
+{% block stil %}<link rel="stylesheet" href="/static/css/astro.css">{% endblock %}
 {% block inhalt %}
 <div class="kopfzeile"><h1>Astro</h1>{% if person.verwalter %}<a href="/einstellungen/astro">Einstellungen</a>{% endif %}</div>
 {% if ohne_ort %}<section class="karte"><p>Für Sonne, Mond und Wetter fehlt noch der Standort.</p>{% if person.verwalter %}<p class="abstand"><a class="knopf knopf-haupt" href="/einstellungen/astro">Standort eintragen</a></p>{% endif %}</section>{% endif %}
@@ -18,9 +20,14 @@
 <section class="karte" aria-labelledby="t-objekte">
   <div class="kopfzeile"><h2 id="t-objekte">Passt {{ "heute Nacht" if n.urteil != "schlecht" else "bei klarem Himmel" }}</h2><span class="leise klein">Bildfeld: {{ teleskop }}</span></div>
   <ul class="punkte">
-    {% for o in objekte %}<li><span class="zeichen zeichen-stern">{{ symbol("stern") }}</span><span class="text"><span>{{ o.v.objekt.name }} <span class="leise klein">{{ o.v.objekt.kennung }}</span></span><span class="leise klein">{{ o.art }}, {{ o.zeit }}, bis {{ o.v.hoehe }}° hoch im {{ o.v.richtung }}</span></span><span class="marke{{ ' marke-gut' if o.v.passt in ('füllt das Bild', 'passt gut') }}">{{ o.v.passt }}</span></li>
+    {% for o in objekte %}<li><span class="zeichen zeichen-stern">{{ symbol("stern") }}</span><span class="text"><a class="objekt" href="/astro/objekte/{{ o.v.objekt.adresse }}">{{ o.v.objekt.name }} <span class="leise klein">{{ o.v.objekt.kennung }}</span></a><span class="leise klein">{{ o.art }}, {{ o.zeit }}, bis {{ o.v.hoehe }}° hoch im {{ o.v.richtung }}{% if o.zuletzt %}. Zuletzt aufgenommen am {{ datum(o.zuletzt) }}{% endif %}</span></span><span class="marke{{ ' marke-gut' if o.v.passt in ('füllt das Bild', 'passt gut') }}">{{ o.v.passt }}</span></li>
     {% else %}<li class="leise">In der dunklen Zeit steht gerade nichts Passendes hoch genug.</li>{% endfor %}
   </ul>
+</section>
+<section class="karte" aria-labelledby="t-aufnahmen">
+  <div class="kopfzeile"><h2 id="t-aufnahmen">Aufnahmen</h2></div>
+  {% if aufnahmen %}{{ m.liste(aufnahmen, datum) }}{% else %}<p class="leise">Noch keine. Tippe oben auf ein Objekt und halte fest, wie die Aufnahme lief.</p>{% endif %}
+  <p class="abstand"><a class="knopf" href="/astro/aufnahmen">{{ "Alle Aufnahmen" if aufnahmen else "Aufnahme eintragen" }}</a></p>
 </section>
 {% if not fehler %}<section class="karte" aria-labelledby="t-woche">
   <h2 id="t-woche">Die nächsten Nächte</h2>

@@ -21,6 +21,11 @@ class Objekt:
     klein: float
     reiz: int  # 1 bis 5: wie viel schon eine Stunde Belichtung zeigt
 
+    @property
+    def adresse(self) -> str:
+        """Für die Adresse der Seite: „NGC 891“ wird zu „ngc-891“."""
+        return self.kennung.lower().replace(" ", "-")
+
 
 OBJEKTE = (
     Objekt("M31", "Andromedagalaxie", "galaxie", 10.68, 41.27, 178, 63, 5),

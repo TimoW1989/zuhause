@@ -120,6 +120,9 @@ SEITEN = [
     "/projekte/2",
     "/projekte/3",
     "/astro",
+    "/astro/objekte/m31",
+    "/astro/aufnahmen",
+    "/astro/aufnahmen/1",
     "/dokumente",
     "/dokumente/neu",
     "/dokumente/1",
@@ -962,6 +965,11 @@ def zustand(browser, server):
     s.goto("/einstellungen/astro")
     s.get_by_role("button", name="Aus Home Assistant übernehmen").click()
     expect(s.get_by_role("status")).to_contain_text("Standort aus Home Assistant")
+    s.goto("/astro/objekte/m31")
+    s.get_by_label("Belichtet, in Minuten").fill("95")
+    s.get_by_label("Notiz").fill("Klarer Himmel, wenig Wind.\nBeim nächsten Mal als Mosaik.")
+    s.get_by_role("button", name="Festhalten").click()
+    expect(s.get_by_text("1 Std. 35 Min. belichtet")).to_be_visible()
     s.goto("/einstellungen/verbindungen")
     expect(s.get_by_text("verbunden", exact=True)).to_have_count(4)
     s.get_by_role("link", name="Müll, Unwetter").click()

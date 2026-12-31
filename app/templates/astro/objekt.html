@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% import "astro/makros.html" as m %}
+{% block titel %}{{ o.name }}{% endblock %}
+{% block stil %}<link rel="stylesheet" href="/static/css/haushalt.css"><link rel="stylesheet" href="/static/css/astro.css">{% endblock %}
+{% block inhalt %}
+<p><a class="zurueck" href="/astro">Zurück zu Astro</a></p>
+<div class="kopfzeile"><h1>{{ o.name }}</h1><span class="leise">{{ o.kennung }}</span></div>
+<div class="zwei oben">
+<div class="stapel">
+<section class="karte" aria-labelledby="t-nacht">
+  <h2 id="t-nacht">Heute Nacht</h2>
+  {% if not stand %}<p>Für die Zeiten fehlt noch der Standort.</p>
+  {% elif v %}<p>Steht in der besten Zeit von {{ zeit }} hoch genug, bis {{ v.hoehe }}° im {{ v.richtung }}.</p>
+  {% else %}<p>Steht in der besten Zeit nicht hoch genug oder nur kurz.</p>{% endif %}
+  <p class="leise klein">{{ arten[o.art] }}, {{ o.gross | round | int }} × {{ o.klein | round | int }} Bogenminuten{% if stand %}. Mit {{ teleskop }}: {{ passt }}{% endif %}.</p>
+</section>
+<section class="karte" aria-labelledby="t-bisher">
+  <div class="kopfzeile"><h2 id="t-bisher">Bisherige Aufnahmen</h2>{% if gesamt %}<span class="leise klein">zusammen {{ gesamt }}</span>{% endif %}</div>
+  {% if aufnahmen %}{{ m.liste(aufnahmen, datum, false) }}{% else %}<p class="leise">Noch keine.</p>{% endif %}
+</section>
+</div>
+<section class="karte" aria-labelledby="t-neu"><h2 id="t-neu">Aufnahme festhalten</h2>
+  {{ m.formular(w, "/astro/objekte/" ~ o.adresse, fehler, heute) }}</section>
+</div>
+{% endblock %}

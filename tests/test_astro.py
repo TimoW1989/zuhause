@@ -8,7 +8,7 @@ from datetime import UTC, date, datetime, timedelta
 import httpx
 import pytest
 
-from app import astro, einstellungen, melder
+from app import astro, aufnahmen, einstellungen, melder
 from app.astro import Ort, Wetter
 from app.config import TZ
 from app.objekte import OBJEKTE
@@ -211,6 +211,93 @@ def test_eigenes_bildfeld(c):
     _einschalten(c, **{**DATEN, "teleskop": "eigenes", "lang": "1", "kurz": "3,5"})
     with c.app.state.db.lesen() as con:
         assert einstellungen.astro(con).bildfeld == (3.5, 1.0)
+
+
+# --- Aufnahmen ---------------------------------------------------------------------------------
+
+
+def test_abend_gilt_bis_mittags():
+    assert aufnahmen.abend(datetime(2026, 12, 30, 1, tzinfo=UTC)) == TAG
+    assert aufnahmen.abend(datetime(2026, 12, 30, 10, 59, tzinfo=UTC)) == TAG
+    assert aufnahmen.abend(datetime(2026, 12, 30, 11, tzinfo=UTC)) == date(2026, 12, 30)
+
+
+def test_adressen_sind_eindeutig():
+    assert len({o.adresse for o in OBJEKTE}) == len(OBJEKTE)
+    assert _objekt("NGC 891").adresse == "ngc-891"
+
+
+def test_objektseite(c, attrappen):
+    assert c.get("/astro/objekte/m31").status_code == 404, "Bereich ist aus"
+    _einschalten(c)
+    assert "fehlt noch der Standort" in c.get("/astro/objekte/m31").text
+    _einschalten(c, **DATEN)
+    for o in OBJEKTE:
+        r = c.get(f"/astro/objekte/{o.adresse}")
+        assert r.status_code == 200 and o.name in r.text and "Seestar S50" in r.text
+    assert c.get("/astro/objekte/m999").status_code == 404
+    assert c.post("/astro/objekte/m999", data={"tag": "2026-12-29"}).status_code == 404
+    attrappen.aus.add("api.open-meteo.com")
+    assert c.get("/astro/objekte/m31").status_code == 200
+    adresse = re.search(r'href="(/astro/objekte/[^"]+)"', c.get("/astro").text)[1]
+    assert c.get(adresse).status_code == 200
+
+
+def test_aufnahme_festhalten_aendern_loeschen(c):
+    _einschalten(c, **DATEN)
+    daten = {"tag": "2026-01-02", "minuten": "95", "notiz": "Tau am <Objektiv>\r\nHeizung an"}
+    assert c.post("/astro/objekte/m31", data=daten).status_code == 303
+    seite = c.get("/astro/objekte/m31").text
+    assert "1 Std. 35 Min. belichtet" in seite and "zusammen 1 Std. 35 Min." in seite
+    assert "Tau am &lt;Objektiv&gt;" in seite
+    assert "Andromedagalaxie" in c.get("/astro/aufnahmen").text
+    assert "/astro/aufnahmen/1" in c.get("/astro").text
+    # anderes Objekt, ohne Dauer
+    neu = {"objekt": "M42", "tag": "2026-01-03", "minuten": "", "notiz": ""}
+    r = c.post("/astro/aufnahmen/1", data=neu)
+    assert r.headers["location"] == "/astro/objekte/m42"
+    assert "Noch keine." in c.get("/astro/objekte/m31").text
+    assert "belichtet" not in c.get("/astro/objekte/m42").text
+    assert c.post("/astro/aufnahmen/1/entfernen").status_code == 303
+    for r in (c.get("/astro/aufnahmen/1"), c.post("/astro/aufnahmen/1", data=neu)):
+        assert r.status_code == 404
+    assert c.post("/astro/aufnahmen/1/entfernen").status_code == 404
+
+
+@pytest.mark.parametrize(
+    "falsch",
+    [
+        {"objekt": ""},
+        {"objekt": "M999"},
+        {"tag": ""},
+        {"tag": "2099-01-01"},
+        {"minuten": "0"},
+        {"minuten": "-5"},
+        {"minuten": "1,5"},
+        {"minuten": "1441"},
+        {"minuten": "²"},
+        {"notiz": "x" * 2001},
+    ],
+)
+def test_falsche_aufnahme(c, falsch):
+    _einschalten(c)
+    gut = {"objekt": "M31", "tag": "2026-01-02", "minuten": "60", "notiz": "Bleibt im Formular"}
+    r = c.post("/astro/aufnahmen", data={**gut, **falsch})
+    assert r.status_code == 422 and ("notiz" in falsch or "Bleibt im Formular" in r.text)
+    assert c.post("/astro/aufnahmen", data=gut).status_code == 303
+    r = c.post("/astro/aufnahmen/1", data={**gut, **falsch})
+    assert r.status_code == 422
+    with c.app.state.db.lesen() as con:
+        assert [(a.objekt.kennung, a.minuten) for a in aufnahmen.alle(con)] == [("M31", 60)]
+
+
+def test_suche_findet_objekte_und_notizen(c):
+    _einschalten(c)
+    daten = {"objekt": "M42", "tag": "2026-01-02", "notiz": "Windschutz vergessen"}
+    c.post("/astro/aufnahmen", data=daten)
+    assert "/astro/objekte/m31" in c.get("/suche?q=M 31").text
+    assert "/astro/objekte/m31" in c.get("/suche?q=andromeda").text
+    assert "/astro/aufnahmen/1" in c.get("/suche?q=windschutz").text
 
 
 # --- Nachricht ---------------------------------------------------------------------------------

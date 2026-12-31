@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% import "astro/makros.html" as m %}
+{% import "haushalt/makros.html" as f %}
+{% block titel %}Aufnahme ändern{% endblock %}
+{% block stil %}<link rel="stylesheet" href="/static/css/haushalt.css"><link rel="stylesheet" href="/static/css/astro.css">{% endblock %}
+{% block inhalt %}
+<p><a class="zurueck" href="/astro/objekte/{{ a.objekt.adresse }}">Zurück zu {{ a.objekt.name }}</a></p>
+<h1>Aufnahme ändern</h1>
+<section class="karte">{{ m.formular(w, "/astro/aufnahmen/" ~ a.id, fehler, heute, objekte, arten, "Speichern") }}
+  {{ f.loeschen("/astro/aufnahmen/" ~ a.id ~ "/entfernen", "Die Aufnahme verschwindet mit ihrer Notiz.") }}</section>
+{% endblock %}

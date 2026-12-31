@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% import "astro/makros.html" as m %}
+{% block titel %}Aufnahmen{% endblock %}
+{% block stil %}<link rel="stylesheet" href="/static/css/haushalt.css"><link rel="stylesheet" href="/static/css/astro.css">{% endblock %}
+{% block inhalt %}
+<p><a class="zurueck" href="/astro">Zurück zu Astro</a></p>
+<h1>Aufnahmen</h1>
+<div class="zwei oben">
+<section class="karte" aria-labelledby="t-alle"><h2 id="t-alle">Bisher</h2>
+  {% if aufnahmen %}{{ m.liste(aufnahmen, datum) }}{% else %}<p class="leise">Noch keine Aufnahme festgehalten.</p>{% endif %}</section>
+<section class="karte" aria-labelledby="t-neu"><h2 id="t-neu">Aufnahme festhalten</h2>
+  {{ m.formular(w, "/astro/aufnahmen", fehler, heute, objekte, arten) }}</section>
+</div>
+{% endblock %}

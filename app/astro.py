@@ -239,30 +239,50 @@ def passt(o: Objekt, lang: float, kurz: float) -> tuple[str, float]:
     return ("passt gut", 0.85) if anteil >= 0.12 else ("klein", 0.4)
 
 
-def vorschlaege(nacht: Nacht, ort: Ort, lang: float, kurz: float) -> list[Vorschlag]:
-    """Was in der besten Zeit hoch genug steht, von allem etwas."""
+def _zeiten(nacht: Nacht) -> list[datetime]:
+    """Alle halbe Stunde in der besten Zeit, sonst im Rest der dunklen."""
     if nacht.fenster:
         ab, bis = nacht.fenster
     else:
         offen = [s.beginn for s in nacht.stunden if not s.vorbei]
         ab, bis = max(nacht.dunkel_ab, min(offen, default=nacht.dunkel_ab)), nacht.dunkel_bis
     schritt = timedelta(minutes=30)
-    zeiten = [ab + i * schritt for i in range(int((bis - ab) / schritt) + 1)]
+    return [ab + i * schritt for i in range(int((bis - ab) / schritt) + 1)]
+
+
+def sichtbar(
+    o: Objekt, zeiten: list[datetime], ort: Ort, lang: float, kurz: float
+) -> tuple[Vorschlag, int] | None:
+    """Wann das Objekt hoch genug steht und wie viele halbe Stunden lang."""
+    lage = [(t, *stand(o, ort, t)) for t in zeiten]
+    oben = [x for x in lage if HOEHE_AB <= x[1] <= HOEHE_BIS]
+    if len(oben) < 3:
+        return None
+    _, hoehe, azimut = max(oben, key=lambda x: x[1])
+    text, _ = passt(o, lang, kurz)
+    v = Vorschlag(o, text, oben[0][0], oben[-1][0], round(hoehe), himmelsrichtung(azimut))
+    return v, len(oben)
+
+
+def heute_nacht(o: Objekt, nacht: Nacht, ort: Ort, lang: float, kurz: float) -> Vorschlag | None:
+    fund = sichtbar(o, _zeiten(nacht), ort, lang, kurz)
+    return fund[0] if fund else None
+
+
+def vorschlaege(nacht: Nacht, ort: Ort, lang: float, kurz: float) -> list[Vorschlag]:
+    """Was in der besten Zeit hoch genug steht, von allem etwas."""
+    zeiten = _zeiten(nacht)
     mondhell = nacht.mond.anteil / 100 if nacht.mond.scheint else 0.0
     bewertet = []
     for o in OBJEKTE:
-        lage = [(t, *stand(o, ort, t)) for t in zeiten]
-        sichtbar = [x for x in lage if HOEHE_AB <= x[1] <= HOEHE_BIS]
-        if len(sichtbar) < 3:
+        fund = sichtbar(o, zeiten, ort, lang, kurz)
+        if fund is None:
             continue
-        text, faktor = passt(o, lang, kurz)
-        _, hoehe, azimut = max(sichtbar, key=lambda x: x[1])
-        wert = faktor * o.reiz * (0.5 + 0.5 * min(1, hoehe / 60)) * min(1, len(sichtbar) / 5)
+        v, lange = fund
+        _, faktor = passt(o, lang, kurz)
+        wert = faktor * o.reiz * (0.5 + 0.5 * min(1, v.hoehe / 60)) * min(1, lange / 5)
         # Der eingebaute Filter hilft bei Nebeln gegen Mondlicht, bei Galaxien nicht
         wert *= 1 - mondhell * {"nebel": 0.1, "haufen": 0.2}.get(o.art, 0.6)
-        v = Vorschlag(
-            o, text, sichtbar[0][0], sichtbar[-1][0], round(hoehe), himmelsrichtung(azimut)
-        )
         bewertet.append((wert, v))
     out: list[Vorschlag] = []
     for _, v in sorted(bewertet, key=lambda x: -x[0]):

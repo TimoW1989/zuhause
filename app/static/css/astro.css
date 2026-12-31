@@ -1,0 +1,5 @@
+/* Astro: Objekte und Aufnahmen */
+.punkte .text > a.objekt { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 0.4rem; min-height: 2.75rem; color: var(--farbe-akzent); }
+.punkte .text > .objekt + .leise { display: block; }
+.aufnahme-notiz { display: block; margin-top: 0.25rem; white-space: pre-line; }
+.zurueck { overflow-wrap: anywhere; }
