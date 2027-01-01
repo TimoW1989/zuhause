@@ -728,14 +728,14 @@ def test_leerer_plan_fuehrt_zum_naechsten_schritt(an):
 
 
 def test_plan_mit_vorschlag_finanzieren_und_rueckgaengig(an):
-    tag = _plan(an, kosten_bis="40.000")
+    tag = _plan(an, kosten_bis="45.000")
     seite = an.get("/projekte/plan?teil=jahre").text
     assert "Passt nicht. Es fehlen" in seite and "Löst zuerst" in seite
     assert "style=" not in seite and "<script>" not in seite
-    assert "passt bis" in an.get("/projekte/plan/vorschlag").text  # bis dahin sind es 38.000
+    assert "passt bis" in an.get("/projekte/plan/vorschlag").text  # höchstens 43.500
     an.post("/projekte/plan/finanzieren", data={"jahr": str(tag.year + 1)})
     fin = _p(an)
-    assert fin.fin_betrag == 40000_00 - 8000_00 - (24 - tag.month) * 500_00
+    assert fin.fin_betrag == 45000_00 - 8000_00 - (24 - tag.month) * 500_00
     seite = an.get("/projekte/plan?teil=jahre").text
     assert "finanziert: jetzt" in seite and "Rückgängig" in seite
     assert "Geplante Finanzierung" in an.get("/finanzen/vorhaben").text
@@ -960,7 +960,7 @@ def test_plan_braucht_eine_anmeldung(an):
 def test_alter_kontostand_ist_neben_der_zahl_zu_sehen(an):
     tag = heute()
     with an.app.state.db.schreiben() as con:
-        finanzen.konto_anlegen(con, "A", 1000_00, plus_monate(tag, -1) + timedelta(days=1), True)
+        finanzen.konto_anlegen(con, "A", 1000_00, tag - timedelta(days=27), True)
     for seite in ("/projekte/plan", "/finanzen/vorhaben"):
         assert "veraltet" not in an.get(seite).text
     with an.app.state.db.schreiben() as con:
